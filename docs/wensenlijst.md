@@ -35,6 +35,8 @@ De analyse moet duidelijk maken welke gegevens en aannames de schatting beïnvlo
 
 De eerder besproken technische opschoning van de bestaande app: de code overzichtelijker en beter onderhoudbaar maken, met behoud van de huidige functionaliteit.
 
+**Status:** de afgesproken eerste refactorreeks is uitgevoerd en lokaal gecontroleerd: controlepunten vastleggen, code opdelen in modules, weergave/sortering verbeteren, Firebase-luisterverbindingen en offline synchronisatie beheren, en opslagfouten afhandelen. Verdere onderhoudsverbeteringen kunnen later als aparte wensen worden toegevoegd.
+
 ## W-06 — Geautomatiseerde tests
 
 Geautomatiseerde tests toevoegen voor belangrijke functies en berekeningen. De tests moeten automatisch worden uitgevoerd bij iedere push naar GitHub, zodat fouten snel zichtbaar worden.

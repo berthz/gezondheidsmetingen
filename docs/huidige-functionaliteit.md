@@ -7,7 +7,9 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 - De app gebruikt Google-aanmelding via Firebase Authentication.
 - Zonder aangemelde gebruiker zijn de meet-, analyse- en doel-schermen verborgen.
 - Metingen, doelen en daggegevens worden per Firebase-gebruikers-ID opgeslagen onder `metingen/<uid>`, `doel/<uid>` en `dagData/<uid>`.
-- De app luistert naar wijzigingen in Firebase en ververst de bijbehorende lijsten en weergaven.
+- De app luistert naar wijzigingen in Firebase en ververst de bijbehorende lijsten en weergaven. De luisterverbindingen worden bij accountwissel of uitloggen opgeruimd.
+- Bij uitloggen worden de lokale gegevens van die gebruiker uit de appstatus en de schermen gewist.
+- Firebase-opslagbewerkingen worden afgewacht. Als een opslag- of verwijderbewerking mislukt, krijgt de gebruiker een melding.
 - De service worker wordt geregistreerd wanneer de browser die ondersteunt. Navigatieverzoeken gaan rechtstreeks naar het netwerk; andere succesvolle verzoeken binnen de scope kunnen in de cache terechtkomen.
 
 **Controle:** meld aan, controleer dat de schermen en jouw gegevens verschijnen, meld af en controleer dat de gegevensschermen verborgen zijn. Meld opnieuw aan en controleer dat je gegevens terugkomen.
@@ -64,17 +66,11 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 **Controle:** maak vóór een import een export/back-up. Test JSON met een geldige kopie en met een ongeldige datum/ID. Test Excel eerst met een kopie en let erop dat ontbrekende datums in een geïmporteerd blad worden verwijderd.
 
-## Bekende aandachtspunten in de huidige implementatie
+## Resterende aandachtspunten
 
-Deze punten horen bij de huidige code en moeten bij de refactor expliciet worden bewaakt of verbeterd:
-
-- Dezelfde Firebase-luisterfuncties worden bij iedere aanmeldstatus geregistreerd; bestaande luisterfuncties worden niet zichtbaar afgemeld.
-- De lokale offline wachtrij bevat geen gebruikers-ID. Een item dat offline is aangemaakt kan daardoor worden gesynchroniseerd onder de gebruiker die op het moment van synchroniseren is aangemeld.
-- `slaDagOp` zet de gedeelde `isSaving`-status voordat alle vroege stopvoorwaarden zijn afgehandeld. Bij ontbrekende aanmelding of datum kan die status vast blijven staan.
-- Sommige weergave- en exportfuncties sorteren arrays die uit de gedeelde appstatus komen. De volgorde in geheugen kan daardoor veranderen.
-- Tabellen en inzichten gebruiken op meerdere plaatsen `innerHTML` voor dynamische inhoud. Geïmporteerde of opgeslagen waarden moeten bij een refactor veilig als tekst worden weergegeven.
-- Firebase-opslagbewerkingen zijn op veel plekken niet afgewacht; de interface kan daardoor succes tonen of resetten voordat een opslagfout zichtbaar wordt.
-- De Excel-import kan gegevens verwijderen. Dit gedrag moet behouden blijven zolang dat de afgesproken synchronisatie is, maar moet altijd herkenbaar en veilig te controleren zijn.
+- Offline metingen die door een oudere versie zijn opgeslagen, hebben geen gebruikers-ID. Ze blijven lokaal bewaard en worden niet automatisch gesynchroniseerd, om te voorkomen dat ze bij het verkeerde account terechtkomen. Nieuwe offline metingen worden wel aan het actieve account gekoppeld.
+- Een Excel-import verwijdert records waarvan de datum ontbreekt in het overeenkomstige geïmporteerde blad. Maak daarom vóór een import een back-up. De databasewijzigingen van één import worden als één update uitgevoerd; bij een fout meldt de app dat de import niet is gelukt.
+- De database-regels in Firebase blijven bepalend voor de toegang tot gegevens. Een toegestane aanmeldhost verleent op zichzelf geen database-toegang.
 
 ## Aanpak voor controle na refactoring
 

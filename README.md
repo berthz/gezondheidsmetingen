@@ -27,6 +27,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js` en `src/daily.js` — meetgegevens, doelen en dagelijkse gegevens.
 - `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
+- `src/errors.js` — gedeelde meldingen bij opslagfouten.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
 - `sw.js` — service worker voor netwerk- en cachegedrag.
 
@@ -38,14 +39,14 @@ Firebase bewaart gegevens per ingelogde gebruiker, onder de paden `metingen/<uid
 
 De Firebase-configuratie in de browser is projectidentificatie, geen vervanging voor toegangsbeveiliging. Beveiliging moet worden afgedwongen met Firebase Authentication en database-regels.
 
-## Voorgestelde refactorroute
+## Refactorstatus
 
-De refactor hoort in kleine stappen te gebeuren, met dezelfde schermen, berekeningen, databasepaden en import-/exportresultaten:
+De afgesproken eerste refactorreeks is uitgevoerd en lokaal gecontroleerd, met behoud van de bestaande schermen, berekeningen, databasepaden en import-/exportresultaten:
 
-1. Leg eerst de huidige gebruikersstromen en rekenregels vast en maak handmatige controlepunten voor invoer, bewerken, verwijderen, grafieken, exports, imports, offline gedrag en aanmelden.
-2. **Uitgevoerd:** de code is verdeeld over modules voor Firebase, metingen, doelen en dagdata, grafieken, import/export, gedeelde gegevens en appstart. De berekeningen en databasepaden zijn bij deze structurele stap niet aangepast.
-3. Maak weergavefuncties veiliger en voorspelbaarder: voorkom dat sorteren de gedeelde arrays wijzigt en bouw dynamische inhoud zonder onbetrouwbare waarden rechtstreeks als HTML in te voegen.
-4. Beheer Firebase-listeners expliciet bij aanmelden en afmelden, en behandel opslagfouten en offline synchronisatie gecontroleerd.
-5. Pas pas na vergelijking met de controlepunten verbeteringen aan in validatie, toegankelijkheid, stijl en service-worker-cachebeleid.
+- De huidige functies en rekenregels zijn vastgelegd in `docs/huidige-functionaliteit.md`.
+- De JavaScript-code is verdeeld over modules voor Firebase, gegevens, grafieken, weergave en import/export.
+- Tabellen en inzichten tonen dynamische waarden als tekst; sorteren verandert de gedeelde gegevenslijsten niet.
+- Firebase-listeners worden bij uitloggen opgeruimd. Nieuwe offline metingen worden gekoppeld aan het ingelogde account.
+- Opslag- en importbewerkingen wachten op Firebase en melden fouten.
 
-Elke stap moet afzonderlijk worden nagekeken en naar GitHub worden gepusht. Een refactor is pas klaar als de bestaande functionaliteit met dezelfde gegevens en gebruikerstappen is gecontroleerd.
+Mogelijke latere verbeteringen, zoals uitgebreidere validatie, toegankelijkheid, vormgeving of service-worker-cachebeleid, zijn niet onderdeel van deze afgeronde refactorreeks.
