@@ -1,45 +1,41 @@
 # Wensenlijst
 
-Ideeën voor toekomstige uitbreidingen. De formulering hieronder volgt de eerste wensen; de open vragen helpen ons later bepalen wat elke wens precies moet doen. Dit zijn wensen, geen bestaande functies.
+Ideeën voor toekomstige uitbreidingen. Dit document beschrijft gewenste mogelijkheden; het betekent niet dat ze al in de app bestaan.
 
-## Eerste wensen
+## Recepten beheren
 
-### Recepten toevoegen
+- Recepten zelf in de app kunnen invoeren en bewaren.
+- Een URL naar een receptpagina of een filmpje met een recept kunnen invoeren.
+- AI de pagina of video laten analyseren, zodat ingrediënten en bereidingswijze worden herkend en als een eigen recept in de app worden opgeslagen.
 
-Recepten kunnen toevoegen aan de app.
+De wens is om zowel zelf recepten toe te voegen als recepten uit online bronnen over te nemen. Het gaat om een opgegeven URL; de app hoeft dus niet zelf het internet af te zoeken naar recepten.
 
-**Nog te verduidelijken:** wil je recepten zelf invoeren, importeren vanaf een website, of allebei? Welke informatie wil je bewaren, bijvoorbeeld ingrediënten, porties en voedingswaarden?
+## AI-afbeeldingen bij recepten
 
-### Zelf zoeken en analyseren van recepten
+AI afbeeldingen laten genereren op basis van een recept:
 
-De app zoekt recepten en analyseert ze.
+- een afbeelding van het bereide eindresultaat;
+- afbeeldingen van de tussenstappen tijdens de bereiding.
 
-**Nog te verduidelijken:** waar moet de app recepten zoeken (bijvoorbeeld op internet of in je eigen opgeslagen recepten), en wat moet de analyse opleveren, zoals kcal per portie, voedingswaarden of een beoordeling passend bij je doel?
+## Eten inspreken en voedingswaarden analyseren
 
-### Filmpje omzetten in recept
+Via een knop kunnen inspreken wat er is gegeten. De app zet de spraak om naar tekst en analyseert de maaltijd. De analyse moet een schatting geven van de kcal-inname en de hoeveelheid koolhydraten, zodat dit bij de voedingsregistratie kan worden gebruikt.
 
-Een filmpje kunnen gebruiken om er een recept van te maken.
+## Realistischere bewegingsanalyse
 
-**Nog te verduidelijken:** om wat voor filmpjes gaat het (bijvoorbeeld een link naar een online video of een bestand dat je uploadt), en wil je dat de app ingrediënten en bereidingsstappen automatisch herkent?
+De berekening van verbruikte kcal door beweging realistischer maken en de huidige aannames beoordelen. Onder andere:
 
-### Spreken en omzetten naar kcal
+- klopt de huidige berekening van `0,04 kcal` per stap?
+- is het aannemelijk dat een sportsessie `500 kcal` verbrandt?
 
-Informatie inspreken en die omzetten naar kcal.
+De analyse moet duidelijk maken welke gegevens en aannames de schatting beïnvloeden, zodat de uitkomst beter bij de persoon en activiteit past.
 
-**Nog te verduidelijken:** wil je een maaltijd inspreken, waarna de app de kcal-inname schat en opslaat bij je daggegevens? Moet de app eerst om bevestiging vragen voordat de schatting wordt opgeslagen?
+## Refactoring
 
-### Realistischere bewegingsomrekening
+De eerder besproken technische opschoning van de bestaande app: de code overzichtelijker en beter onderhoudbaar maken, met behoud van de huidige functionaliteit.
 
-De berekening van beweging naar verbruikte kcal realistischer maken.
+## Nog uit te werken bij ontwerp
 
-**Nog te verduidelijken:** welke bewegingen wil je meenemen (bijvoorbeeld stappen, wandelen, fietsen of sport), en welke persoonlijke gegevens mogen de schatting beïnvloeden? De huidige code rekent stappen om met `0,04 kcal` per stap en gebruikt een ingestelde vaste kcal-waarde voor sport.
+Bij het uitwerken van deze wensen bepalen we onder andere hoe receptgegevens en porties worden vastgelegd, hoe de gebruiker AI-herkende informatie kan controleren of corrigeren, en welke persoonlijke gegevens nodig zijn voor voedings- en bewegingsschattingen. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.
 
-### Refactoring
-
-De bestaande code refactoren.
-
-**Nog te verduidelijken:** deze wens kan slaan op de geplande technische opschoning van de huidige app. Bedoel je die refactor, of wil je ook een specifieke verbetering aan de code of structuur vastleggen?
-
-## Prioriteit
-
-Prioriteiten zijn nog niet aangegeven. We kunnen ze later samen rangschikken op waarde, haalbaarheid en afhankelijkheden.
+Prioriteiten en volgorde zijn nog niet vastgesteld.
