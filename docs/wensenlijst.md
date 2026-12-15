@@ -35,6 +35,16 @@ De analyse moet duidelijk maken welke gegevens en aannames de schatting beïnvlo
 
 De eerder besproken technische opschoning van de bestaande app: de code overzichtelijker en beter onderhoudbaar maken, met behoud van de huidige functionaliteit.
 
+## W-06 — Geautomatiseerde tests
+
+Geautomatiseerde tests toevoegen voor belangrijke functies en berekeningen. De tests moeten automatisch worden uitgevoerd bij iedere push naar GitHub, zodat fouten snel zichtbaar worden.
+
+## W-07 — Google Health-koppeling voor stappen
+
+De app koppelen aan Google Health en automatisch het aantal stappen per dag ophalen en registreren.
+
+**Nog uit te werken bij ontwerp:** bepalen welke Google-dienst of gezondheidsgegevenskoppeling hiervoor wordt gebruikt, hoe toestemming wordt gevraagd en hoe dubbele of ontbrekende daggegevens worden behandeld.
+
 ## Nog uit te werken bij ontwerp
 
 Bij het uitwerken van deze wensen bepalen we onder andere hoe receptgegevens en porties worden vastgelegd, hoe de gebruiker AI-herkende informatie kan controleren of corrigeren, en welke persoonlijke gegevens nodig zijn voor voedings- en bewegingsschattingen. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.
