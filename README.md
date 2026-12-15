@@ -1,6 +1,6 @@
 # Gezondheidsmetingen
 
-Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en activiteitsgegevens bij te houden. De app gebruikt Firebase voor Google-inloggen en persoonlijke opslag. De interface is gemaakt met HTML en CSS; de functies staan in `javascript.js`.
+Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en activiteitsgegevens bij te houden. De app gebruikt Firebase voor Google-inloggen en persoonlijke opslag. De interface is gemaakt met HTML en CSS; `javascript.js` start de JavaScript-modules in `src/`.
 
 ## Wat de app kan
 
@@ -21,7 +21,12 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 
 - `index.html` — schermstructuur en knoppen.
 - `style.css` — desktop- en mobiele vormgeving.
-- `javascript.js` — aanmelden, gegevensverwerking, grafieken, import en export.
+- `javascript.js` — startpunt dat de appcode uit `src/` laadt.
+- `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
+- `src/firebase.js` — Firebase-configuratie en verbindingen.
+- `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
+- `src/measurements.js` en `src/daily.js` — meetgegevens, doelen en dagelijkse gegevens.
+- `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
 - `sw.js` — service worker voor netwerk- en cachegedrag.
 
@@ -38,7 +43,7 @@ De Firebase-configuratie in de browser is projectidentificatie, geen vervanging 
 De refactor hoort in kleine stappen te gebeuren, met dezelfde schermen, berekeningen, databasepaden en import-/exportresultaten:
 
 1. Leg eerst de huidige gebruikersstromen en rekenregels vast en maak handmatige controlepunten voor invoer, bewerken, verwijderen, grafieken, exports, imports, offline gedrag en aanmelden.
-2. Splits `javascript.js` op functiegrenzen: Firebase/toegang tot data, metingen, doelen en dagdata, grafieken, en import/export. Verander hierbij nog geen berekeningen of gegevensstructuur.
+2. **Uitgevoerd:** de code is verdeeld over modules voor Firebase, metingen, doelen en dagdata, grafieken, import/export, gedeelde gegevens en appstart. De berekeningen en databasepaden zijn bij deze structurele stap niet aangepast.
 3. Maak weergavefuncties veiliger en voorspelbaarder: voorkom dat sorteren de gedeelde arrays wijzigt en bouw dynamische inhoud zonder onbetrouwbare waarden rechtstreeks als HTML in te voegen.
 4. Beheer Firebase-listeners expliciet bij aanmelden en afmelden, en behandel opslagfouten en offline synchronisatie gecontroleerd.
 5. Pas pas na vergelijking met de controlepunten verbeteringen aan in validatie, toegankelijkheid, stijl en service-worker-cachebeleid.
