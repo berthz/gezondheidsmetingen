@@ -1,8 +1,9 @@
 # Wensenlijst
 
 Ideeën voor toekomstige uitbreidingen. Dit document beschrijft gewenste mogelijkheden; het betekent niet dat ze al in de app bestaan.
+De W-nummers zijn vaste verwijzingen; ze veranderen niet als we de wensen later anders rangschikken.
 
-## Recepten beheren
+## W-01 — Recepten beheren
 
 - Recepten zelf in de app kunnen invoeren en bewaren.
 - Een URL naar een receptpagina of een filmpje met een recept kunnen invoeren.
@@ -10,18 +11,18 @@ Ideeën voor toekomstige uitbreidingen. Dit document beschrijft gewenste mogelij
 
 De wens is om zowel zelf recepten toe te voegen als recepten uit online bronnen over te nemen. Het gaat om een opgegeven URL; de app hoeft dus niet zelf het internet af te zoeken naar recepten.
 
-## AI-afbeeldingen bij recepten
+## W-02 — AI-afbeeldingen bij recepten
 
 AI afbeeldingen laten genereren op basis van een recept:
 
 - een afbeelding van het bereide eindresultaat;
 - afbeeldingen van de tussenstappen tijdens de bereiding.
 
-## Eten inspreken en voedingswaarden analyseren
+## W-03 — Eten inspreken en voedingswaarden analyseren
 
 Via een knop kunnen inspreken wat er is gegeten. De app zet de spraak om naar tekst en analyseert de maaltijd. De analyse moet een schatting geven van de kcal-inname en de hoeveelheid koolhydraten, zodat dit bij de voedingsregistratie kan worden gebruikt.
 
-## Realistischere bewegingsanalyse
+## W-04 — Realistischere bewegingsanalyse
 
 De berekening van verbruikte kcal door beweging realistischer maken en de huidige aannames beoordelen. Onder andere:
 
@@ -30,7 +31,7 @@ De berekening van verbruikte kcal door beweging realistischer maken en de huidig
 
 De analyse moet duidelijk maken welke gegevens en aannames de schatting beïnvloeden, zodat de uitkomst beter bij de persoon en activiteit past.
 
-## Refactoring
+## W-05 — Refactoring
 
 De eerder besproken technische opschoning van de bestaande app: de code overzichtelijker en beter onderhoudbaar maken, met behoud van de huidige functionaliteit.
 
