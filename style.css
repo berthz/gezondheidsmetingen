@@ -5,7 +5,6 @@ body {
     font-size: 16px; /* basis */
     margin: 0;
     background: #f5f6fa;
-    display: none;
 }
 
 
@@ -139,6 +138,13 @@ button:disabled {
 .primary { background:#2c7be5; color:white; }
 .danger { background:#dc3545; color:white; }
 .secondary { background:#ccc; }
+
+/* Toon meetgegevens pas nadat Firebase de gebruiker heeft bevestigd. */
+body:not(.authenticated) > .tabs,
+body:not(.authenticated) > .tab,
+body:not(.authenticated) > .bottom-nav {
+    display: none !important;
+}
 
 /* Tabs content */
 .tab { display:none; }

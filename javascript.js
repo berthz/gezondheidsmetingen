@@ -47,9 +47,9 @@ onAuthStateChanged(auth, (user) => {
     currentUser = user;
 
     if (user) {
+		document.body.classList.add("authenticated");
 		syncOfflineData();
         userName = user.displayName || user.email;
-		document.body.style.display = "block";
         document.getElementById("userInfo").innerText = userName;
         document.getElementById("loginBtn").style.display = "none";
         document.getElementById("logoutBtn").style.display = "inline-block";
@@ -80,8 +80,7 @@ onAuthStateChanged(auth, (user) => {
         });
 
     } else {
-	
-		document.body.style.display = "none";
+		document.body.classList.remove("authenticated");
         document.getElementById("userInfo").innerText = "";
         document.getElementById("loginBtn").style.display = "inline-block";
         document.getElementById("logoutBtn").style.display = "none";
@@ -1182,18 +1181,52 @@ window.exportData = function(){
     a.download = "metingen_backup.json";
     a.click();
 }
-window.importData = function(file){
-	if (!currentUser) return;
-    let reader = new FileReader();
+window.importData = async function(file){
+    if (!currentUser || !file) return;
 
-    reader.onload = function(e){
-        let data = JSON.parse(e.target.result);
-        set(ref(db, "metingen/" + currentUser.uid), data);
+    try {
+        const data = JSON.parse(await file.text());
+        if (!Array.isArray(data)) {
+            throw new Error("De back-up moet een lijst met metingen bevatten.");
+        }
+
+        const metingenOpId = {};
+
+        for (const meting of data) {
+            if (!meting || typeof meting !== "object" || Array.isArray(meting)) {
+                throw new Error("Een meting in de back-up is ongeldig.");
+            }
+
+            const id = Number(meting.id);
+            const datum = meting.datum;
+            const parsedDate = typeof datum === "string"
+                ? new Date(`${datum}T00:00:00.000Z`)
+                : null;
+
+            if (!Number.isSafeInteger(id) || id <= 0
+                || !/^\d{4}-\d{2}-\d{2}$/.test(datum || "")
+                || Number.isNaN(parsedDate?.getTime())
+                || parsedDate.toISOString().slice(0, 10) !== datum) {
+                throw new Error("Een meting mist een geldig ID of een geldige datum.");
+            }
+
+            const sleutel = String(id);
+            if (Object.prototype.hasOwnProperty.call(metingenOpId, sleutel)) {
+                throw new Error("De back-up bevat dubbele meet-ID's.");
+            }
+
+            metingenOpId[sleutel] = { ...meting, id };
+        }
+
+        await set(ref(db, "metingen/" + currentUser.uid), metingenOpId);
+        firebaseData = Object.values(metingenOpId);
         toonLijst();
+        toonTabel();
         tekenGrafiek();
-    };
-
-    reader.readAsText(file);
+    } catch (error) {
+        console.error("JSON-back-up importeren is mislukt:", error);
+        alert("Importeren is mislukt. Controleer of dit een geldig gezondheidsmetingen-back-upbestand is.");
+    }
 }
 
 function toonTabel(){
