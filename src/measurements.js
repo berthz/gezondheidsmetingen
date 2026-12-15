@@ -1,28 +1,94 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
 import { velden, labels, perPagina, formatDatum } from "./domain.js";
+import { meldOpslagfout } from "./errors.js";
 import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 export function saveOffline(entry){
-    let queue = JSON.parse(localStorage.getItem("offlineQueue") || "[]");
-    queue.push(entry);
+    const userId = state.currentUser?.uid;
+    if (!userId) throw new Error("Er is geen aangemelde gebruiker voor deze offline meting.");
+
+    const queue = leesOfflineWachtrij();
+    queue.push({ userId, entry });
     localStorage.setItem("offlineQueue", JSON.stringify(queue));
 }
 
-export function syncOfflineData(){
-    if (!state.currentUser) return;
+function leesOfflineWachtrij(){
+    const opgeslagen = localStorage.getItem("offlineQueue");
+    if (!opgeslagen) return [];
 
-    let queue = JSON.parse(localStorage.getItem("offlineQueue") || "[]");
+    const queue = JSON.parse(opgeslagen);
+    if (!Array.isArray(queue)) {
+        throw new Error("De lokale offline wachtrij heeft een ongeldig formaat.");
+    }
+    return queue;
+}
 
-    if(queue.length === 0) return;
+let oudeWachtrijMeldingGetoond = false;
 
-    console.log("Syncing offline data:", queue.length);
+export async function syncOfflineData(){
+    const user = state.currentUser;
+    if (!user) return;
 
-    queue.forEach(entry => {
-        set(ref(db, "metingen/" + state.currentUser.uid + "/" + entry.id), entry);
-    });
+    let queue;
+    try {
+        queue = leesOfflineWachtrij();
+    } catch (error) {
+        console.error("De offline metingen konden niet worden gelezen:", error);
+        alert("De lokaal opgeslagen offline gegevens konden niet worden gelezen. Ze zijn niet verwijderd.");
+        return;
+    }
+    if (queue.length === 0) return;
 
-    localStorage.removeItem("offlineQueue");
+    const resterend = [];
+    let gesynchroniseerd = 0;
+    let mislukteOpslagen = 0;
+    let nietGekoppeld = 0;
+
+    for (const item of queue) {
+        if (!item || !item.userId || !item.entry || !item.entry.id) {
+            // Oude records hebben geen gebruikers-ID; die mogen niet naar een willekeurig account.
+            resterend.push(item);
+            nietGekoppeld++;
+            continue;
+        }
+
+        if (item.userId !== user.uid) {
+            resterend.push(item);
+            continue;
+        }
+
+        try {
+            await set(ref(db, `metingen/${item.userId}/${item.entry.id}`), item.entry);
+            gesynchroniseerd++;
+        } catch (error) {
+            console.error("Een offline meting kon niet worden gesynchroniseerd:", error);
+            resterend.push(item);
+            mislukteOpslagen++;
+        }
+    }
+
+    try {
+        if (resterend.length > 0) {
+            localStorage.setItem("offlineQueue", JSON.stringify(resterend));
+        } else {
+            localStorage.removeItem("offlineQueue");
+        }
+    } catch (error) {
+        console.error("De offline wachtrij kon niet worden bijgewerkt:", error);
+        alert("De synchronisatie is uitgevoerd, maar de lokale wachtrij kon niet worden bijgewerkt.");
+        return;
+    }
+
+    if (nietGekoppeld > 0 && !oudeWachtrijMeldingGetoond) {
+        oudeWachtrijMeldingGetoond = true;
+        alert("Er zijn offline metingen uit een oudere versie zonder accountkoppeling. Deze zijn bewaard en niet automatisch gesynchroniseerd.");
+    }
+    if (mislukteOpslagen > 0) {
+        alert(`${mislukteOpslagen} offline meting(en) konden niet worden gesynchroniseerd. Ze blijven in de wachtrij.`);
+    } else if (gesynchroniseerd > 0) {
+        console.log("Offline metingen gesynchroniseerd:", gesynchroniseerd);
+    }
 }
 // data ophalen
 export function getData(){
@@ -30,107 +96,65 @@ export function getData(){
 }
 
 // opslaan
-window.opslaan = function(){
-	if (!state.currentUser) return;
+window.opslaan = async function(){
+	if (!state.currentUser || state.isSaving) return;
 
-	if (state.isSaving) return; // 🔒 blokkeer dubbel klikken
     state.isSaving = true;
-	let btn = document.getElementById("opslaanBtn");
+	const btn = document.getElementById("opslaanBtn");
 	btn.disabled = true;
 
-    let data = getData();
+    try {
+        const userId = state.currentUser.uid;
+        const data = getData();
+        const datum = document.getElementById("datum").value;
+        if(!datum){
+            alert("Vul een datum in");
+            return;
+        }
 
-    // validatie: datum verplicht
-    let datum = document.getElementById("datum").value;
-    if(!datum){
-        alert("Vul een datum in");
-		state.isSaving = false;
-		btn.disabled = false;
-        return;
-    }
+        const entry = { id: Date.now(), datum };
 
-    // entry opbouwen
-    let entry = {
-		id: Date.now(),
-        datum: datum
-    };
+        velden.forEach(v => {
+            if(v === "vetmassa" || v === "watermassa" || v === "vetvrije_massa") return;
+            const value = document.getElementById(v).value;
+            entry[v] = value === "" ? null : parseFloat(value);
+        });
 
-    velden.forEach(v => {
-
-	if(
-		v === "vetmassa" ||
-		v === "watermassa" ||
-		v === "vetvrije_massa"
-	){
-		return;
-	}
-
-    let value = document.getElementById(v).value;
-    entry[v] = value === "" ? null : parseFloat(value);
-	});
-
-	// afgeleide waarden berekenen
-	if(entry.gewicht && entry.lichaamsvrij_vet != null){
-		entry.vetmassa =
-			Number(
-				(entry.gewicht * entry.lichaamsvrij_vet / 100)
-				.toFixed(1)
-			);
-	}
-
-	if(entry.gewicht && entry.vetmassa != null){
-		entry.vetvrije_massa =
-			Number(
-				(entry.gewicht - entry.vetmassa)
-				.toFixed(1)
-			);
-	}
-
-	if(entry.gewicht && entry.waterpercentage != null){
-		entry.watermassa =
-			Number(
-				(entry.gewicht * entry.waterpercentage / 100)
-				.toFixed(1)
-			);
-}
-
-    let editIndex = localStorage.getItem("editIndex");
-
-	if(editIndex !== null){
-		editIndex = parseInt(editIndex);
-
-		if(!isNaN(editIndex)){
-			// bestaande entry overschrijven
-			entry.id = editIndex; // behoud zelfde ID
+		if(entry.gewicht && entry.lichaamsvrij_vet != null){
+			entry.vetmassa = Number((entry.gewicht * entry.lichaamsvrij_vet / 100).toFixed(1));
+		}
+		if(entry.gewicht && entry.vetmassa != null){
+			entry.vetvrije_massa = Number((entry.gewicht - entry.vetmassa).toFixed(1));
+		}
+		if(entry.gewicht && entry.waterpercentage != null){
+			entry.watermassa = Number((entry.gewicht * entry.waterpercentage / 100).toFixed(1));
 		}
 
-		localStorage.removeItem("editIndex");
-
-	} else {
-		// 🔒 voorkom dubbele invoer (zelfde datum)
-		let bestaatAl = data.some(d => d.datum === datum);
-
-		if(bestaatAl){
+        const editIndex = localStorage.getItem("editIndex");
+		if(editIndex !== null){
+			const bestaandId = parseInt(editIndex, 10);
+			if(!isNaN(bestaandId)) entry.id = bestaandId;
+		} else if(data.some(d => d.datum === datum)){
 			alert("Er bestaat al een meting op deze datum");
-			state.isSaving = false;
-			btn.disabled = false;
 			return;
 		}
-	}
 
-    if (navigator.onLine) {
-    set(ref(db, "metingen/" + state.currentUser.uid + "/" + entry.id), entry);
-	} else {
-		console.log("Offline opgeslagen");
-		saveOffline(entry);
-	}
+        if (navigator.onLine) {
+            await set(ref(db, `metingen/${userId}/${entry.id}`), entry);
+        } else {
+            saveOffline(entry);
+            console.log("Offline opgeslagen");
+        }
 
-    // formulier resetten
-    window.resetForm();
-	setTimeout(() => {
-		state.isSaving = false;
+        localStorage.removeItem("editIndex");
+        window.resetForm();
+    } catch (error) {
+        console.error("De meting kon niet worden opgeslagen:", error);
+        alert("De meting kon niet worden opgeslagen. Controleer je verbinding en probeer het opnieuw.");
+    } finally {
+        state.isSaving = false;
 		btn.disabled = false;
-	}, 800);
+    }
 }
 export function toonLijst(){
     let data = [...getData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
@@ -164,7 +188,7 @@ window.bewerkenGeselecteerd = function(){
     bewerken(parseInt(index));
 }
 
-window.verwijderGeselecteerd = function(){
+window.verwijderGeselecteerd = async function(){
 	if (!state.currentUser) return;
     let index = document.getElementById("historieSelect").value;
 
@@ -178,7 +202,11 @@ window.verwijderGeselecteerd = function(){
     let data = getData();
     let item = data[index];
 
-	remove(ref(db, "metingen/" + state.currentUser.uid + "/" + item.id));
+	try {
+		await remove(ref(db, "metingen/" + state.currentUser.uid + "/" + item.id));
+	} catch (error) {
+		meldOpslagfout("De meting kon niet worden verwijderd.", error);
+	}
 
 }
 
@@ -211,14 +239,18 @@ function bewerken(index){
 }
 
 // verwijderen
-function verwijder(index){
+async function verwijder(index){
 	if (!state.currentUser) return;
     if(!confirm("Weet je zeker dat je deze meting wilt verwijderen?")) return;
 
     let data = getData();
     let item = data[index];
 
-    remove(ref(db, "metingen/" + state.currentUser.uid + "/" + item.id));
+    try {
+        await remove(ref(db, "metingen/" + state.currentUser.uid + "/" + item.id));
+    } catch (error) {
+        meldOpslagfout("De meting kon niet worden verwijderd.", error);
+    }
 }
 
 toonLijst();
@@ -296,6 +328,7 @@ window.exportData = function(){
 }
 window.importData = async function(file){
     if (!state.currentUser || !file) return;
+    const userId = state.currentUser.uid;
 
     try {
         const data = JSON.parse(await file.text());
@@ -331,7 +364,7 @@ window.importData = async function(file){
             metingenOpId[sleutel] = { ...meting, id };
         }
 
-        await set(ref(db, "metingen/" + state.currentUser.uid), metingenOpId);
+        await set(ref(db, "metingen/" + userId), metingenOpId);
         state.firebaseData = Object.values(metingenOpId);
         toonLijst();
         toonTabel();
@@ -467,11 +500,15 @@ window.bewerkenById = function(id){
     localStorage.setItem("editIndex", String(item.id));
 }
 
-window.verwijderById = function(id){
+window.verwijderById = async function(id){
 	if (!state.currentUser) return;
     if(!confirm("Verwijderen?")) return;
 
-    remove(ref(db, "metingen/" + state.currentUser.uid + "/" + id));
+    try {
+        await remove(ref(db, "metingen/" + state.currentUser.uid + "/" + id));
+    } catch (error) {
+        meldOpslagfout("De meting kon niet worden verwijderd.", error);
+    }
 }
 
 export function getBehoefteVoorDatum(datum){

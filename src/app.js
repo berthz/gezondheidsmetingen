@@ -4,9 +4,16 @@ import { onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signOut } from
 import { onValue, ref } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
-import { tekenGrafiek, tekenCombi } from "./charts.js";
+import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten } from "./daily.js";
 import "./exports.js";
+
+const databaseUnsubscribers = [];
+
+function stopDatabaseListeners(){
+    databaseUnsubscribers.forEach(unsubscribe => unsubscribe());
+    databaseUnsubscribers.length = 0;
+}
 
 window.login = function(){
     signInWithPopup(auth, provider)
@@ -15,6 +22,7 @@ window.login = function(){
         })
         .catch(error => {
             console.error(error);
+            alert("Inloggen is niet gelukt. Controleer je verbinding en probeer het opnieuw.");
         });
 }
 window.logout = function(){
@@ -24,10 +32,12 @@ window.logout = function(){
         })
         .catch(error => {
             console.error(error);
+            alert("Uitloggen is niet gelukt. Probeer het opnieuw.");
         });
 }
 
 onAuthStateChanged(auth, (user) => {
+    stopDatabaseListeners();
     state.currentUser = user;
 
     if (user) {
@@ -41,33 +51,64 @@ onAuthStateChanged(auth, (user) => {
         console.log("Ingelogd:", state.userName);
 
         // 🔥 METINGEN
-        onValue(ref(db, "metingen/" + user.uid), (snapshot) => {
+        databaseUnsubscribers.push(onValue(ref(db, "metingen/" + user.uid), (snapshot) => {
+            if (state.currentUser?.uid !== user.uid) return;
             let data = snapshot.val();
             state.firebaseData = data ? Object.values(data) : [];
             toonLijst();
             toonTabel();
             tekenGrafiek();
-        });
+        }, (error) => {
+            if (state.currentUser?.uid !== user.uid) return;
+            console.error("Metingen konden niet worden geladen:", error);
+            alert("Je metingen konden niet worden geladen. Controleer je verbinding en toegang.");
+        }));
 
         // 🔥 DOEL
-        onValue(ref(db, "doel/" + user.uid), (snapshot) => {
+        databaseUnsubscribers.push(onValue(ref(db, "doel/" + user.uid), (snapshot) => {
+            if (state.currentUser?.uid !== user.uid) return;
             state.doelData = snapshot.val() || {};
             updateDoelUI();
-        });
+        }, (error) => {
+            if (state.currentUser?.uid !== user.uid) return;
+            console.error("Het doel kon niet worden geladen:", error);
+            alert("Je doel kon niet worden geladen. Controleer je verbinding en toegang.");
+        }));
 
         // 🔥 DAGDATA
-        onValue(ref(db, "dagData/" + user.uid), (snapshot) => {
+        databaseUnsubscribers.push(onValue(ref(db, "dagData/" + user.uid), (snapshot) => {
+            if (state.currentUser?.uid !== user.uid) return;
             let data = snapshot.val();
             state.dagDataFirebase = data ? Object.values(data) : [];
             toonDagTabel();
             updateDoelUI();
-        });
+        }, (error) => {
+            if (state.currentUser?.uid !== user.uid) return;
+            console.error("Daggegevens konden niet worden geladen:", error);
+            alert("Je daggegevens konden niet worden geladen. Controleer je verbinding en toegang.");
+        }));
 
     } else {
 		document.body.classList.remove("authenticated");
+        state.userName = "";
+        state.firebaseData = [];
+        state.doelData = {};
+        state.dagDataFirebase = [];
+        state.doelChart?.destroy();
+        state.trendChart?.destroy();
+        state.doelChart = null;
+        state.trendChart = null;
+        wisMetingGrafiek();
         document.getElementById("userInfo").innerText = "";
         document.getElementById("loginBtn").style.display = "inline-block";
         document.getElementById("logoutBtn").style.display = "none";
+        toonLijst();
+        toonTabel();
+        toonDagTabel();
+        document.getElementById("doelInfo").innerText = "";
+        document.getElementById("voortgangTekst").innerText = "";
+        document.getElementById("inzichten").innerText = "";
+        document.getElementById("voorspelling").innerText = "";
     }
 });
 

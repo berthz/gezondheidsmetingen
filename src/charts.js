@@ -182,5 +182,12 @@ window.tekenCombi = function(){
 export const tekenGrafiek = window.tekenGrafiek;
 export const tekenCombi = window.tekenCombi;
 
+export function wisMetingGrafiek(){
+    if (chart) {
+        chart.destroy();
+        chart = null;
+    }
+}
+
 // Eerste render, zoals in de oorspronkelijke app; de keuzelijst wordt bij het laden gevuld.
 tekenGrafiek();

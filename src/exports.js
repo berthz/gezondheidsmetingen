@@ -3,7 +3,8 @@ import { db } from "./firebase.js";
 import { velden, labels, formatDatum, getKleur, berekenStats, genereerBestandsnaam } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { getDagData, getDoel } from "./daily.js";
-import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { meldOpslagfout } from "./errors.js";
+import { ref, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 window.exportPDF = async function(){
     const { jsPDF } = window.jspdf;
@@ -398,107 +399,76 @@ window.exportExcel = function(){
     XLSX.writeFile(wb, "gezondheidsdata.xlsx");
 }
 
-window.importExcel = function(file){
-    if (!state.currentUser) return;
+window.importExcel = async function(file){
+    if (!state.currentUser || !file) return;
+    const userId = state.currentUser.uid;
 
-    let reader = new FileReader();
-
-    reader.onload = function(e){
-        let data = new Uint8Array(e.target.result);
-        let workbook = XLSX.read(data, { type: "array" });
+    try {
+        const data = new Uint8Array(await file.arrayBuffer());
+        const workbook = XLSX.read(data, { type: "array" });
+        const updates = {};
 
         // ===== METINGEN =====
-        let metingenSheet = workbook.Sheets["Metingen"];
-
+        const metingenSheet = workbook.Sheets["Metingen"];
         if(metingenSheet){
+            const metingen = XLSX.utils.sheet_to_json(metingenSheet);
+            const bestaandeData = getData();
+            const bestaandeMap = {};
+            bestaandeData.forEach(d => { bestaandeMap[d.datum] = d; });
+            const nieuweDatums = metingen.map(m => m.datum);
 
-            let metingen = XLSX.utils.sheet_to_json(metingenSheet);
-
-            // 🔹 bestaande data ophalen
-            let bestaandeData = getData();
-
-            // 🔹 map op datum → bestaande entry
-            let bestaandeMap = {};
-            bestaandeData.forEach(d => {
-                bestaandeMap[d.datum] = d;
-            });
-
-            // 🔹 bijhouden welke datums nog bestaan
-            let nieuweDatums = metingen.map(m => m.datum);
-
-            // ===== TOEVOEGEN / UPDATEN =====
             metingen.forEach(entry => {
-
                 if(!entry.datum) return;
-
-                // bestaat al?
-                let bestaand = bestaandeMap[entry.datum];
-
-                if(bestaand){
-                    // 🔁 update → behoud ID
-                    entry.id = bestaand.id;
-                } else {
-                    // 🆕 nieuw → nieuwe ID
-                    entry.id = Date.now() + Math.floor(Math.random()*1000);
-                }
-
-                set(ref(db, "metingen/" + state.currentUser.uid + "/" + entry.id), entry);
+                const bestaand = bestaandeMap[entry.datum];
+                entry.id = bestaand
+                    ? bestaand.id
+                    : Date.now() + Math.floor(Math.random() * 1000);
+                updates[`metingen/${userId}/${entry.id}`] = entry;
             });
 
-            // ===== VERWIJDEREN =====
             bestaandeData.forEach(d => {
                 if(!nieuweDatums.includes(d.datum)){
-                    remove(ref(db, "metingen/" + state.currentUser.uid + "/" + d.id));
+                    updates[`metingen/${userId}/${d.id}`] = null;
                 }
             });
         }
 
         // ===== DAGDATA =====
-        let dagSheet = workbook.Sheets["Dagdata"];
-
+        const dagSheet = workbook.Sheets["Dagdata"];
         if(dagSheet){
+            const dagData = XLSX.utils.sheet_to_json(dagSheet);
+            const bestaande = getDagData();
+            const nieuweDatums = dagData.map(d => d.datum);
 
-            let dagData = XLSX.utils.sheet_to_json(dagSheet);
-
-            let bestaande = getDagData();
-            let bestaandeDatums = bestaande.map(d => d.datum);
-            let nieuweDatums = dagData.map(d => d.datum);
-
-            // toevoegen / updaten
             dagData.forEach(entry => {
-                if(entry.datum){
-                    let behoefte = getBehoefteVoorDatum(entry.datum);
+                if(!entry.datum) return;
 
-					let doel = getDoel();
+                const behoefte = getBehoefteVoorDatum(entry.datum);
+                const doel = getDoel();
+                const sportKcalWaarde = doel?.sportKcalWaarde || 0;
+                const sportKcal = entry.sport ? sportKcalWaarde : 0;
+                const stappenKcal = (entry.stappen || 0) * 0.04;
+                const totaalVerbruik = behoefte + sportKcal + stappenKcal;
+                const verschil = (entry.kcalIn || 0) - totaalVerbruik;
 
-					let sportKcalWaarde =
-						doel?.sportKcalWaarde || 0;
-
-					let sportKcal =
-						entry.sport ? sportKcalWaarde : 0;
-					let stappenKcal = (entry.stappen || 0) * 0.04;
-
-					let totaalVerbruik = behoefte + sportKcal + stappenKcal;
-					let verschil = (entry.kcalIn || 0) - totaalVerbruik;
-
-					entry.behoefte = behoefte;
-					entry.totaalVerbruik = totaalVerbruik;
-					entry.verschil = verschil;
-
-					set(ref(db, "dagData/" + state.currentUser.uid + "/" + entry.datum), entry);
-                }
+                entry.behoefte = behoefte;
+                entry.totaalVerbruik = totaalVerbruik;
+                entry.verschil = verschil;
+                updates[`dagData/${userId}/${entry.datum}`] = entry;
             });
 
-            // verwijderen
             bestaande.forEach(d => {
                 if(!nieuweDatums.includes(d.datum)){
-                    remove(ref(db, "dagData/" + state.currentUser.uid + "/" + d.datum));
+                    updates[`dagData/${userId}/${d.datum}`] = null;
                 }
             });
         }
 
+        if (Object.keys(updates).length > 0) {
+            await update(ref(db), updates);
+        }
         alert("Import voltooid (sync met Excel)");
-    };
-
-    reader.readAsArrayBuffer(file);
+    } catch (error) {
+        meldOpslagfout("Het Excel-bestand kon niet worden geïmporteerd.", error);
+    }
 }

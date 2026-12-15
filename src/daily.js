@@ -2,14 +2,16 @@ import { state } from "./state.js";
 import { db } from "./firebase.js";
 import { formatDatum, perPagina } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
+import { meldOpslagfout } from "./errors.js";
 import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 export function getDoel(){
     return state.doelData;
 }
 
-window.slaDoelOp = function(){
+window.slaDoelOp = async function(){
 	if (!state.currentUser) return;
+    const userId = state.currentUser.uid;
     let kg = parseFloat(document.getElementById("doelKg").value);
     if(isNaN(kg)) return alert("Vul kg in");
 	let startDatum = document.getElementById("doelStartDatum").value;
@@ -29,26 +31,33 @@ window.slaDoelOp = function(){
     sportKcalWaarde: sportKcalWaarde
 	};
 
-    set(ref(db, "doel/" + state.currentUser.uid), doel);
-
-    updateDoelUI();
+	try {
+		await set(ref(db, "doel/" + userId), doel);
+	} catch (error) {
+		meldOpslagfout("Het doel kon niet worden opgeslagen.", error);
+		return;
+	}
+	updateDoelUI();
 }
 
 export function getDagData(){
     return state.dagDataFirebase;
 }
-window.slaDagOp = function(){
-	if (state.isSaving) return;
+window.slaDagOp = async function(){
+	if (state.isSaving || !state.currentUser) return;
 	state.isSaving = true;
-	if (!state.currentUser) return;
-    let data = getDagData();
+	const userId = state.currentUser.uid;
 
-    let datum = document.getElementById("doelDatum").value;
-    if(!datum) return alert("Kies een datum");
+	try {
+        const datum = document.getElementById("doelDatum").value;
+        if(!datum){
+            alert("Kies een datum");
+            return;
+        }
 
-    let kcalIn = parseFloat(document.getElementById("kcalIn").value) || 0;
-    let sport = document.getElementById("sport").checked;
-    let stappen = parseInt(document.getElementById("stappen").value) || 0;
+        const kcalIn = parseFloat(document.getElementById("kcalIn").value) || 0;
+        const sport = document.getElementById("sport").checked;
+        const stappen = parseInt(document.getElementById("stappen").value) || 0;
 
     // kcal behoefte uit metingen
     let behoefte = getBehoefteVoorDatum(datum);
@@ -73,10 +82,7 @@ window.slaDagOp = function(){
    // document.getElementById("dagResultaat").innerText =
    // `Behoefte: ${behoefte} | Sport: ${sportKcal} | Stappen: ${Math.round(stappenKcal)} | Totaal verbruik: ${Math.round(totaalVerbruik)} | Inname: ${kcalIn} | Resultaat: ${Math.round(verschil)}`;
 
-    // 🔥 per dag maar 1 entry
-    let index = data.findIndex(d => d.datum === datum);
-
-	let entry = {
+		const entry = {
 		datum,
 		kcalIn,
 		stappen,
@@ -84,22 +90,17 @@ window.slaDagOp = function(){
 		behoefte,
 		totaalVerbruik,
 		verschil
-	};
+		};
 
-    if(index !== -1){
-		set(ref(db, "dagData/" + state.currentUser.uid + "/" + datum), entry);
-    } else {
-        data.push(entry);
-    }
-
-    set(ref(db, "dagData/" + state.currentUser.uid + "/" + datum), entry);
-
-    updateDoelUI();
-    toonDagTabel();
-
-	setTimeout(() => {
-    state.isSaving = false;
-}, 800);
+		await set(ref(db, `dagData/${userId}/${datum}`), entry);
+	} catch (error) {
+		meldOpslagfout("De daggegevens konden niet worden opgeslagen.", error);
+		return;
+	} finally {
+		state.isSaving = false;
+	}
+	updateDoelUI();
+	toonDagTabel();
 }
 
 export function updateDoelUI(){
@@ -337,14 +338,17 @@ window.bewerkDag = function(datum){
     document.getElementById("sport").checked = d.sport;
 }
 
-window.verwijderDag = function(datum){
+window.verwijderDag = async function(datum){
 	if (!state.currentUser) return;
     if(!confirm("Verwijderen?")) return;
+    const userId = state.currentUser.uid;
 
-    let data = getDagData().filter(d => d.datum !== datum);
-
-    remove(ref(db, "dagData/" + state.currentUser.uid + "/" + datum));
-
+    try {
+        await remove(ref(db, `dagData/${userId}/${datum}`));
+    } catch (error) {
+        meldOpslagfout("De daggegevens konden niet worden verwijderd.", error);
+        return;
+    }
     updateDoelUI();
     toonDagTabel();
 }
