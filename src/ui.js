@@ -1,4 +1,4 @@
-import { velden, labels, perPagina } from "./domain.js";
+import { velden, labels } from "./domain.js";
 import { toonLijst, toonTabel } from "./measurements.js";
 import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { tekenGrafiek } from "./charts.js";
@@ -16,12 +16,17 @@ if(
     return;
 }
 
-    container.innerHTML += `
-    <div class="veld">
-        <label class="titel">${labels[i]}</label>
-        <input type="number" step="0.1" id="${v}">
-    </div>
-    `;
+    const field = document.createElement("div");
+    field.className = "veld";
+    const label = document.createElement("label");
+    label.className = "titel";
+    label.textContent = labels[i];
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "0.1";
+    input.id = v;
+    field.append(label, input);
+    container.appendChild(field);
 });
 
 const grafiekContainer = document.getElementById("grafiekSelectie");
@@ -29,35 +34,38 @@ const grafiekContainer = document.getElementById("grafiekSelectie");
 const keuze = document.getElementById("keuze");
 
 velden.forEach((v,i)=>{
-    keuze.innerHTML += `<option value="${v}">${labels[i]}</option>`;
+    keuze.add(new Option(labels[i], v));
 });
 
 document.getElementById("keuze").value = velden[0];
 document.getElementById("doel").style.display="none";
 
 velden.forEach((v,i) => {
-    grafiekContainer.innerHTML += `
-        <label class="grafiek-item">
-            <input type="checkbox" value="${v}" checked>
-            ${labels[i]}
-        </label>
-    `;
+    const label = document.createElement("label");
+    label.className = "grafiek-item";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = v;
+    checkbox.checked = true;
+    label.append(checkbox, document.createTextNode(labels[i]));
+    grafiekContainer.appendChild(label);
 });
 
 const combiContainer = document.getElementById("combiSelectie");
 
 velden.forEach((v,i) => {
-combiContainer.innerHTML += `
-			<label class="combi-item">
-				<input
-					type="checkbox"
-					value="${v}"
-					${i === 0 ? "checked" : ""}
-					onchange="window.updateSelectieLabel(); window.tekenCombi();"
-				>
-				${labels[i]}
-			</label>
-		`;
+    const label = document.createElement("label");
+    label.className = "combi-item";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.value = v;
+    checkbox.checked = i === 0;
+    checkbox.addEventListener("change", () => {
+        window.updateSelectieLabel();
+        window.tekenCombi();
+    });
+    label.append(checkbox, document.createTextNode(labels[i]));
+    combiContainer.appendChild(label);
 });
 window.updateSelectieLabel();
 

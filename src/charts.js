@@ -11,7 +11,7 @@ window.tekenGrafiek = function(){
 
     state.grafiekModus = "single";
 
-    let data = getData().sort((a,b) => new Date(a.datum) - new Date(b.datum));
+    let data = [...getData()].sort((a,b) => new Date(a.datum) - new Date(b.datum));
     let keuze = document.getElementById("keuze").value;
     let index = velden.indexOf(keuze);
 
@@ -90,7 +90,7 @@ window.tekenGrafiek = function(){
 window.tekenCombi = function(){
     state.grafiekModus = "combi";
 
-    let data = getData().sort((a,b) => new Date(a.datum) - new Date(b.datum));
+    let data = [...getData()].sort((a,b) => new Date(a.datum) - new Date(b.datum));
     let datums = data.map(d => d.datum);
 
     // geselecteerde velden ophalen

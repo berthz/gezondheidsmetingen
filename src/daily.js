@@ -186,7 +186,7 @@ function tekenDoelGrafiek(procent){
 
 export function toonDagTabel(){
 
-    let data = getDagData().sort((a,b) => new Date(b.datum) - new Date(a.datum));
+    let data = [...getDagData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
 
     let start = state.paginaDagen * perPagina;
     let eind = start + perPagina;
@@ -195,17 +195,22 @@ export function toonDagTabel(){
 
     let div = document.getElementById("dagTabel");
 
-    let html = `
-    <table class="compact">
-        <tr>
-            <th>Datum</th>
-            <th>Kcal</th>
-            <th>Stappen</th>
-            <th>Sport</th>
-            <th>Resultaat</th>
-            <th>Acties</th>
-        </tr>
-    `;
+    const table = document.createElement("table");
+    table.className = "compact";
+    const headerRow = document.createElement("tr");
+    ["Datum", "Kcal", "Stappen", "Sport", "Resultaat", "Acties"].forEach(label => {
+        const heading = document.createElement("th");
+        heading.textContent = label;
+        headerRow.appendChild(heading);
+    });
+    table.appendChild(headerRow);
+
+    function addCell(row, value) {
+        const cell = document.createElement("td");
+        cell.textContent = value ?? "";
+        row.appendChild(cell);
+        return cell;
+    }
 
     subset.forEach(d => {
 	let stappenKcal = Math.round(d.stappen * 0.04);
@@ -223,52 +228,69 @@ export function toonDagTabel(){
 	let totaalVerbruik = behoefte + stappenKcal + sportKcal;
 	//let verschil = d.kcalIn - totaalVerbruik;
 	let verschil = d.verschil;
-		html += `
-		<tr>
-			<td>${formatDatum(d.datum)}</td>
+		const row = document.createElement("tr");
+		addCell(row, formatDatum(d.datum));
+		addCell(row, d.kcalIn);
 
-			<td>${d.kcalIn}</td>
+		const stepsCell = addCell(row, "");
+		stepsCell.append(document.createTextNode(String(d.stappen ?? "")));
+		stepsCell.appendChild(document.createElement("br"));
+		const stepsDetail = document.createElement("small");
+		stepsDetail.textContent = `${stappenKcal} kcal`;
+		stepsCell.appendChild(stepsDetail);
 
-			<td>
-				${d.stappen} <br>
-				<small>${stappenKcal} kcal</small>
-			</td>
+		const sportCell = addCell(row, "");
+		sportCell.append(document.createTextNode(d.sport ? "✔" : "✖"));
+		sportCell.appendChild(document.createElement("br"));
+		const sportDetail = document.createElement("small");
+		sportDetail.textContent = `${sportKcal} kcal`;
+		sportCell.appendChild(sportDetail);
 
-			<td>
-				${d.sport ? "✔" : "✖"} <br>
-				<small>${sportKcal} kcal</small>
-			</td>
+		const resultCell = addCell(row, "");
+		const resultDetail = document.createElement("small");
+		resultDetail.append(document.createTextNode(
+			`${behoefte} + ${stappenKcal} + ${sportKcal} = ${Math.round(totaalVerbruik)}`
+		));
+		resultDetail.appendChild(document.createElement("br"));
+		resultDetail.append(document.createTextNode(`${d.kcalIn} - ${totaalVerbruik} = `));
+		const difference = document.createElement("b");
+		difference.style.color = verschil > 0 ? "red" : "green";
+		difference.textContent = String(Math.round(verschil));
+		resultDetail.appendChild(difference);
+		resultCell.appendChild(resultDetail);
 
-			<td>
-				<small>
-				${behoefte} + ${stappenKcal} + ${sportKcal} = ${Math.round(totaalVerbruik)}<br>
-				${d.kcalIn} - ${totaalVerbruik} = <b style="color:${verschil > 0 ? 'red' : 'green'}">${Math.round(verschil)}</b>
-				</small>
-			</td>
-
-		<td>
-			<button class="editDagBtn" data-datum="${d.datum}">✏️</button>
-			<button class="deleteDagBtn" data-datum="${d.datum}">🗑️</button>
-		</td>
-		</tr>`;
+		const actionsCell = addCell(row, "");
+		const editButton = document.createElement("button");
+		editButton.className = "editDagBtn";
+		editButton.dataset.datum = String(d.datum ?? "");
+		editButton.textContent = "✏️";
+		const deleteButton = document.createElement("button");
+		deleteButton.className = "deleteDagBtn";
+		deleteButton.dataset.datum = String(d.datum ?? "");
+		deleteButton.textContent = "🗑️";
+		actionsCell.append(editButton, deleteButton);
+		table.appendChild(row);
     });
 
-    html += "</table>";
-
-    html += `<div class="paginatie">`;
-	html += `Pagina ${state.paginaDagen + 1} `;
+    const pagination = document.createElement("div");
+	pagination.className = "paginatie";
+	pagination.append(document.createTextNode(`Pagina ${state.paginaDagen + 1} `));
 
 if(state.paginaDagen > 0){
-    html += `<button id="prevDagBtn">←</button>`;
+    const previousButton = document.createElement("button");
+    previousButton.id = "prevDagBtn";
+    previousButton.textContent = "←";
+    pagination.appendChild(previousButton);
 }
 
 if(eind < data.length){
-    html += `<button id="nextDagBtn">→</button>`;
+    const nextButton = document.createElement("button");
+    nextButton.id = "nextDagBtn";
+    nextButton.textContent = "→";
+    pagination.appendChild(nextButton);
 }
 
-    html += `</div>`;
-
-    div.innerHTML = html;
+    div.replaceChildren(table, pagination);
 
 	// 🔥 dag bewerken
 	document.querySelectorAll(".editDagBtn").forEach(btn => {
@@ -329,7 +351,7 @@ window.verwijderDag = function(datum){
 
 function tekenTrendGrafiek(){
 
-	let data = getDagData();
+	let data = [...getDagData()];
 
 	let doel = getDoel();
 
@@ -337,7 +359,7 @@ function tekenTrendGrafiek(){
 		data = data.filter(d => d.datum >= doel.startDatum);
 	}
 
-	data = data.sort((a,b) => new Date(a.datum) - new Date(b.datum));
+	data = [...data].sort((a,b) => new Date(a.datum) - new Date(b.datum));
 
     if(data.length === 0) return;
 
@@ -452,7 +474,7 @@ export function updateInzichten(){
 	if(doel.startDatum){
 		dagData = dagData.filter(d => d.datum >= doel.startDatum);
 	}
-    let metingen = getData();
+    let metingen = [...getData()];
 
     if(dagData.length === 0) {
         document.getElementById("inzichten").innerText = "Nog geen data";
@@ -477,6 +499,7 @@ export function updateInzichten(){
 
 	// 🔹 3. Gewichtsverandering
 	let gewichtTekst = "Niet genoeg data";
+	let gewichtKleur = null;
 
 	// 🔥 alleen metingen vanaf doelstartdatum
 	if(doel.startDatum){
@@ -487,7 +510,7 @@ export function updateInzichten(){
 
 	if(metingen.length >= 2){
 
-		let sorted = metingen.sort(
+		let sorted = [...metingen].sort(
 			(a,b)=> new Date(a.datum) - new Date(b.datum)
 		);
 
@@ -498,31 +521,41 @@ export function updateInzichten(){
 
 			let verschil = laatste - eerste;
 
-			let kleur = verschil > 0 ? "red" : "green";
+			gewichtKleur = verschil > 0 ? "red" : "green";
 			let teken = verschil > 0 ? "+" : "";
 
-			gewichtTekst = `
-				<span style="color:${kleur}">
-					${teken}${verschil.toFixed(1)} kg
-				</span>
-			`;
+			gewichtTekst = `${teken}${verschil.toFixed(1)} kg`;
 		}
 	}
 
-document.getElementById("inzichten").innerHTML = `
-    <p>🎯 Doel gestart op: <b>${formatDatum(doel.startDatum)}</b></p>
+    const inzichten = document.getElementById("inzichten");
+    inzichten.replaceChildren();
 
-    <p>📉 Gemiddeld tekort:
-        <b>${Math.round(gemiddeld)} kcal/dag</b>
-    </p>
+    function voegInzichtToe(label, waarde, toevoeging = "", kleur = null) {
+        const regel = document.createElement("p");
+        regel.append(document.createTextNode(label));
 
-    <p>🔥 Beste dag:
-        <b>${formatDatum(besteDag.datum)}</b>
-        (${Math.round(besteDag.tekort)} kcal)
-    </p>
+        const nadruk = document.createElement("b");
+        if (kleur) {
+            const waardeElement = document.createElement("span");
+            waardeElement.style.color = kleur;
+            waardeElement.textContent = waarde;
+            nadruk.appendChild(waardeElement);
+        } else {
+            nadruk.textContent = waarde;
+        }
 
-    <p>⚖️ Gewichtsverandering:
-        <b>${gewichtTekst}</b>
-    </p>
-`;
+        regel.appendChild(nadruk);
+        if (toevoeging) regel.append(document.createTextNode(toevoeging));
+        inzichten.appendChild(regel);
+    }
+
+    voegInzichtToe("🎯 Doel gestart op: ", formatDatum(doel.startDatum));
+    voegInzichtToe("📉 Gemiddeld tekort: ", `${Math.round(gemiddeld)} kcal/dag`);
+    voegInzichtToe(
+        "🔥 Beste dag: ",
+        formatDatum(besteDag.datum),
+        ` (${Math.round(besteDag.tekort)} kcal)`
+    );
+    voegInzichtToe("⚖️ Gewichtsverandering: ", gewichtTekst, "", gewichtKleur);
 }

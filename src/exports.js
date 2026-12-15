@@ -21,7 +21,7 @@ window.exportPDF = async function(){
 	dagData = dagData.filter(d => new Date(d.datum) >= maandGeleden);
 
 	// sorteren
-	dagData.sort((a,b) => new Date(a.datum) - new Date(b.datum));
+	dagData = [...dagData].sort((a,b) => new Date(a.datum) - new Date(b.datum));
 
 	// ===== WEEK GROEPERING =====
 	function getWeekNumber(d){

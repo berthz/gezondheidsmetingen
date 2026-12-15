@@ -133,20 +133,20 @@ window.opslaan = function(){
 	}, 800);
 }
 export function toonLijst(){
-    let data = getData().sort((a,b) => new Date(b.datum) - new Date(a.datum));
+    let data = [...getData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
     let select = document.getElementById("historieSelect");
 
-    select.innerHTML = `<option value="">-- Kies een meting --</option>`;
+    const options = [new Option("-- Kies een meting --", "")];
 
     data.forEach((d, index) => {
-        let datum = formatDatum(d.datum);
-
-        select.innerHTML += `
-            <option value="${index}">
-				${datum} (Gewicht: ${d.gewicht})
-			</option>
-        `;
+        const option = new Option(
+            `${formatDatum(d.datum)} (Gewicht: ${d.gewicht})`,
+            String(index)
+        );
+        options.push(option);
     });
+
+    select.replaceChildren(...options);
 }
 
 window.selecteerMeting = function(){
@@ -344,7 +344,7 @@ window.importData = async function(file){
 
 export function toonTabel(){
 
-    let data = getData().sort((a,b) => new Date(b.datum) - new Date(a.datum));
+    let data = [...getData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
 
     let start = state.paginaMetingen * perPagina;
     let eind = start + perPagina;
@@ -353,45 +353,59 @@ export function toonTabel(){
 
     let div = document.getElementById("tabel");
 
-    let html = `
-    <table class="compact">
-        <tr>
-            <th>Datum</th>
-            <th>Gewicht</th>
-            <th>Acties</th>
-        </tr>
-    `;
+    const table = document.createElement("table");
+    table.className = "compact";
+    const headerRow = document.createElement("tr");
+    ["Datum", "Gewicht", "Acties"].forEach(label => {
+        const heading = document.createElement("th");
+        heading.textContent = label;
+        headerRow.appendChild(heading);
+    });
+    table.appendChild(headerRow);
 
     subset.forEach((d) => {
-        html += `
-        <tr>
-            <td>${formatDatum(d.datum)}</td>
-            <td>${d.gewicht ?? ""}</td>
-			<td>
-				<button class="editBtn" data-id="${d.id}">✏️</button>
-				<button class="deleteBtn" data-id="${d.id}">🗑️</button>
-			</td>
-        </tr>
-        `;
+        const row = document.createElement("tr");
+        const dateCell = document.createElement("td");
+        dateCell.textContent = formatDatum(d.datum);
+        row.appendChild(dateCell);
+
+        const weightCell = document.createElement("td");
+        weightCell.textContent = d.gewicht ?? "";
+        row.appendChild(weightCell);
+
+        const actionsCell = document.createElement("td");
+        const editButton = document.createElement("button");
+        editButton.className = "editBtn";
+        editButton.dataset.id = String(d.id);
+        editButton.textContent = "✏️";
+        const deleteButton = document.createElement("button");
+        deleteButton.className = "deleteBtn";
+        deleteButton.dataset.id = String(d.id);
+        deleteButton.textContent = "🗑️";
+        actionsCell.append(editButton, deleteButton);
+        row.appendChild(actionsCell);
+        table.appendChild(row);
     });
 
-    html += "</table>";
-
-    // paginatie knoppen
-    html += `<div class="paginatie">`;
-	html += `Pagina ${state.paginaMetingen + 1} `;
+    const pagination = document.createElement("div");
+    pagination.className = "paginatie";
+    pagination.append(document.createTextNode(`Pagina ${state.paginaMetingen + 1} `));
 
 	if(state.paginaMetingen > 0){
-		html += `<button id="prevMetBtn">←</button>`;
+		const previousButton = document.createElement("button");
+		previousButton.id = "prevMetBtn";
+		previousButton.textContent = "←";
+		pagination.appendChild(previousButton);
 	}
 
 	if(eind < data.length){
-		html += `<button id="nextMetBtn">→</button>`;
+		const nextButton = document.createElement("button");
+		nextButton.id = "nextMetBtn";
+		nextButton.textContent = "→";
+		pagination.appendChild(nextButton);
 	}
 
-    html += `</div>`;
-
-    div.innerHTML = html;
+    div.replaceChildren(table, pagination);
 
 	// 🔥 bewerken
 	document.querySelectorAll(".editBtn").forEach(btn => {
@@ -467,7 +481,7 @@ export function getBehoefteVoorDatum(datum){
     if(metingen.length === 0) return 2000;
 
     // sorteer oplopend
-    let sorted = metingen.sort((a,b) => new Date(a.datum) - new Date(b.datum));
+    let sorted = [...metingen].sort((a,b) => new Date(a.datum) - new Date(b.datum));
 
     let gekozen = null;
 
