@@ -47,6 +47,21 @@ De app koppelen aan Google Health en automatisch het aantal stappen per dag opha
 
 **Nog uit te werken bij ontwerp:** bepalen welke Google-dienst of gezondheidsgegevenskoppeling hiervoor wordt gebruikt, hoe toestemming wordt gevraagd en hoe dubbele of ontbrekende daggegevens worden behandeld.
 
+## W-08 — Instellingen voor calorieaannames
+
+Een aparte pagina of een instellingenknop bovenaan de app toevoegen om de aannames voor de bewegings- en calorieverbruiksberekening te beheren. De instellingen moeten ten minste bevatten:
+
+- het aantal kcal per stap;
+- de kcal-waarde voor een sportsessie, die nu op de pagina **Doelstellingen** staat.
+
+Bij het uitwerken bekijken we ook welke persoonlijke gegevens of instellingen de schattingen verbeteren, zoals lichaamsgewicht en eventueel de bron of datum waarop een instelling is aangepast. De plek en vorm (eigen pagina of knop bovenaan) worden bij het ontwerp gekozen.
+
+Deze wens hangt samen met W-04: de instellingen moeten de berekening aanpasbaar maken en duidelijk tonen welke waarden de app gebruikt.
+
+## W-09 — Modernere vormgeving
+
+De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende uitstraling. Daarbij blijft de bestaande functionaliteit behouden en blijft de app prettig bruikbaar op verschillende schermformaten.
+
 ## Nog uit te werken bij ontwerp
 
 Bij het uitwerken van deze wensen bepalen we onder andere hoe receptgegevens en porties worden vastgelegd, hoe de gebruiker AI-herkende informatie kan controleren of corrigeren, en welke persoonlijke gegevens nodig zijn voor voedings- en bewegingsschattingen. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.
