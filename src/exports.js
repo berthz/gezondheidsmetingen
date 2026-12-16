@@ -487,6 +487,8 @@ window.exportExcel = function(){
     let dagFormatted = dagData.map(d => ({
     datum: d.datum,
     kcalIn: d.kcalIn,
+    kcalHandmatig: d.manualKcalIn ?? d.kcalIn,
+    receptRegistraties: JSON.stringify(d.foodEntries || {}),
     stappen: d.stappen,
     sport: d.sport,
     kcalPerStap: d.kcalPerStap,
@@ -542,6 +544,27 @@ window.importExcel = async function(file){
 
             dagData.forEach(entry => {
                 if(!entry.datum) return;
+
+                const bestaand = bestaande.find(day => day.datum === entry.datum);
+                let foodEntries = bestaand?.foodEntries || {};
+                if(typeof entry.receptRegistraties === "string" && entry.receptRegistraties.trim()){
+                    try {
+                        const parsedEntries = JSON.parse(entry.receptRegistraties);
+                        if(parsedEntries && typeof parsedEntries === "object" && !Array.isArray(parsedEntries)) foodEntries = parsedEntries;
+                    } catch {
+                        throw new Error(`De receptregistraties van ${entry.datum} bevatten ongeldige JSON.`);
+                    }
+                }
+                const recipeKcal = Object.values(foodEntries).reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+                const hasManualKcal = entry.kcalHandmatig !== undefined && entry.kcalHandmatig !== null && entry.kcalHandmatig !== "";
+                const manualKcalIn = hasManualKcal
+                    ? Number(entry.kcalHandmatig) || 0
+                    : Math.max(0, (Number(entry.kcalIn) || 0) - recipeKcal);
+                entry.manualKcalIn = manualKcalIn;
+                entry.foodEntries = foodEntries;
+                entry.kcalIn = manualKcalIn + recipeKcal;
+                delete entry.kcalHandmatig;
+                delete entry.receptRegistraties;
 
                 const behoefte = getBehoefteVoorDatum(entry.datum);
                 const instellingen = getCalorieSettings();

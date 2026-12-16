@@ -5,9 +5,10 @@ import { onValue, ref } from "https://www.gstatic.com/firebasejs/12.13.0/firebas
 import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
-import { updateDoelUI, toonDagTabel, updateInzichten } from "./daily.js";
+import { updateDoelUI, toonDagTabel, updateInzichten, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
 import { updateInstellingenUI } from "./settings.js";
 import { updateDashboard, wisDashboard } from "./dashboard.js";
+import { initializeRecipesUI, startRecipeData, stopRecipeData } from "./recipes.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -40,6 +41,7 @@ window.logout = function(){
 
 onAuthStateChanged(auth, (user) => {
     stopDatabaseListeners();
+    stopRecipeData();
     state.currentUser = user;
 
     if (user) {
@@ -52,6 +54,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("settingsBtn").style.display = "inline-flex";
 
         console.log("Ingelogd:", state.userName);
+        startRecipeData(user.uid);
 
         // 🔥 METINGEN
         databaseUnsubscribers.push(onValue(ref(db, "metingen/" + user.uid), (snapshot) => {
@@ -103,6 +106,9 @@ onAuthStateChanged(auth, (user) => {
             toonDagTabel();
             updateDoelUI();
             updateDashboard();
+            updateDailyKcalSummary();
+            const dailyDate = document.getElementById("doelDatum")?.value;
+            if (dailyDate && document.activeElement?.id !== "kcalIn") loadDagFormulier(dailyDate);
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Daggegevens konden niet worden geladen:", error);
@@ -116,6 +122,10 @@ onAuthStateChanged(auth, (user) => {
         state.doelData = {};
         state.instellingenData = null;
         state.dagDataFirebase = [];
+        state.recipeData = [];
+        state.nevoProducts = [];
+        state.customFoods = [];
+        state.nevoMeta = null;
         state.doelChart?.destroy();
         state.trendChart?.destroy();
         state.doelChart = null;
@@ -205,4 +215,7 @@ window.addEventListener("pageshow", () => {
 
 lucide.createIcons();
 
-window.addEventListener("load", initializeUI, { once: true });
+window.addEventListener("load", () => {
+    initializeUI();
+    initializeRecipesUI();
+}, { once: true });

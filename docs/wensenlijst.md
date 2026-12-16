@@ -5,11 +5,18 @@ De W-nummers zijn vaste verwijzingen; ze veranderen niet als we de wensen later 
 
 ## W-01 — Recepten beheren
 
-- Recepten zelf in de app kunnen invoeren en bewaren.
+- Recepten zelf in de app kunnen invoeren, bewaren, bewerken en verwijderen.
+- Recepten indelen in ontbijt, lunch en diner.
+- Ingrediënten zoeken in de Nederlandstalige RIVM-NEVO-voedingsmiddelentabel, met gewicht of eenheid en berekende kcal, koolhydraten, eiwitten en vetten per recept en per portie.
+- Afbeeldingen bij recepten kunnen bewaren en verkleinen om opslagruimte te besparen.
+- Een gegeten aantal porties aan een datum toevoegen zonder de handmatige kcal-invoer of andere recepten te overschrijven.
+- De NEVO-versie zichtbaar maken en een nieuwe officiële RIVM-dataset kunnen installeren.
 - Een URL naar een receptpagina of een filmpje met een recept kunnen invoeren.
 - AI de pagina of video laten analyseren, zodat ingrediënten en bereidingswijze worden herkend en als een eigen recept in de app worden opgeslagen.
 
 De wens is om zowel zelf recepten toe te voegen als recepten uit online bronnen over te nemen. Het gaat om een opgegeven URL; de app hoeft dus niet zelf het internet af te zoeken naar recepten.
+
+**Status:** de receptenpagina, handmatige invoer, productzoeker op basis van NEVO, macroberekening, receptfoto's en het optellen van porties bij daginvoer zijn lokaal uitgewerkt. Spraak- en URL/video-invoer blijven latere uitbreidingen. De eerste NEVO-ZIP moet na het aanpassen van Firebase Storage-regels via Instellingen worden geïnstalleerd. Lokale gebruikerscontrole moet nog plaatsvinden.
 
 ## W-02 — AI-afbeeldingen bij recepten
 

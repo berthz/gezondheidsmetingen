@@ -10,5 +10,9 @@ export const state = {
     grafiekModus: "single",
     doelData: {},
     instellingenData: null,
-    dagDataFirebase: []
+    dagDataFirebase: [],
+    recipeData: [],
+    nevoProducts: [],
+    customFoods: [],
+    nevoMeta: null
 };

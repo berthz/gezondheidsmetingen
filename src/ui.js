@@ -1,6 +1,6 @@
 import { velden, labels } from "./domain.js";
 import { toonLijst, toonTabel } from "./measurements.js";
-import { updateDoelUI, toonDagTabel } from "./daily.js";
+import { updateDoelUI, toonDagTabel, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
 import { tekenGrafiek } from "./charts.js";
 import { updateInstellingenUI } from "./settings.js";
 import { updateDashboard } from "./dashboard.js";
@@ -89,6 +89,9 @@ window.updateSelectieLabel();
 	updateDoelUI();
 	toonDagTabel();
 	document.getElementById("doelDatum").valueAsDate = new Date();
+	loadDagFormulier(document.getElementById("doelDatum").value);
+	document.getElementById("doelDatum").addEventListener("change", event => loadDagFormulier(event.target.value));
+	document.getElementById("kcalIn").addEventListener("input", updateDailyKcalSummary);
     // grafiek pas tekenen NA tab zichtbaar
     setTimeout(() => tekenGrafiek(), 200);
 }
@@ -104,6 +107,9 @@ export function showTab(tab){
     if(!activeTab) return;
     activeTab.classList.add("active-tab");
 
+    if(tab === "recepten") document.body.dataset.section = "food";
+    else if(tab !== "instellingen") document.body.dataset.section = "health";
+
     // actieve knop highlight
     document.querySelectorAll(".tabs button").forEach(b=>{
         b.classList.remove("active");
@@ -111,6 +117,10 @@ export function showTab(tab){
 
     const activeTabButton = document.getElementById("tabBtn"+capitalize(tab));
     if(activeTabButton) activeTabButton.classList.add("active");
+
+    const activeSection = document.body.dataset.section || "health";
+    document.getElementById("sectionHealthBtn")?.classList.toggle("active", activeSection === "health");
+    document.getElementById("sectionFoodBtn")?.classList.toggle("active", activeSection === "food");
 
     const settingsButton = document.getElementById("settingsBtn");
     if(settingsButton) settingsButton.classList.toggle("active", tab === "instellingen");
@@ -137,6 +147,12 @@ export function showTab(tab){
 		b.classList.remove("active");
 	});
 
+	document.querySelectorAll(".bottom-nav [data-section='health']").forEach(button => {
+        button.hidden = activeSection !== "health";
+    });
+    document.querySelectorAll(".bottom-nav [data-section='food']").forEach(button => {
+        button.hidden = activeSection !== "food";
+    });
 	let navBtn = document.getElementById("nav"+capitalize(tab));
 	if(navBtn){
 		navBtn.classList.add("active");
@@ -144,6 +160,12 @@ export function showTab(tab){
 }
 
 window.showTab = showTab;
+
+export function switchSection(section){
+    if(section === "food") showTab("recepten");
+    else showTab("metingen");
+}
+window.switchSection = switchSection;
 
 function capitalize(s){
     return s.charAt(0).toUpperCase()+s.slice(1);

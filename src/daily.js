@@ -3,7 +3,7 @@ import { db } from "./firebase.js";
 import { formatDatum, perPagina } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, set, update, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { getCalorieSettings } from "./settings.js";
 
 export function getDoel(){
@@ -54,7 +54,7 @@ window.slaDagOp = async function(){
             return;
         }
 
-        const kcalIn = parseFloat(document.getElementById("kcalIn").value) || 0;
+        const manualKcalIn = parseFloat(document.getElementById("kcalIn").value) || 0;
         const sport = document.getElementById("sport").checked;
         const stappen = parseInt(document.getElementById("stappen").value) || 0;
 
@@ -69,25 +69,33 @@ window.slaDagOp = async function(){
 	let totaalVerbruik = behoefte + sportKcal + stappenKcal;
 
 	// verschil (negatief = goed, positief = slecht)
-	let verschil = kcalIn - totaalVerbruik;
+	let verschil;
 
     // debug (mag blijven)
    // document.getElementById("dagResultaat").innerText =
    // `Behoefte: ${behoefte} | Sport: ${sportKcal} | Stappen: ${Math.round(stappenKcal)} | Totaal verbruik: ${Math.round(totaalVerbruik)} | Inname: ${kcalIn} | Resultaat: ${Math.round(verschil)}`;
 
-		const entry = {
-		datum,
-		kcalIn,
-		stappen,
-		sport,
-		behoefte,
-		kcalPerStap: settings.kcalPerStap,
-		sportKcalPerSessie: settings.sportKcalPerSessie,
-		totaalVerbruik,
-		verschil
-		};
-
-		await set(ref(db, `dagData/${userId}/${datum}`), entry);
+		const dayRef = ref(db, `dagData/${userId}/${datum}`);
+		await runTransaction(dayRef, currentValue => {
+			const current = currentValue && typeof currentValue === "object" ? currentValue : {};
+			const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? current.foodEntries : {};
+			const recipeKcal = Object.values(foodEntries).reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+			const kcalIn = manualKcalIn + recipeKcal;
+			verschil = kcalIn - totaalVerbruik;
+			return {
+				...current,
+				datum,
+				manualKcalIn,
+				kcalIn,
+				stappen,
+				sport,
+				behoefte,
+				kcalPerStap: settings.kcalPerStap,
+				sportKcalPerSessie: settings.sportKcalPerSessie,
+				totaalVerbruik,
+				verschil
+			};
+		}, { applyLocally: true });
 	} catch (error) {
 		meldOpslagfout("De daggegevens konden niet worden opgeslagen.", error);
 		return;
@@ -96,7 +104,34 @@ window.slaDagOp = async function(){
 	}
 	updateDoelUI();
 	toonDagTabel();
+	updateDailyKcalSummary();
 }
+
+export function loadDagFormulier(datum){
+	if(!datum) return;
+	const day = getDagData().find(item => item.datum === datum);
+	const kcalInput = document.getElementById("kcalIn");
+	const stepsInput = document.getElementById("stappen");
+	const sportInput = document.getElementById("sport");
+	if(document.activeElement !== kcalInput) kcalInput.value = day ? (day.manualKcalIn ?? day.kcalIn ?? "") : "";
+	if(document.activeElement !== stepsInput) stepsInput.value = day?.stappen ?? "";
+	if(document.activeElement !== sportInput) sportInput.checked = Boolean(day?.sport);
+	updateDailyKcalSummary();
+}
+
+export function updateDailyKcalSummary(){
+	const element = document.getElementById("dailyKcalSummary");
+	if(!element) return;
+	const date = document.getElementById("doelDatum")?.value;
+	const day = getDagData().find(item => item.datum === date);
+	const manualKcal = Number(document.getElementById("kcalIn")?.value) || 0;
+	const entries = Object.values(day?.foodEntries || {}).filter(item => item.source === "recipe");
+	const recipeKcal = entries.reduce((sum, entry) => sum + (Number(entry.kcal) || 0), 0);
+	const total = manualKcal + recipeKcal;
+	const number = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+	element.textContent = `${number(manualKcal)} kcal handmatig + ${number(recipeKcal)} kcal uit recepten = ${number(total)} kcal voor deze dag.`;
+}
+window.updateDailyKcalSummary = updateDailyKcalSummary;
 
 export function updateDoelUI(){
 
@@ -245,7 +280,16 @@ export function toonDagTabel(){
 		: (Number(d.kcalIn) || 0) - totaalVerbruik;
 		const row = document.createElement("tr");
 		addCell(row, formatDatum(d.datum));
-		addCell(row, formatKcal(Number(d.kcalIn) || 0));
+		const intakeCell = addCell(row, "");
+		intakeCell.append(document.createTextNode(formatKcal(Number(d.kcalIn) || 0)));
+		const foodEntries = Object.values(d.foodEntries || {}).filter(item => item.source === "recipe");
+		if(foodEntries.length){
+			const breakdown = document.createElement("small");
+			const recipeKcal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+			breakdown.textContent = `${formatKcal(Number(d.manualKcalIn) || 0)} handmatig + ${foodEntries.length} ${foodEntries.length === 1 ? "recept" : "recepten"} (${formatKcal(recipeKcal)} kcal)`;
+			breakdown.className = "daily-intake-breakdown";
+			intakeCell.append(document.createElement("br"), breakdown);
+		}
 
 		const stepsCell = addCell(row, "");
 		stepsCell.append(document.createTextNode(new Intl.NumberFormat("nl-NL").format(Number(d.stappen) || 0)));
@@ -419,9 +463,10 @@ window.bewerkDag = function(datum){
     if(!d) return;
 
     document.getElementById("doelDatum").value = d.datum;
-    document.getElementById("kcalIn").value = d.kcalIn;
+    document.getElementById("kcalIn").value = d.manualKcalIn ?? d.kcalIn;
     document.getElementById("stappen").value = d.stappen;
     document.getElementById("sport").checked = d.sport;
+    updateDailyKcalSummary();
 }
 
 window.verwijderDag = async function(datum){

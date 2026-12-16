@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
 
 <link rel="manifest" href="manifest.json">
@@ -43,7 +44,7 @@
 </header>
 
 <nav class="tabs" aria-label="Hoofdnavigatie">
-    <span class="nav-caption">OVERZICHT</span>
+    <span class="nav-caption">GEZONDHEID</span>
     <button onclick="showTab('metingen')" id="tabBtnMetingen">
         <i data-lucide="activity" aria-hidden="true"></i><span>Metingen</span>
     </button>
@@ -53,7 +54,16 @@
     <button onclick="showTab('doel')" id="tabBtnDoel">
         <i data-lucide="target" aria-hidden="true"></i><span>Doelstelling</span>
     </button>
+    <span class="nav-caption nav-caption-spaced">VOEDING</span>
+    <button onclick="showTab('recepten')" id="tabBtnRecepten">
+        <i data-lucide="chef-hat" aria-hidden="true"></i><span>Recepten</span>
+    </button>
 </nav>
+
+<div class="mobile-section-switch" id="mobileSectionSwitch" aria-label="App-onderdeel">
+    <button type="button" class="active" id="sectionHealthBtn" onclick="switchSection('health')">Gezondheid</button>
+    <button type="button" id="sectionFoodBtn" onclick="switchSection('food')">Voeding</button>
+</div>
 
 <main id="mainContent">
 <div id="metingen" class="tab">
@@ -287,6 +297,87 @@
 
 </div>
 
+<!-- ================= RECEPTEN ================= -->
+<div id="recepten" class="tab">
+    <div class="recipe-page-heading">
+        <div>
+            <p class="eyebrow">JOUW VOEDING</p>
+            <h2>Mijn recepten</h2>
+            <p>Bewaar je recepten en voeg porties toe aan je dagoverzicht.</p>
+        </div>
+        <button class="primary" id="newRecipeBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Nieuw recept</button>
+    </div>
+
+    <section class="recipe-library-toolbar" aria-label="Recepten zoeken en filteren">
+        <div class="recipe-category-filters" role="group" aria-label="Filter op maaltijd">
+            <button type="button" class="active" data-recipe-category="alle">Alle recepten</button>
+            <button type="button" data-recipe-category="ontbijt">Ontbijt</button>
+            <button type="button" data-recipe-category="lunch">Lunch</button>
+            <button type="button" data-recipe-category="diner">Diner</button>
+        </div>
+        <label class="recipe-search"><i data-lucide="search" aria-hidden="true"></i><input id="recipeSearch" type="search" placeholder="Zoek een recept…" aria-label="Zoek recepten"></label>
+    </section>
+
+    <section class="recipe-workspace" id="recipeBrowser">
+        <div class="card recipe-list-card">
+            <div class="section-heading"><div><h3>Recepten</h3><p id="recipeListDescription">Je opgeslagen recepten</p></div><span class="recipe-count" id="recipeCount">0 recepten</span></div>
+            <div id="recipeList" class="recipe-list" aria-live="polite"></div>
+        </div>
+        <article class="card recipe-detail-card" id="recipeDetail" aria-live="polite">
+            <div class="recipe-empty-state"><i data-lucide="book-open-check" aria-hidden="true"></i><h3>Kies een recept</h3><p>Selecteer links een recept om ingrediënten, bereiding en voedingswaarden te bekijken.</p></div>
+        </article>
+    </section>
+
+    <section class="card recipe-day-log-card">
+        <div class="section-heading"><div><h3>Recepten toegevoegd aan je dag</h3><p>Registraties voor de gekozen datum. Ze worden opgeteld bij je handmatige kcal-invoer.</p></div></div>
+        <label class="recipe-log-date" for="recipeLogDate">Datum<input id="recipeLogDate" type="date"></label>
+        <div id="recipeDayLog" class="recipe-day-log"></div>
+    </section>
+
+    <section class="card recipe-editor-card" id="recipeEditor" hidden>
+        <div class="section-heading"><div><p class="eyebrow">RECEPT BEHEREN</p><h3 id="recipeEditorTitle">Nieuw recept</h3><p>Voer de gegevens in. De app berekent de voedingswaarden uit de gekozen ingrediënten.</p></div><button class="secondary icon-button" type="button" id="closeRecipeEditor" aria-label="Sluiten"><i data-lucide="x" aria-hidden="true"></i></button></div>
+        <form id="recipeForm">
+            <input id="recipeId" type="hidden">
+            <div class="recipe-form-top-grid">
+                <label for="recipeTitle">Titel<input id="recipeTitle" type="text" maxlength="100" required placeholder="Bijvoorbeeld: Havermout met banaan"></label>
+                <label for="recipeCategory">Maaltijd<select id="recipeCategory" required><option value="ontbijt">Ontbijt</option><option value="lunch">Lunch</option><option value="diner">Diner</option></select></label>
+                <label for="recipeServings">Aantal porties<input id="recipeServings" type="number" min="1" max="30" step="1" value="1" required></label>
+                <label for="recipePrepTime">Voorbereiding (minuten)<input id="recipePrepTime" type="number" min="0" max="1440" step="1" value="5"></label>
+                <label for="recipeCookTime">Bereiding (minuten)<input id="recipeCookTime" type="number" min="0" max="1440" step="1" value="10"></label>
+            </div>
+            <label for="recipeDescription">Beschrijving<textarea id="recipeDescription" rows="2" maxlength="500" placeholder="Korte omschrijving van het gerecht"></textarea></label>
+            <div class="recipe-editor-columns">
+                <section class="recipe-editor-section">
+                    <div class="section-heading"><div><h4>Ingrediënten</h4><p>Zoek een Nederlands voedingsmiddel en geef de gebruikte hoeveelheid op. Voor stuks of lepels vul je ook het gewicht in.</p></div><button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Ingrediënt toevoegen</button></div>
+                    <div id="recipeIngredients" class="recipe-ingredients"></div>
+                    <details class="custom-product-details">
+                        <summary>Product niet gevonden? Zelf invoeren</summary>
+                        <div class="custom-product-grid">
+                            <label for="customFoodName">Productnaam<input id="customFoodName" type="text" maxlength="100"></label>
+                            <label for="customFoodBasis">Waarden per<select id="customFoodBasis"><option value="g">100 gram</option><option value="ml">100 milliliter</option></select></label>
+                            <label for="customFoodKcal">Kcal<input id="customFoodKcal" type="number" min="0" step="0.1"></label>
+                            <label for="customFoodCarbs">Koolhydraten (g)<input id="customFoodCarbs" type="number" min="0" step="0.1"></label>
+                            <label for="customFoodProtein">Eiwitten (g)<input id="customFoodProtein" type="number" min="0" step="0.1"></label>
+                            <label for="customFoodFat">Vetten (g)<input id="customFoodFat" type="number" min="0" step="0.1"></label>
+                            <button class="secondary" id="saveCustomFoodBtn" type="button">Eigen product opslaan</button>
+                        </div>
+                    </details>
+                    <div class="recipe-macro-preview" id="recipeMacroPreview"><strong>Voedingswaarden per portie</strong><span>Voeg producten toe om te berekenen.</span></div>
+                    <div class="recipe-source-note" id="recipeSourceNote">Voedingswaarden zijn gebaseerd op de gekozen producten en hoeveelheden.</div>
+                </section>
+                <section class="recipe-editor-section">
+                    <label for="recipeEquipment">Benodigde apparaten<input id="recipeEquipment" type="text" placeholder="Bijvoorbeeld: oven, steelpan"></label>
+                    <label for="recipeSteps">Bereidingsstappen<textarea id="recipeSteps" rows="8" placeholder="Schrijf iedere stap op een aparte regel"></textarea></label>
+                    <label for="recipeImages">Afbeeldingen toevoegen<input id="recipeImages" type="file" accept="image/*" multiple></label>
+                    <p class="recipe-image-hint">Afbeeldingen worden in de browser verkleind voordat ze worden opgeslagen.</p>
+                    <div id="recipeImagePreview" class="recipe-image-preview"></div>
+                </section>
+            </div>
+            <div class="recipe-form-actions"><button class="primary" type="submit" id="saveRecipeBtn">Recept opslaan</button><button class="secondary" type="button" id="cancelRecipeBtn">Annuleren</button><span id="recipeSaveMessage" role="status" aria-live="polite"></span></div>
+        </form>
+    </section>
+</div>
+
 <!-- ================= INSTELLINGEN ================= -->
 <div id="instellingen" class="tab">
     <div class="settings-heading">
@@ -322,6 +413,15 @@
         <p class="settings-note">Zonder een bruikbare meting gebruikt de app 2.000 kcal als terugvalwaarde.</p>
     </div>
 
+    <div class="card settings-card settings-readonly-card nevo-settings-card">
+        <div class="section-heading"><div><h3>Voedingsmiddelenlijst (NEVO)</h3><p id="nevoActiveVersion">Er is nog geen NEVO-lijst geïnstalleerd.</p></div><i data-lucide="database" aria-hidden="true"></i></div>
+        <p>Zoek voedingsmiddelen uit de Nederlandse RIVM-tabel. Je kunt later een nieuwe officiële NEVO-download hier installeren.</p>
+        <div class="nevo-actions"><a class="secondary file-input-label" href="https://www.rivm.nl/documenten/nevo-online-versie" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" aria-hidden="true"></i>Open RIVM-downloadpagina</a><label class="file-input-label" for="nevoZipFile"><i data-lucide="file-up" aria-hidden="true"></i>Installeer NEVO ZIP</label><input id="nevoZipFile" type="file" class="visually-hidden" accept=".zip,application/zip"><button class="primary" id="importNevoBtn" type="button" disabled>Upload en activeer</button></div>
+        <span id="nevoFileName" class="selected-file-name">Geen NEVO-bestand gekozen</span>
+        <p id="nevoImportStatus" class="settings-save-message" role="status" aria-live="polite"></p>
+        <small id="nevoCitation">De productwaarden worden met bron en versie vermeld.</small>
+    </div>
+
     <div class="settings-actions">
         <button class="primary" id="saveSettingsBtn" onclick="slaInstellingenOp()">Instellingen opslaan</button>
         <p id="settingsSaveMessage" class="settings-save-message" role="status" aria-live="polite"></p>
@@ -355,7 +455,7 @@
 		<div class="goal-card-heading"><i data-lucide="calendar-plus" aria-hidden="true"></i><h3>Dagelijkse invoer</h3></div>
 		<div class="daily-entry-fields">
 			<label for="doelDatum">Datum<input type="date" id="doelDatum"></label>
-			<label for="kcalIn">Kcal inname<input type="number" id="kcalIn" inputmode="numeric"></label>
+            <label for="kcalIn">Handmatige kcal-invoer<input type="number" id="kcalIn" inputmode="numeric"></label>
 			<label for="stappen">Stappen<input type="number" id="stappen" inputmode="numeric"></label>
 			<label class="checkbox-control" for="sport"><input type="checkbox" id="sport"><span id="sportLabel">Sport</span></label>
 		</div>
@@ -363,6 +463,7 @@
 			<p class="activity-hint"><i data-lucide="activity" aria-hidden="true"></i>Actief verbruik gebruikt je ingestelde waarden voor stappen en sport.</p>
 			<button class="primary" onclick="slaDagOp()">Dag opslaan</button>
 		</div>
+		<p id="dailyKcalSummary" class="daily-kcal-summary" aria-live="polite">Handmatige kcal-invoer en recepten worden samen opgeteld.</p>
 		<p id="dagResultaat"></p>
 	</div>
 
@@ -399,19 +500,23 @@
 </div>
 </main>
 <div class="bottom-nav">
-    <button onclick="showTab('metingen')" id="navMetingen">
+    <button onclick="showTab('metingen')" id="navMetingen" data-section="health">
         <i data-lucide="activity"></i>
         <span>Metingen</span>
     </button>
 
-    <button onclick="showTab('analyse')" id="navAnalyse">
+    <button onclick="showTab('analyse')" id="navAnalyse" data-section="health">
         <i data-lucide="line-chart"></i>
         <span>Analyse</span>
     </button>
 
-    <button onclick="showTab('doel')" id="navDoel">
+    <button onclick="showTab('doel')" id="navDoel" data-section="health">
         <i data-lucide="target"></i>
         <span>Doel</span>
+    </button>
+    <button onclick="showTab('recepten')" id="navRecepten" data-section="food">
+        <i data-lucide="chef-hat" aria-hidden="true"></i>
+        <span>Recepten</span>
     </button>
 </div>
 <script type="module" src="javascript.js"></script>

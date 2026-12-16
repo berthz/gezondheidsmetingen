@@ -8,6 +8,8 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Een dashboard tonen met het laatste gewicht, gewichtsdoelvoortgang, dagbalans, gewichtstrend en recente metingen.
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, stappen en sport registreren.
+- Recepten invoeren met ingrediënten, afbeeldingen, bereidingsstappen en automatisch berekende voedingswaarden per portie.
+- Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
 - Voortgang, trends en een eenvoudige voorspelling tonen.
 - Gegevens exporteren naar PDF, Excel of een JSON-back-up en gegevens importeren.
@@ -28,10 +30,20 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
+- `src/recipes.js` — recepten, voedingsmiddelen, NEVO-import, voedingsberekening, receptfoto's en receptregistraties per dag.
 - `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
 - `src/errors.js` — gedeelde meldingen bij opslagfouten.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
 - `sw.js` — service worker voor netwerk- en cachegedrag.
+- `docs/firebase-opslagregels.md` — Firebase Storage-regels voor de NEVO-dataset en receptfoto's.
+
+## Recepten en NEVO installeren
+
+De NEVO-lijst bevat gegevens van het RIVM en wordt niet per zoekopdracht live opgehaald. De gebruiker installeert de officiële ZIP via **Instellingen → Voedingsmiddelenlijst (NEVO)**. De app bewaart het oorspronkelijke bestand en een doorzoekbare lijst apart in Firebase Storage; de productlijst wordt daarna lokaal gecachet. De app toont bij berekende voedingswaarden de NEVO-bron en versie.
+
+Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Database bewaard. Daggegevens krijgen naast het totale `kcalIn`-veld een `manualKcalIn`-waarde en een lijst `foodEntries`, zodat handmatige kcal-invoer en receptporties bij elkaar worden opgeteld.
+
+Voor uploads moeten de regels uit [docs/firebase-opslagregels.md](docs/firebase-opslagregels.md) aan de bestaande Firebase Storage-regels worden toegevoegd. Controleer ook in Realtime Database Rules dat `recepten/<uid>`, `eigenVoedingsmiddelen/<uid>` en `nevoData/<uid>/active` voor de aangemelde eigenaar toegankelijk zijn.
 
 De app gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en pictogrammen via externe CDN-links. Er is momenteel geen Node.js-buildstap of `npm install` nodig.
 

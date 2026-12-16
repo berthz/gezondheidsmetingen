@@ -46,6 +46,21 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 **Controle:** kies een ander veld, toon een gecombineerde grafiek met twee velden en controleer dat de assen/labels zichtbaar zijn. Exporteer een PDF met een selectie en controleer of meettabel en grafieken aanwezig zijn.
 
+## Recepten (lokale werkversie)
+
+- Een aparte sectie **Voeding** bevat de pagina **Recepten**. Op desktop staan Gezondheid en Voeding als groepen in de zijbalk; op telefoons wisselt de bovenste sectiekeuze tussen de onderdelen en toont de onderste navigatie alleen de pagina's van het gekozen onderdeel.
+- Recepten hebben een titel, maaltijdtype (ontbijt, lunch of diner), beschrijving, portieaantal, voorbereidingstijd, bereidingstijd, benodigde apparaten, bereidingsstappen en maximaal vijf afbeeldingen.
+- Afbeeldingen worden in de browser naar WebP verkleind, maximaal 1.200 pixels aan de langste zijde en ongeveer 600 KB per afbeelding, voordat ze naar Firebase Storage worden geüpload.
+- Een recept kan ingrediënten uit de geïnstalleerde NEVO-productlijst of eigen voedingsmiddelen bevatten. Productwaarden blijven aan hun bron en versie gekoppeld. Ingevoerde gewichten in gram/milliliter worden direct omgerekend; bij stuks of lepels is ook een gewicht/volume per eenheid nodig.
+- Kcal, koolhydraten, eiwitten en vetten worden op basis van de ingrediënthoeveelheden berekend voor het hele gerecht en per portie.
+- Een receptportie wordt als afzonderlijke registratie aan een datum toegevoegd. De daginname bestaat uit handmatig ingevoerde kcal plus de kcal van receptregistraties. Het opslaan van een daginvoer behoudt de recepten; het toevoegen van een recept behoudt de handmatige invoer en eerdere recepten.
+- Receptregistraties kunnen afzonderlijk worden verwijderd. De app rekent het dagtotaal daarna opnieuw uit. Een registratie bewaart de voedingswaarden van het moment waarop deze werd toegevoegd.
+- Recepten en eigen voedingsmiddelen staan per gebruiker in Realtime Database. Afbeeldingen, het oorspronkelijke NEVO-ZIP-bestand en de doorzoekbare NEVO-productlijst staan per gebruiker in Firebase Storage. De lijst wordt lokaal gecachet voor direct zoeken.
+- Een nieuwe NEVO-versie wordt niet automatisch bij elke zoekopdracht opgehaald. De gebruiker opent de officiële RIVM-downloadpagina, kiest de ZIP in Instellingen en installeert deze. De actuele versie en het aantal producten worden daarna getoond.
+- De eerste NEVO-lijst wordt pas actief nadat de Storage-regels zijn ingesteld en het ZIP-bestand via Instellingen is geüpload. De bestaande Firebase database-regels moeten ook de nieuwe recepten- en productpaden toestaan.
+
+**Lokale controle na inrichting:** installeer de NEVO-ZIP, zoek een Nederlands product, maak een recept met twee ingrediënten, controleer de waarden per portie, voeg een deel van een portie toe aan een datum met bestaande handmatige kcal en een eerder recept, sla de dagelijkse invoer op en verwijder daarna één receptregistratie. Controleer dat de drie bijdragen en het totaal kloppen. Controleer ook een foto-upload en de NEVO-versieweergave.
+
 ## Doel en daggegevens
 
 - De doelpagina groepeert doelinstelling en dagelijkse invoer bovenaan, het volledige dagoverzicht daaronder en voortgangskaarten onderaan. De donut toont het voortgangspercentage in het midden. De rechterzijde toont doelgewicht, totaal tekort, startdatum en een samenvatting van de behaalde voortgang. De kaart **Voortgang over tijd** toont drie inzichten naast de blauwe cumulatieve trendgrafiek; een beschikbare datumprognose staat direct onder de grafiek.
