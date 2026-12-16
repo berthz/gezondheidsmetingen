@@ -23,13 +23,27 @@ export function getCalorieSettings(){
     };
 }
 
+export function getNutritionTargets(){
+    const settings = state.instellingenData || {};
+    return {
+        carbsTargetG: getNonNegativeNumber(settings.carbsTargetG, 275),
+        proteinTargetG: getNonNegativeNumber(settings.proteinTargetG, 130),
+        fatTargetG: getNonNegativeNumber(settings.fatTargetG, 75)
+    };
+}
+
 export function updateInstellingenUI(){
     const settings = getCalorieSettings();
     const stepInput = document.getElementById("kcalPerStap");
     const sportInput = document.getElementById("sportKcalPerSessie");
+    const targets = getNutritionTargets();
 
     if(document.activeElement !== stepInput) stepInput.value = String(settings.kcalPerStap);
     if(document.activeElement !== sportInput) sportInput.value = String(settings.sportKcalPerSessie);
+    for(const [id, value] of Object.entries(targets)){
+        const input = document.getElementById(id);
+        if(input && document.activeElement !== input) input.value = String(value);
+    }
 
     const hasSavedSessionValue = state.instellingenData?.sportKcalPerSessie !== null &&
         state.instellingenData?.sportKcalPerSessie !== undefined;
@@ -86,10 +100,19 @@ window.slaInstellingenOp = async function(){
         return;
     }
 
+    const nutritionTargets = Object.fromEntries(["carbsTargetG", "proteinTargetG", "fatTargetG"].map(id => {
+        const raw = document.getElementById(id).value.trim();
+        const value = Number(raw);
+        return [id, raw !== "" && Number.isFinite(value) && value >= 0 ? value : null];
+    }));
+    if(Object.values(nutritionTargets).some(value => value === null)){
+        alert("Vul voor koolhydraten, eiwitten en vetten een geldige, niet-negatieve dagrichtwaarde in.");
+        return;
+    }
+
     const button = document.getElementById("saveSettingsBtn");
     button.disabled = true;
-
-    const settings = { kcalPerStap, sportKcalPerSessie };
+    const settings = { ...(state.instellingenData || {}), kcalPerStap, sportKcalPerSessie, ...nutritionTargets };
     try {
         await set(ref(db, `instellingen/${userId}`), settings);
         state.instellingenData = settings;

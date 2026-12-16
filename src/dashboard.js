@@ -1,6 +1,6 @@
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { getDagData, getDoel } from "./daily.js";
-import { getCalorieSettings } from "./settings.js";
+import { getCalorieSettings, getNutritionTargets } from "./settings.js";
 import { formatDatum } from "./domain.js";
 
 let gewichtChart = null;
@@ -14,6 +14,14 @@ function displayKilos(value){
 
 function displayKcal(value){
     return kcalFormat.format(value);
+}
+
+function setNutritionResult(id, value, status, explanation){
+    const item = document.getElementById(id);
+    item.classList.remove("is-good", "is-over", "is-unknown");
+    item.classList.add(`is-${status}`);
+    item.querySelector("strong").textContent = value;
+    item.title = explanation;
 }
 
 function isValidNumber(value){
@@ -108,6 +116,10 @@ function setNoDayData(){
     document.getElementById("dashboardIntakeBar").style.width = "0%";
     document.getElementById("dashboardBurnedBar").style.width = "0%";
     document.getElementById("dashboardDayNote").textContent = "Registreer je dag om hier stappen, inname en verbruik te zien.";
+    setNutritionResult("dashboardKcalResult", "—", "unknown", "Er is nog geen calorie-inname geregistreerd.");
+    setNutritionResult("dashboardCarbsResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
+    setNutritionResult("dashboardProteinResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
+    setNutritionResult("dashboardFatResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
 }
 
 function renderDaySummary(){
@@ -122,6 +134,22 @@ function renderDaySummary(){
     }
 
     const intake = Number(entry.kcalIn) || 0;
+    const recipeEntries = Object.values(entry.foodEntries || {}).filter(item => item.source === "recipe");
+    const recipeKcal = recipeEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+    const manualKcal = isValidNumber(entry.manualKcalIn) ? Number(entry.manualKcalIn) : Math.max(0, intake - recipeKcal);
+    const macroTotals = {
+        carbs: (Number(entry.manualCarbsIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0),
+        protein: (Number(entry.manualProteinIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0),
+        fat: (Number(entry.manualFatIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0)
+    };
+    const manualMacroKeys = ["manualCarbsIn", "manualProteinIn", "manualFatIn"];
+    const manualMacroEnteredKeys = ["manualCarbsEntered", "manualProteinEntered", "manualFatEntered"];
+    const manualMacroDataPresent = manualMacroKeys.some(key => Number(entry[key]) > 0)
+        || manualMacroEnteredKeys.some(key => entry[key] === true);
+    const macroInputPresent = manualKcal > 0 || recipeEntries.length > 0 || manualMacroDataPresent;
+    const gramFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
+    const targets = getNutritionTargets();
+    const hasKcalIntake = intake > 0 || recipeEntries.length > 0;
     const steps = Number(entry.stappen) || 0;
     const settings = getCalorieSettings();
     const need = isValidNumber(entry.behoefte)
@@ -143,6 +171,30 @@ function renderDaySummary(){
     const balance = isValidNumber(entry.verschil)
         ? Number(entry.verschil)
         : intake - totalBurned;
+
+    setNutritionResult(
+        "dashboardKcalResult",
+        hasKcalIntake ? `${balance < 0 ? "−" : balance > 0 ? "+" : ""}${displayKcal(Math.abs(balance))} kcal` : "—",
+        !hasKcalIntake ? "unknown" : balance > 0 ? "over" : "good",
+        hasKcalIntake ? (balance <= 0 ? "Kcal-tekort ten opzichte van je geschatte verbruik." : "Kcal-overschot ten opzichte van je geschatte verbruik.") : "Geen kcal-inname geregistreerd."
+    );
+    const setMacroResult = (id, label, amount, target, enteredKey, recipeKey) => {
+        const manualValueEntered = entry[enteredKey] === true
+            || (entry[enteredKey] === undefined && entry.manualMacrosComplete === true);
+        const manualComplete = manualKcal > 0 ? manualValueEntered : (!manualMacroDataPresent || manualValueEntered);
+        const recipeComplete = recipeEntries.every(item => item[recipeKey] !== undefined && item[recipeKey] !== null);
+        const complete = macroInputPresent && manualComplete && recipeComplete;
+        const status = !complete ? "unknown" : amount > target ? "over" : "good";
+        const value = !macroInputPresent ? "Niet ingevoerd" : `${complete ? "" : "Bekend: "}${gramFormat.format(amount)} / ${gramFormat.format(target)} g`;
+        const missingParts = [];
+        if(manualKcal > 0 && !manualComplete) missingParts.push("handmatige macro-invoer ontbreekt");
+        if(!recipeComplete) missingParts.push("een recept mist deze voedingswaarde");
+        setNutritionResult(id, value, status,
+            !complete ? `${label}: ${missingParts.join("; ") || "geen invoer gevonden"}. Het getoonde aantal is alleen het bekende deel.` : `${label}: ${amount > target ? "dagrichtwaarde overschreden" : "binnen de dagrichtwaarde"}.`);
+    };
+    setMacroResult("dashboardCarbsResult", "Koolhydraten", macroTotals.carbs, targets.carbsTargetG, "manualCarbsEntered", "carbs");
+    setMacroResult("dashboardProteinResult", "Eiwitten", macroTotals.protein, targets.proteinTargetG, "manualProteinEntered", "protein");
+    setMacroResult("dashboardFatResult", "Vetten", macroTotals.fat, targets.fatTargetG, "manualFatEntered", "fat");
 
     document.getElementById("dashboardSteps").textContent = new Intl.NumberFormat("nl-NL").format(steps);
     document.getElementById("dashboardIntake").textContent = `${displayKcal(intake)} kcal`;
@@ -301,4 +353,8 @@ export function wisDashboard(){
         gewichtChart.destroy();
         gewichtChart = null;
     }
+    setNutritionResult("dashboardKcalResult", "—", "unknown", "Er is nog geen calorie-inname geregistreerd.");
+    setNutritionResult("dashboardCarbsResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
+    setNutritionResult("dashboardProteinResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
+    setNutritionResult("dashboardFatResult", "—", "unknown", "Er is nog geen volledige macro-inname geregistreerd.");
 }

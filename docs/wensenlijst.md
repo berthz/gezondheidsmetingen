@@ -77,4 +77,14 @@ De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende
 
 Bij het uitwerken van deze wensen bepalen we onder andere hoe receptgegevens en porties worden vastgelegd, hoe de gebruiker AI-herkende informatie kan controleren of corrigeren, en welke persoonlijke gegevens nodig zijn voor voedings- en bewegingsschattingen. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.
 
+## W-10 — Dagelijkse macro-inname bijhouden
+
+- Koolhydraten, eiwitten en vetten in grammen tonen in het dagoverzicht en de dashboardkaart.
+- Receptregistraties automatisch optellen bij handmatige voedingsinvoer.
+- De mogelijkheid bieden om macro’s van handmatig geregistreerd eten in te voeren.
+- De dagelijkse inname per macro vergelijken met instelbare persoonlijke richtwaarden en laten zien wanneer een richtwaarde is overschreden.
+- Duidelijk aangeven wanneer oudere of handmatige registraties onvolledig zijn; ontbrekende voedingswaarden niet automatisch schatten.
+
+**Status:** de invoervelden, optelling van receptmacro’s, instelbare dagrichtwaarden (startwaarden: 275 g koolhydraten, 130 g eiwitten en 75 g vetten), en vier gekleurde dagresultaten in het dagoverzicht en dashboard zijn lokaal uitgewerkt. Groen betekent binnen de richtwaarde of een kcal-tekort, rood betekent een overschrijding of kcal-overschot en oranje betekent ontbrekende/onvolledige gegevens. Bij gedeeltelijke invoer blijft het bekende deel zichtbaar; ontbrekende waarden worden niet als nul geschat. Wacht op lokale controle voordat de huidige wijzigingen naar GitHub worden gepusht.
+
 Prioriteiten en volgorde zijn nog niet vastgesteld.

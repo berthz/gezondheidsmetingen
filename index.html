@@ -142,6 +142,12 @@
                 <span>Actief verbruikt</span><strong id="dashboardActivity">—</strong>
             </div>
         </div>
+        <div class="nutrition-result-grid dashboard-nutrition-results" aria-label="Dagresultaten">
+            <div class="nutrition-result is-unknown" id="dashboardKcalResult"><span>Kcal</span><strong>—</strong></div>
+            <div class="nutrition-result is-unknown" id="dashboardCarbsResult"><span>Koolhydraten</span><strong>—</strong></div>
+            <div class="nutrition-result is-unknown" id="dashboardProteinResult"><span>Eiwitten</span><strong>—</strong></div>
+            <div class="nutrition-result is-unknown" id="dashboardFatResult"><span>Vetten</span><strong>—</strong></div>
+        </div>
         <p id="dashboardDayNote" class="daily-note">Registreer je dag om hier de gegevens te zien.</p>
         <button class="button-quiet daily-entry-link" onclick="showTab('doel')">Dag registreren</button>
     </section>
@@ -406,6 +412,17 @@
         <p id="sportInstellingInfo" class="settings-note"></p>
     </div>
 
+    <div class="card settings-card">
+        <h3>Dagelijkse voedingsrichtwaarden</h3>
+        <p>Stel je persoonlijke daglimieten in. Het dagoverzicht vergelijkt je geregistreerde inname hiermee; dit zijn hulpmiddelen voor je eigen tracking, geen medisch advies.</p>
+        <div class="nutrition-target-grid">
+            <label for="carbsTargetG">Max. koolhydraten (g)<input type="number" id="carbsTargetG" min="0" step="1" inputmode="numeric"></label>
+            <label for="proteinTargetG">Max. eiwitten (g)<input type="number" id="proteinTargetG" min="0" step="1" inputmode="numeric"></label>
+            <label for="fatTargetG">Max. vetten (g)<input type="number" id="fatTargetG" min="0" step="1" inputmode="numeric"></label>
+        </div>
+        <p class="settings-note">Beginwaarden: 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
+    </div>
+
     <div class="card settings-card settings-readonly-card">
         <h3>Basisbehoefte uit je meting</h3>
         <p>De app haalt deze waarde automatisch uit <strong>Kcal behoefte</strong> in de meting die bij de gekozen datum hoort.</p>
@@ -456,14 +473,19 @@
 		<div class="daily-entry-fields">
 			<label for="doelDatum">Datum<input type="date" id="doelDatum"></label>
             <label for="kcalIn">Handmatige kcal-invoer<input type="number" id="kcalIn" inputmode="numeric"></label>
+			<label for="manualCarbsIn">Handmatige koolhydraten (g)<input type="number" id="manualCarbsIn" min="0" step="0.1" inputmode="decimal"></label>
+			<label for="manualProteinIn">Handmatige eiwitten (g)<input type="number" id="manualProteinIn" min="0" step="0.1" inputmode="decimal"></label>
+			<label for="manualFatIn">Handmatige vetten (g)<input type="number" id="manualFatIn" min="0" step="0.1" inputmode="decimal"></label>
 			<label for="stappen">Stappen<input type="number" id="stappen" inputmode="numeric"></label>
 			<label class="checkbox-control" for="sport"><input type="checkbox" id="sport"><span id="sportLabel">Sport</span></label>
 		</div>
+		<p class="daily-entry-help">Receptmacro’s worden automatisch opgeteld. Vul bij handmatige kcal-invoer ook koolhydraten, eiwitten en vetten in.</p>
 		<div class="daily-entry-footer">
 			<p class="activity-hint"><i data-lucide="activity" aria-hidden="true"></i>Actief verbruik gebruikt je ingestelde waarden voor stappen en sport.</p>
 			<button class="primary" onclick="slaDagOp()">Dag opslaan</button>
 		</div>
 		<p id="dailyKcalSummary" class="daily-kcal-summary" aria-live="polite">Handmatige kcal-invoer en recepten worden samen opgeteld.</p>
+		<p id="dailyMacroSummary" class="daily-macro-summary" aria-live="polite">Macro’s uit recepten en handmatige invoer worden samengeteld.</p>
 		<p id="dagResultaat"></p>
 	</div>
 

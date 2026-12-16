@@ -1,4 +1,4 @@
-const CACHE_NAME = "app-cache-v6"; // 👈 verhoog bij updates
+const CACHE_NAME = "app-cache-v11"; // 👈 verhoog bij updates
 
 
 // installeren
@@ -33,10 +33,15 @@ self.addEventListener("fetch", event => {
         return;
     }
 
+    // Cache API ondersteunt alleen GET-verzoeken via http(s), geen extensies of POST-verzoeken.
+    const requestUrl = new URL(event.request.url);
+    if (event.request.method !== "GET" || !["http:", "https:"].includes(requestUrl.protocol)) return;
+
     // rest
     event.respondWith(
         fetch(event.request, { cache: "no-store" })
             .then(response => {
+                if (!response.ok) return response;
                 return caches.open(CACHE_NAME).then(cache => {
                     cache.put(event.request, response.clone());
                     return response;

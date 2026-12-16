@@ -92,6 +92,7 @@ window.updateSelectieLabel();
 	loadDagFormulier(document.getElementById("doelDatum").value);
 	document.getElementById("doelDatum").addEventListener("change", event => loadDagFormulier(event.target.value));
 	document.getElementById("kcalIn").addEventListener("input", updateDailyKcalSummary);
+	["manualCarbsIn", "manualProteinIn", "manualFatIn"].forEach(id => document.getElementById(id).addEventListener("input", updateDailyKcalSummary));
     // grafiek pas tekenen NA tab zichtbaar
     setTimeout(() => tekenGrafiek(), 200);
 }

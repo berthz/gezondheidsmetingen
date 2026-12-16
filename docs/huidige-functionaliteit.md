@@ -67,7 +67,9 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 - Het doel bestaat uit gewenst gewichtsverlies in kilogram en een startdatum.
 - De pagina **Instellingen**, bereikbaar via de knop naast Login/Logout, beheert kcal per stap en de standaard kcal per sportsessie. De bestaande sportwaarde uit het doel wordt gebruikt als beginwaarde totdat de nieuwe instelling is opgeslagen.
 - Het totale doel wordt berekend als gewenst gewichtsverlies × 7000 kcal.
-- Per datum kan de gebruiker kcal-inname, stappen en wel/geen sport opslaan. Het dagoverzicht toont actief verbruik (stappen plus sport), een compacte tekort-/overschotbadge en een uitlegknop voor de volledige berekening.
+- Per datum kan de gebruiker handmatige kcal-inname, handmatige grammen koolhydraten/eiwitten/vetten, stappen en wel/geen sport opslaan. Kcal en macro’s van receptregistraties worden automatisch opgeteld bij de handmatige waarden.
+- Het dagoverzicht en de dashboardkaart tonen dagelijkse kcal- en macro-inname, stappen en activiteit. De resultaatweergave toont kcalbalans en inname tegenover instelbare macrodagrichtwaarden in vier compacte tegels. Groen betekent binnen de richtwaarde of een kcal-tekort, rood betekent een overschrijding of kcal-overschot en oranje betekent ontbrekende/onvolledige gegevens. Bij gedeeltelijke invoer toont de app het bekende deel met een melding; ontbrekende macro’s worden niet als nul geschat.
+- Het dagoverzicht toont actief verbruik (stappen plus sport), een compacte tekort-/overschotbadge en een uitlegknop voor de volledige berekening.
 - De berekening gebruikt de kcal-behoefte van de meest recente meting op of vóór die datum. Als er geen passende meting is, wordt de eerste meting gebruikt; zonder metingen is de basis 2000 kcal.
 - Stapverbruik is `stappen × ingestelde kcal per stap`. Sportverbruik is de ingestelde standaardwaarde als sport is aangevinkt.
 - Totaal verbruik = basisbehoefte + stapverbruik + sportverbruik.

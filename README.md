@@ -7,7 +7,7 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Metingen invoeren, bekijken, bewerken en verwijderen.
 - Een dashboard tonen met het laatste gewicht, gewichtsdoelvoortgang, dagbalans, gewichtstrend en recente metingen.
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
-- Een doel instellen en dagelijkse kcal-inname, stappen en sport registreren.
+- Een doel instellen en dagelijkse kcal-inname, koolhydraten, eiwitten, vetten, stappen en sport registreren. Macro’s uit recepten worden automatisch bij de handmatige invoer opgeteld; het dagoverzicht en dashboard tonen de kcalbalans en inname tegenover instelbare macrodagrichtwaarden met groene, rode of oranje status.
 - Recepten invoeren met ingrediënten, afbeeldingen, bereidingsstappen en automatisch berekende voedingswaarden per portie.
 - Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
@@ -41,7 +41,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 
 De NEVO-lijst bevat gegevens van het RIVM en wordt niet per zoekopdracht live opgehaald. De gebruiker installeert de officiële ZIP via **Instellingen → Voedingsmiddelenlijst (NEVO)**. De app bewaart het oorspronkelijke bestand en een doorzoekbare lijst apart in Firebase Storage; de productlijst wordt daarna lokaal gecachet. De app toont bij berekende voedingswaarden de NEVO-bron en versie.
 
-Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Database bewaard. Daggegevens krijgen naast het totale `kcalIn`-veld een `manualKcalIn`-waarde en een lijst `foodEntries`, zodat handmatige kcal-invoer en receptporties bij elkaar worden opgeteld.
+Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Database bewaard. Daggegevens bevatten totale `kcalIn`-, `carbsIn`-, `proteinIn`- en `fatIn`-waarden, handmatige invoer en een lijst `foodEntries`. Zo worden handmatige invoer en receptporties bij elkaar opgeteld. Macro’s van oudere dagen waarvoor ze niet waren vastgelegd, worden als onvolledig aangeduid. De persoonlijke macrodagrichtwaarden worden samen met de overige instellingen bewaard.
 
 Voor uploads moeten de regels uit [docs/firebase-opslagregels.md](docs/firebase-opslagregels.md) aan de bestaande Firebase Storage-regels worden toegevoegd. Controleer ook in Realtime Database Rules dat `recepten/<uid>`, `eigenVoedingsmiddelen/<uid>` en `nevoData/<uid>/active` voor de aangemelde eigenaar toegankelijk zijn.
 

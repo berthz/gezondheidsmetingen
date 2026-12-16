@@ -107,8 +107,9 @@ onAuthStateChanged(auth, (user) => {
             updateDoelUI();
             updateDashboard();
             updateDailyKcalSummary();
-            const dailyDate = document.getElementById("doelDatum")?.value;
-            if (dailyDate && document.activeElement?.id !== "kcalIn") loadDagFormulier(dailyDate);
+			const dailyDate = document.getElementById("doelDatum")?.value;
+			const activeDailyInputs = ["kcalIn", "manualCarbsIn", "manualProteinIn", "manualFatIn", "stappen", "sport"];
+			if (dailyDate && !activeDailyInputs.includes(document.activeElement?.id)) loadDagFormulier(dailyDate);
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Daggegevens konden niet worden geladen:", error);
@@ -157,6 +158,7 @@ onAuthStateChanged(auth, (user) => {
 window.addEventListener("calorie-instellingen-gewijzigd", () => {
     updateDoelUI();
     toonDagTabel();
+    updateDashboard();
 });
 
 window.addEventListener("online", () => {

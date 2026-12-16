@@ -488,6 +488,16 @@ window.exportExcel = function(){
     datum: d.datum,
     kcalIn: d.kcalIn,
     kcalHandmatig: d.manualKcalIn ?? d.kcalIn,
+    koolhydratenIn: d.carbsIn,
+    eiwittenIn: d.proteinIn,
+    vettenIn: d.fatIn,
+    koolhydratenHandmatig: d.manualCarbsIn,
+    eiwittenHandmatig: d.manualProteinIn,
+    vettenHandmatig: d.manualFatIn,
+    koolhydratenHandmatigIngevuld: d.manualCarbsEntered,
+    eiwittenHandmatigIngevuld: d.manualProteinEntered,
+    vettenHandmatigIngevuld: d.manualFatEntered,
+    macrosHandmatigCompleet: d.manualMacrosComplete,
     receptRegistraties: JSON.stringify(d.foodEntries || {}),
     stappen: d.stappen,
     sport: d.sport,
@@ -560,10 +570,45 @@ window.importExcel = async function(file){
                 const manualKcalIn = hasManualKcal
                     ? Number(entry.kcalHandmatig) || 0
                     : Math.max(0, (Number(entry.kcalIn) || 0) - recipeKcal);
+                const recipes = Object.values(foodEntries).filter(item => item.source === "recipe");
+                const manualMacroValue = (column, field, fallback) => {
+                    const hasImportedValue = entry[column] !== undefined && entry[column] !== null && entry[column] !== "";
+                    return hasImportedValue ? Number(entry[column]) || 0 : (Number(fallback?.[field]) || 0);
+                };
+                const manualCarbsIn = manualMacroValue("koolhydratenHandmatig", "manualCarbsIn", bestaand);
+                const manualProteinIn = manualMacroValue("eiwittenHandmatig", "manualProteinIn", bestaand);
+                const manualFatIn = manualMacroValue("vettenHandmatig", "manualFatIn", bestaand);
+                const importedComplete = entry.macrosHandmatigCompleet === true || entry.macrosHandmatigCompleet === "TRUE" || entry.macrosHandmatigCompleet === 1;
+                const manualMacrosComplete = entry.macrosHandmatigCompleet !== undefined
+                    ? importedComplete
+                    : (bestaand?.manualMacrosComplete ?? (manualKcalIn === 0));
+                const importedFlag = (value, fallback) => value !== undefined
+                    ? value === true || value === "TRUE" || value === 1
+                    : Boolean(fallback);
                 entry.manualKcalIn = manualKcalIn;
+                entry.manualCarbsIn = manualCarbsIn;
+                entry.manualProteinIn = manualProteinIn;
+                entry.manualFatIn = manualFatIn;
+                entry.manualCarbsEntered = importedFlag(entry.koolhydratenHandmatigIngevuld, bestaand?.manualCarbsEntered);
+                entry.manualProteinEntered = importedFlag(entry.eiwittenHandmatigIngevuld, bestaand?.manualProteinEntered);
+                entry.manualFatEntered = importedFlag(entry.vettenHandmatigIngevuld, bestaand?.manualFatEntered);
+                entry.manualMacrosComplete = manualMacrosComplete;
                 entry.foodEntries = foodEntries;
                 entry.kcalIn = manualKcalIn + recipeKcal;
+                entry.carbsIn = manualCarbsIn + recipes.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
+                entry.proteinIn = manualProteinIn + recipes.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
+                entry.fatIn = manualFatIn + recipes.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
                 delete entry.kcalHandmatig;
+                delete entry.koolhydratenIn;
+                delete entry.eiwittenIn;
+                delete entry.vettenIn;
+                delete entry.koolhydratenHandmatig;
+                delete entry.eiwittenHandmatig;
+                delete entry.vettenHandmatig;
+                delete entry.koolhydratenHandmatigIngevuld;
+                delete entry.eiwittenHandmatigIngevuld;
+                delete entry.vettenHandmatigIngevuld;
+                delete entry.macrosHandmatigCompleet;
                 delete entry.receptRegistraties;
 
                 const behoefte = getBehoefteVoorDatum(entry.datum);
