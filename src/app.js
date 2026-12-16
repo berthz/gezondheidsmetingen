@@ -129,7 +129,13 @@ onAuthStateChanged(auth, (user) => {
         toonLijst();
         toonTabel();
         toonDagTabel();
-        document.getElementById("doelInfo").innerText = "";
+        document.getElementById("goalSummaryGoal").innerText = "";
+        document.getElementById("goalSummaryStart").innerText = "";
+        document.getElementById("goalProgressTarget").innerText = "—";
+        document.getElementById("goalTotalDeficit").innerText = "—";
+        document.getElementById("goalStartDate").innerText = "—";
+        document.getElementById("goalProgressSince").innerText = "Stel eerst een doel in";
+        document.getElementById("voortgangPercentage").innerText = "0%";
         document.getElementById("voortgangTekst").innerText = "";
         document.getElementById("inzichten").innerText = "";
         document.getElementById("voorspelling").innerText = "";

@@ -106,7 +106,17 @@ export function updateDoelUI(){
 	document.getElementById("sportLabel").innerText =
 		`Sport (±${settings.sportKcalPerSessie} kcal)`;
 
-	if(!doel || Object.keys(doel).length === 0) return;
+	if(!doel || Object.keys(doel).length === 0){
+		document.getElementById("goalSummaryGoal").textContent = "Stel een doel in";
+		document.getElementById("goalSummaryStart").textContent = "Kies een startdatum";
+		document.getElementById("goalProgressTarget").textContent = "—";
+		document.getElementById("goalTotalDeficit").textContent = "—";
+		document.getElementById("goalStartDate").textContent = "—";
+		document.getElementById("goalProgressSince").textContent = "Stel eerst een doel in";
+		document.getElementById("voortgangPercentage").textContent = "0%";
+		document.getElementById("voortgangTekst").textContent = "";
+		return;
+	}
 	if(doel.startDatum){
     data = data.filter(d => d.datum >= doel.startDatum);
 	}
@@ -127,12 +137,19 @@ export function updateDoelUI(){
     let procent = Math.min((totaal / doel.kcal) * 100, 100);
 	procent = Number(procent.toFixed(2));
 
-    document.getElementById("doelInfo").innerText =
-    `Doel: ${doel.kg} kg (${doel.kcal} kcal tekort)
-	Vanaf: ${formatDatum(doel.startDatum)}`;
+    const formatGetal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+	document.getElementById("goalSummaryGoal").textContent =
+		`Doel: ${doel.kg} kg (${formatGetal(doel.kcal)} kcal tekort)`;
+	document.getElementById("goalSummaryStart").textContent =
+		`Vanaf: ${formatDatum(doel.startDatum)}`;
 
-    document.getElementById("voortgangTekst").innerText =
-    `Voortgang sinds ${formatDatum(doel.startDatum)}: ${procent}% (${Math.round(totaal)} kcal)`;
+	document.getElementById("goalProgressTarget").textContent = `${doel.kg} kg`;
+	document.getElementById("goalTotalDeficit").textContent = `${formatGetal(doel.kcal)} kcal`;
+	document.getElementById("goalStartDate").textContent = formatDatum(doel.startDatum);
+	document.getElementById("goalProgressSince").textContent = `Voortgang sinds ${formatDatum(doel.startDatum)}`;
+	document.getElementById("voortgangTekst").textContent =
+		`${Math.round(procent)}% · ${formatGetal(Math.round(totaal))} kcal tekort`;
+	document.getElementById("voortgangPercentage").textContent = `${Math.round(procent)}%`;
 
     tekenDoelGrafiek(procent);
 	tekenTrendGrafiek();
@@ -151,7 +168,9 @@ function tekenDoelGrafiek(procent){
             labels: ["Behaald","Resterend"],
             datasets: [{
                 data: [procent, 100 - procent],
-                backgroundColor: ["green","lightgray"]
+                backgroundColor: ["#2867c7", "#e4ebf4"],
+				borderWidth: 0,
+				borderRadius: 5
             }]
         },
         options: {
@@ -161,14 +180,7 @@ function tekenDoelGrafiek(procent){
 			plugins: {
 				legend: { display: false },
 				datalabels: {
-					color: "#000",
-					font: {
-						weight: "bold",
-						size: 14
-					},
-					formatter: function(value) {
-						return value.toFixed(2) + "%";
-					}
+					display: false
 				}
 			}
 		}
@@ -176,6 +188,7 @@ function tekenDoelGrafiek(procent){
 }
 
 export function toonDagTabel(){
+	document.querySelectorAll("body > .result-tooltip").forEach(tooltip => tooltip.remove());
 
     let data = [...getDagData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
 
@@ -187,9 +200,9 @@ export function toonDagTabel(){
     let div = document.getElementById("dagTabel");
 
     const table = document.createElement("table");
-    table.className = "compact";
+    table.className = "compact daily-data-table";
     const headerRow = document.createElement("tr");
-    ["Datum", "Kcal", "Stappen", "Sport", "Resultaat", "Acties"].forEach(label => {
+    ["Datum", "Kcal inname", "Stappen", "Activiteit (kcal)", "Sport", "Resultaat", "Acties"].forEach(label => {
         const heading = document.createElement("th");
         heading.textContent = label;
         headerRow.appendChild(heading);
@@ -232,34 +245,24 @@ export function toonDagTabel(){
 		: (Number(d.kcalIn) || 0) - totaalVerbruik;
 		const row = document.createElement("tr");
 		addCell(row, formatDatum(d.datum));
-		addCell(row, d.kcalIn);
+		addCell(row, formatKcal(Number(d.kcalIn) || 0));
 
 		const stepsCell = addCell(row, "");
-		stepsCell.append(document.createTextNode(String(d.stappen ?? "")));
-		stepsCell.appendChild(document.createElement("br"));
-		const stepsDetail = document.createElement("small");
-		stepsDetail.textContent = `${stappenKcal} kcal`;
-		stepsCell.appendChild(stepsDetail);
+		stepsCell.append(document.createTextNode(new Intl.NumberFormat("nl-NL").format(Number(d.stappen) || 0)));
+		const activityCell = addCell(row, "");
+		const actiefVerbruik = stappenKcal + Math.round(sportKcal);
+		activityCell.textContent = actiefVerbruik > 0 ? `≈ ${formatKcal(actiefVerbruik)} kcal` : "—";
 
 		const sportCell = addCell(row, "");
-		sportCell.append(document.createTextNode(d.sport ? "✔" : "✖"));
-		sportCell.appendChild(document.createElement("br"));
-		const sportDetail = document.createElement("small");
-		sportDetail.textContent = `${sportKcal} kcal`;
-		sportCell.appendChild(sportDetail);
+		sportCell.className = `daily-sport-cell ${d.sport ? "sport-yes" : "sport-no"}`;
+		sportCell.textContent = d.sport ? "✓" : "×";
 
 		const resultCell = addCell(row, "");
-		const resultDetail = document.createElement("small");
-		resultDetail.append(document.createTextNode(
-			`${Math.round(behoefte)} + ${stappenKcal} + ${Math.round(sportKcal)} = ${Math.round(totaalVerbruik)}`
-		));
-		resultDetail.appendChild(document.createElement("br"));
-		resultDetail.append(document.createTextNode(`${d.kcalIn} - ${Math.round(totaalVerbruik)} = `));
+		resultCell.className = "daily-result-cell";
 		const difference = document.createElement("b");
-		difference.style.color = verschil > 0 ? "red" : "green";
-		difference.textContent = String(Math.round(verschil));
-		resultDetail.appendChild(difference);
-		resultCell.appendChild(resultDetail);
+		difference.className = `daily-result-value ${verschil > 0 ? "surplus" : "deficit"}`;
+		difference.textContent = `${verschil === 0 ? "" : verschil > 0 ? "+" : "−"}${Math.abs(Math.round(verschil))} kcal`;
+		resultCell.appendChild(difference);
 
 		const hasSavedSettings = d.kcalPerStap !== undefined && d.sportKcalPerSessie !== undefined;
 		const settingsNote = hasSavedSettings
@@ -291,17 +294,66 @@ export function toonDagTabel(){
 		tooltip.textContent = explanation;
 		infoButton.setAttribute("aria-describedby", tooltip.id);
 		info.append(infoButton, tooltip);
+		let tooltipCloseTimer;
+		const showTooltip = () => {
+			window.clearTimeout(tooltipCloseTimer);
+			if(tooltip.parentElement !== document.body) document.body.appendChild(tooltip);
+			tooltip.style.position = "fixed";
+			tooltip.style.width = `min(330px, ${window.innerWidth - 24}px)`;
+			tooltip.style.maxHeight = "min(60vh, 360px)";
+			tooltip.style.overflowY = "auto";
+			tooltip.style.zIndex = "1000";
+			tooltip.style.bottom = "auto";
+			tooltip.style.right = "auto";
+			tooltip.style.transform = "none";
+			tooltip.style.visibility = "hidden";
+			tooltip.style.opacity = "0";
+			tooltip.style.pointerEvents = "none";
+			const buttonRect = infoButton.getBoundingClientRect();
+			const tooltipRect = tooltip.getBoundingClientRect();
+			const margin = 12;
+			const left = Math.min(
+				Math.max(buttonRect.left + buttonRect.width / 2 - tooltipRect.width / 2, margin),
+				window.innerWidth - tooltipRect.width - margin
+			);
+			let top = buttonRect.bottom + 8;
+			if(top + tooltipRect.height > window.innerHeight - margin){
+				top = buttonRect.top - tooltipRect.height - 8;
+			}
+			tooltip.style.left = `${left}px`;
+			tooltip.style.top = `${Math.max(margin, top)}px`;
+			tooltip.style.visibility = "visible";
+			tooltip.style.opacity = "1";
+		};
+		const hideTooltip = () => {
+			if(document.activeElement === infoButton) return;
+			tooltip.style.visibility = "hidden";
+			tooltip.style.opacity = "0";
+			tooltipCloseTimer = window.setTimeout(() => {
+				if(document.activeElement === infoButton || info.matches(":hover")) return;
+				info.appendChild(tooltip);
+				tooltip.removeAttribute("style");
+			}, 160);
+		};
+		infoButton.addEventListener("pointerenter", showTooltip);
+		infoButton.addEventListener("pointerleave", hideTooltip);
+		infoButton.addEventListener("focus", showTooltip);
+		infoButton.addEventListener("blur", hideTooltip);
 		resultCell.appendChild(info);
 
 		const actionsCell = addCell(row, "");
 		const editButton = document.createElement("button");
+		editButton.type = "button";
 		editButton.className = "editDagBtn";
 		editButton.dataset.datum = String(d.datum ?? "");
-		editButton.textContent = "✏️";
+		editButton.setAttribute("aria-label", `Bewerk dag ${formatDatum(d.datum)}`);
+		editButton.innerHTML = '<i data-lucide="pencil" aria-hidden="true"></i>';
 		const deleteButton = document.createElement("button");
+		deleteButton.type = "button";
 		deleteButton.className = "deleteDagBtn";
 		deleteButton.dataset.datum = String(d.datum ?? "");
-		deleteButton.textContent = "🗑️";
+		deleteButton.setAttribute("aria-label", `Verwijder dag ${formatDatum(d.datum)}`);
+		deleteButton.innerHTML = '<i data-lucide="trash-2" aria-hidden="true"></i>';
 		actionsCell.append(editButton, deleteButton);
 		table.appendChild(row);
     });
@@ -325,6 +377,7 @@ if(eind < data.length){
 }
 
     div.replaceChildren(table, pagination);
+	lucide.createIcons();
 
 	// 🔥 dag bewerken
 	document.querySelectorAll(".editDagBtn").forEach(btn => {
@@ -426,11 +479,15 @@ function tekenTrendGrafiek(){
             datasets: [{
                 label: "Cumulatief kcal tekort",
                 data: cumulatief,
-                borderColor: "#2c7be5",
-                fill: false,
-				pointRadius: 2,
+				borderColor: "#2867c7",
+				backgroundColor: "rgba(40, 103, 199, 0.12)",
+				fill: true,
+				pointBackgroundColor: "#2867c7",
+				pointBorderColor: "#2867c7",
+				pointBorderWidth: 0,
+				pointRadius: 3,
 				borderWidth: 3,
-                tension: 0.3
+				tension: 0.32
             }]
         },
 		options: {
@@ -447,15 +504,24 @@ function tekenTrendGrafiek(){
 			},
 			scales: {
 				y: {
+					grid: { color: "#e4ebf4" },
+					title: {
+						display: true,
+						text: "Cumulatief tekort (kcal)",
+						color: "#62738a",
+						font: { size: 11 }
+					},
 					ticks: {
 						callback: function(value) {
-							return value.toFixed(2);
-						}
+							return new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+						},
+						color: "#62738a"
 					}
 				},
 				x: {
 					ticks: {
-						maxTicksLimit: 6
+						maxTicksLimit: 6,
+						color: "#62738a"
 					}
 				}
 			}
@@ -568,9 +634,15 @@ export function updateInzichten(){
     const inzichten = document.getElementById("inzichten");
     inzichten.replaceChildren();
 
-    function voegInzichtToe(label, waarde, toevoeging = "", kleur = null) {
+    function voegInzichtToe(label, waarde, toevoeging = "", kleur = null, icoon = "circle") {
         const regel = document.createElement("p");
-        regel.append(document.createTextNode(label));
+        regel.className = "insight-card";
+        const iconElement = document.createElement("i");
+        iconElement.dataset.lucide = icoon;
+        iconElement.setAttribute("aria-hidden", "true");
+        const labelElement = document.createElement("span");
+        labelElement.className = "insight-label";
+        labelElement.textContent = label;
 
         const nadruk = document.createElement("b");
         if (kleur) {
@@ -582,17 +654,25 @@ export function updateInzichten(){
             nadruk.textContent = waarde;
         }
 
-        regel.appendChild(nadruk);
-        if (toevoeging) regel.append(document.createTextNode(toevoeging));
+        const copyElement = document.createElement("span");
+        copyElement.className = "insight-copy";
+        const valueElement = document.createElement("span");
+        valueElement.className = "insight-value";
+        valueElement.appendChild(nadruk);
+        if (toevoeging) valueElement.append(document.createTextNode(toevoeging));
+        copyElement.append(labelElement, valueElement);
+        regel.append(iconElement, copyElement);
         inzichten.appendChild(regel);
     }
 
-    voegInzichtToe("🎯 Doel gestart op: ", formatDatum(doel.startDatum));
-    voegInzichtToe("📉 Gemiddeld tekort: ", `${Math.round(gemiddeld)} kcal/dag`);
+    voegInzichtToe("Gemiddeld tekort", `${Math.round(gemiddeld)} kcal per dag`, "", null, "target");
     voegInzichtToe(
-        "🔥 Beste dag: ",
+        "Beste dag",
         formatDatum(besteDag.datum),
-        ` (${Math.round(besteDag.tekort)} kcal)`
+        ` (${new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(Math.round(besteDag.tekort))} kcal)`,
+        null,
+        "calendar-days"
     );
-    voegInzichtToe("⚖️ Gewichtsverandering: ", gewichtTekst, "", gewichtKleur);
+    voegInzichtToe("Gewichtsverandering", gewichtTekst, "", gewichtKleur, "scale");
+    lucide.createIcons();
 }

@@ -342,6 +342,10 @@ label {
     line-height: 1.6;
 }
 
+#voorspelling:empty {
+    display: none;
+}
+
 #metingen.active-tab,
 #analyse.active-tab,
 #instellingen.active-tab,
@@ -1484,7 +1488,168 @@ label {
 
 /* Doelstelling en dagoverzicht */
 #doel.active-tab {
-    grid-template-columns: minmax(290px, 0.8fr) minmax(320px, 1.2fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.goal-page-heading {
+    grid-column: 1 / -1;
+    padding: 2px 2px 0;
+}
+
+.goal-page-heading .eyebrow {
+    margin: 0 0 5px;
+}
+
+.goal-page-heading h2 {
+    margin: 0;
+    color: var(--text);
+    font-size: clamp(26px, 3vw, 34px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+}
+
+.goal-page-heading > p:last-child {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.goal-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 16px;
+}
+
+.goal-card-heading > svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    color: var(--teal);
+}
+
+.goal-card-heading h3 {
+    margin: 0;
+    padding: 0;
+    font-family: inherit;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+}
+
+.goal-card-heading h3::before {
+    display: none;
+}
+
+.goal-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(165px, 0.85fr);
+    align-items: stretch;
+    gap: 16px;
+}
+
+.goal-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0;
+}
+
+.goal-fields label,
+.daily-entry-fields > label:not(.checkbox-control) {
+    display: grid;
+    gap: 5px;
+    margin: 0 0 10px;
+    color: #40516a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.goal-fields input,
+.daily-entry-fields input:not([type="checkbox"]) {
+    min-width: 0;
+    min-height: 42px;
+    margin: 0;
+}
+
+.goal-fields button {
+    justify-self: start;
+    margin-top: 2px;
+}
+
+.goal-summary {
+    display: grid;
+    align-content: center;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 16px;
+    border: 1px solid #d5e3f3;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f3f8ff, #eaf2ff);
+    color: var(--primary-dark) !important;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.7 !important;
+}
+
+.goal-summary p {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    color: var(--primary-dark) !important;
+    line-height: 1.5;
+}
+
+.goal-summary svg {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--primary);
+}
+
+.daily-entry-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 0 14px;
+}
+
+.daily-entry-fields .checkbox-control {
+    width: 100%;
+    justify-content: flex-start;
+    margin: 0 0 10px;
+    background: var(--primary-soft);
+    border-color: #d3e2f5;
+}
+
+.daily-entry-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 2px;
+}
+
+.activity-hint {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.activity-hint svg {
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+    color: var(--teal);
 }
 
 #doel .goal-form-card,
@@ -1546,42 +1711,220 @@ label {
     min-width: 0;
 }
 
+.goal-progress-layout {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 14px;
+}
+
 .goal-progress-chart {
     position: relative;
-    width: min(100%, 300px);
-    height: 270px;
-    margin: 0 auto 10px;
+    width: min(100%, 245px);
+    height: 225px;
+    margin: 0 auto;
 }
 
 .goal-progress-chart canvas {
+    width: 100% !important;
+    height: 100% !important;
     max-width: 100%;
     max-height: 100%;
 }
 
-.insights-panel {
-    margin: 12px 0 16px;
-    padding: 14px 16px;
-    border: 1px solid #d5e5f4;
-    border-radius: 11px;
-    background: #f3f8fd;
+.goal-progress-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
 }
 
-.insights-panel h4 {
-    margin: 0 0 8px;
-    color: #40516a;
+.goal-progress-center strong {
+    color: var(--text);
+    font-size: 34px;
+    letter-spacing: -0.05em;
+    line-height: 1.1;
+}
+
+.goal-progress-center span {
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.goal-progress-details {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 0 8px 18px;
+    border-left: 1px solid #d9e5f3;
+}
+
+.goal-detail-row {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 31px;
+}
+
+.goal-detail-row > svg {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--teal);
+}
+
+.goal-progress-details p {
+    margin: 0;
+    color: var(--muted);
     font-size: 13px;
+    line-height: 1.55;
+}
+
+.goal-detail-row strong {
+    color: var(--text);
+    font-weight: 700;
+}
+
+.goal-progress-callout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    padding: 11px 12px;
+    border: 1px solid #cfe2f5;
+    border-radius: 10px;
+    background: #f1f7ff;
+}
+
+.goal-progress-callout > svg {
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    color: var(--teal);
+}
+
+.goal-progress-callout p {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.goal-progress-callout strong {
+    color: var(--primary-dark);
+    font-size: 12px;
+}
+
+.goal-progress-callout span {
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.goal-trend-layout {
+    display: grid;
+    grid-template-columns: minmax(155px, 0.72fr) minmax(0, 1.8fr);
+    align-items: stretch;
+    gap: 16px;
+    min-width: 0;
+}
+
+.goal-trend-chart-column,
+.insights-panel {
+    min-width: 0;
+}
+
+.insights-panel {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
 }
 
 .insights-panel #inzichten {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
     color: #53647a;
     font-size: 13px;
     line-height: 1.55;
+    height: auto;
+}
+
+.insights-panel #inzichten p {
+    display: grid;
+    grid-template-columns: 19px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 7px 10px;
+    border: 1px solid #e7eef7;
+    border-radius: 11px;
+    background: linear-gradient(110deg, #f1f6fc, #f8faff);
+}
+
+.insights-panel #inzichten p > svg {
+    grid-column: 1;
+    grid-row: 1;
+    width: 18px;
+    height: 18px;
+    color: #6d849f;
+    stroke-width: 2.2;
+}
+
+.insight-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.insight-label {
+    color: #40516a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.insight-value {
+    color: #172b4d;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
 }
 
 #trendGrafiekContainer {
     position: relative;
     width: 100%;
-    height: 320px;
+    height: clamp(190px, 22vw, 250px);
+}
+
+#voorspelling {
+    margin: 11px 0 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.daily-result-value {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    white-space: nowrap;
 }
 
 #trendGrafiekContainer canvas {
@@ -1819,6 +2162,10 @@ canvas {
     }
 
     #metingen.active-tab {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    #doel.active-tab {
         grid-template-columns: minmax(0, 1fr);
     }
 
@@ -2125,11 +2472,49 @@ canvas {
     }
 
     #trendGrafiekContainer {
-        height: 280px;
+        height: 250px;
     }
 
     .goal-progress-chart {
         height: 240px;
+    }
+
+    .goal-form-layout,
+    .goal-progress-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .goal-trend-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .insights-panel #inzichten {
+        height: auto;
+    }
+
+    .goal-progress-details {
+        padding: 14px 0 0;
+        border-top: 1px solid #d9e5f3;
+        border-left: 0;
+    }
+
+    .goal-fields,
+    .daily-entry-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .daily-entry-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .daily-entry-footer button {
+        width: 100%;
+    }
+
+    .goal-progress-chart {
+        width: min(100%, 260px);
+        margin-bottom: 0;
     }
 
     table.compact,
@@ -2282,4 +2667,111 @@ canvas {
 
 #metingen button svg {
     flex: 0 0 auto;
+}
+
+/* Compacte dagtabel in de doelweergave. */
+table.compact.daily-data-table {
+    min-width: 790px;
+    font-size: 12px;
+}
+
+table.compact.daily-data-table th {
+    padding: 7px 10px;
+    border-bottom-color: #c4d6eb;
+    background: #dce8f6;
+    color: #365474;
+    font-size: 10px;
+}
+
+table.compact.daily-data-table td {
+    padding: 6px 10px;
+    border-bottom-color: #e1e9f3;
+    font-size: 12px;
+    line-height: 1.25;
+}
+
+table.compact.daily-data-table tr:nth-child(even) td {
+    background: #f7faff;
+}
+
+table.compact.daily-data-table tr:hover td {
+    background: #edf4ff;
+}
+
+.daily-data-table .daily-sport-cell {
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.daily-data-table .sport-yes {
+    color: var(--teal);
+}
+
+.daily-data-table .sport-no {
+    color: #7b8ba0;
+}
+
+.daily-data-table .daily-result-cell {
+    white-space: nowrap;
+}
+
+.daily-data-table .daily-result-value.deficit {
+    background: #e8f6ef;
+    color: #18794e;
+    min-height: 27px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.daily-data-table .daily-result-value.surplus {
+    background: #fff3e5;
+    color: #9a5b08;
+    min-height: 27px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.daily-data-table button.editDagBtn,
+.daily-data-table button.deleteDagBtn {
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 8px;
+}
+
+.daily-data-table button.editDagBtn {
+    border-color: #78a8ec;
+    background: #f7faff;
+    color: #155fc4;
+}
+
+.daily-data-table button.deleteDagBtn {
+    border-color: #edaaa5;
+    background: #fffafa;
+    color: #b42318;
+}
+
+.daily-data-table button.editDagBtn svg,
+.daily-data-table button.deleteDagBtn svg {
+    width: 15px;
+    height: 15px;
+}
+
+#dagTabel .paginatie {
+    margin-top: 9px;
+    font-size: 11px;
+}
+
+#dagTabel .paginatie button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 4px 7px;
+    border-color: #78a8ec;
+    background: #f7faff;
+    color: #155fc4;
 }

@@ -48,10 +48,11 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 ## Doel en daggegevens
 
+- De doelpagina groepeert doelinstelling en dagelijkse invoer bovenaan, het volledige dagoverzicht daaronder en voortgangskaarten onderaan. De donut toont het voortgangspercentage in het midden. De rechterzijde toont doelgewicht, totaal tekort, startdatum en een samenvatting van de behaalde voortgang. De kaart **Voortgang over tijd** toont drie inzichten naast de blauwe cumulatieve trendgrafiek; een beschikbare datumprognose staat direct onder de grafiek.
 - Het doel bestaat uit gewenst gewichtsverlies in kilogram en een startdatum.
 - De pagina **Instellingen**, bereikbaar via de knop naast Login/Logout, beheert kcal per stap en de standaard kcal per sportsessie. De bestaande sportwaarde uit het doel wordt gebruikt als beginwaarde totdat de nieuwe instelling is opgeslagen.
 - Het totale doel wordt berekend als gewenst gewichtsverlies × 7000 kcal.
-- Per datum kan de gebruiker kcal-inname, stappen en wel/geen sport opslaan.
+- Per datum kan de gebruiker kcal-inname, stappen en wel/geen sport opslaan. Het dagoverzicht toont actief verbruik (stappen plus sport), een compacte tekort-/overschotbadge en een uitlegknop voor de volledige berekening.
 - De berekening gebruikt de kcal-behoefte van de meest recente meting op of vóór die datum. Als er geen passende meting is, wordt de eerste meting gebruikt; zonder metingen is de basis 2000 kcal.
 - Stapverbruik is `stappen × ingestelde kcal per stap`. Sportverbruik is de ingestelde standaardwaarde als sport is aangevinkt.
 - Totaal verbruik = basisbehoefte + stapverbruik + sportverbruik.
