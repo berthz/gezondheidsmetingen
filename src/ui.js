@@ -2,6 +2,7 @@ import { velden, labels } from "./domain.js";
 import { toonLijst, toonTabel } from "./measurements.js";
 import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { tekenGrafiek } from "./charts.js";
+import { updateInstellingenUI } from "./settings.js";
 
 export function initializeUI() {
 // invoervelden maken
@@ -39,6 +40,7 @@ velden.forEach((v,i)=>{
 
 document.getElementById("keuze").value = velden[0];
 document.getElementById("doel").style.display="none";
+document.getElementById("instellingen").style.display="none";
 
 velden.forEach((v,i) => {
     const label = document.createElement("label");
@@ -93,7 +95,11 @@ export function showTab(tab){
         b.classList.remove("active");
     });
 
-    document.getElementById("tabBtn"+capitalize(tab)).classList.add("active");
+    const activeTabButton = document.getElementById("tabBtn"+capitalize(tab));
+    if(activeTabButton) activeTabButton.classList.add("active");
+
+    const settingsButton = document.getElementById("settingsBtn");
+    if(settingsButton) settingsButton.classList.toggle("active", tab === "instellingen");
 
     // 🔥 scroll naar boven (UX!)
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -105,6 +111,10 @@ export function showTab(tab){
 
     if(tab === "analyse"){
         setTimeout(() => tekenGrafiek(), 100);
+    }
+
+    if(tab === "instellingen"){
+        updateInstellingenUI();
     }
 
 	// 🔥 mobile nav active state

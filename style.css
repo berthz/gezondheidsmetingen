@@ -7,6 +7,32 @@ body {
     background: #f5f6fa;
 }
 
+#authBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#userInfo {
+    margin-right: auto;
+}
+
+.settings-nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+.settings-nav-button svg {
+    width: 18px;
+    height: 18px;
+}
+
+.settings-nav-button.active {
+    background: #174fb0;
+}
+
 
 /* Header */
 header {
@@ -237,6 +263,125 @@ table.compact tr:nth-child(even) {
     opacity: 1;
 }
 
+.settings-heading {
+    max-width: 760px;
+    margin: 22px auto 10px;
+    padding: 0 15px;
+}
+
+.settings-heading h2 {
+    margin: 0 0 6px;
+}
+
+.settings-heading p,
+.settings-card > p {
+    color: #5f6873;
+    line-height: 1.5;
+}
+
+.settings-card {
+    max-width: 730px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.settings-card h3 {
+    margin-top: 0;
+}
+
+.settings-input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 420px;
+}
+
+.settings-input-row input {
+    max-width: 220px;
+}
+
+.settings-input-row span {
+    color: #5f6873;
+    white-space: nowrap;
+}
+
+.settings-note {
+    margin-bottom: 0;
+    font-size: 14px;
+}
+
+.settings-value {
+    font-size: 18px;
+    font-weight: 700;
+    color: #23395d !important;
+}
+
+.settings-actions {
+    max-width: 730px;
+    margin: 20px auto 30px;
+    padding: 0 15px;
+    text-align: right;
+}
+
+.settings-actions button {
+    width: auto;
+}
+
+.settings-save-message {
+    min-height: 1.4em;
+    margin: 10px 0 0;
+    color: #176b38;
+    font-weight: 600;
+}
+
+.result-info {
+    position: relative;
+    display: inline-flex;
+    vertical-align: middle;
+    margin-left: 6px;
+}
+
+button.result-info-button {
+    display: inline-flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #7d8ba0;
+    border-radius: 50%;
+    background: #fff;
+    color: #34445a;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+button.result-info-button:hover,
+button.result-info-button:focus-visible {
+    background: #eaf2ff;
+    color: #174fb0;
+    transform: none;
+}
+
+.result-tooltip {
+    top: auto;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    width: min(320px, 78vw);
+    white-space: pre-line;
+    text-align: left;
+    font-weight: 400;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
+.result-info:hover .result-tooltip,
+.result-info:focus-within .result-tooltip {
+    visibility: visible;
+    opacity: 1;
+}
+
 #trendGrafiekContainer {
     width: 100%;
     max-width: 350px;
@@ -338,6 +483,30 @@ table.compact tr:nth-child(even) {
     button {
         padding: 14px;
         font-size: 16px;
+        width: 100%;
+    }
+
+    #authBar {
+        flex-wrap: wrap;
+    }
+
+    #userInfo {
+        flex-basis: 100%;
+    }
+
+    #authBar button {
+        width: auto;
+    }
+
+    .settings-input-row input {
+        max-width: 180px;
+    }
+
+    .settings-actions {
+        text-align: left;
+    }
+
+    .settings-actions button {
         width: 100%;
     }
 

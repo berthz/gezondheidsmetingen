@@ -29,6 +29,10 @@
     <span id="userInfo"></span>
     <button id="loginBtn" onclick="login()">Login</button>
     <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
+    <button id="settingsBtn" class="settings-nav-button" onclick="showTab('instellingen')" style="display:none;" aria-label="Open instellingen">
+        <i data-lucide="settings-2" aria-hidden="true"></i>
+        <span>Instellingen</span>
+    </button>
 </div>
 
 <div class="tabs">
@@ -139,6 +143,47 @@ Selecteer metingen ▼
 
 </div>
 
+<!-- ================= INSTELLINGEN ================= -->
+<div id="instellingen" class="tab">
+    <div class="settings-heading">
+        <h2>Instellingen</h2>
+        <p>Beheer de waarden die de app gebruikt om je dagelijkse verbruik te schatten.</p>
+    </div>
+
+    <div class="card settings-card">
+        <h3>Verbruik door stappen</h3>
+        <p>Deze waarde wordt vermenigvuldigd met het aantal stappen dat je per dag invoert.</p>
+        <label for="kcalPerStap">Kcal per stap</label>
+        <div class="settings-input-row">
+            <input type="number" id="kcalPerStap" min="0" step="0.001" inputmode="decimal">
+            <span>kcal per stap</span>
+        </div>
+    </div>
+
+    <div class="card settings-card">
+        <h3>Verbruik door sport</h3>
+        <p>Deze standaardwaarde wordt gebruikt voor nieuwe dagregistraties waarop je sport aanvinkt.</p>
+        <label for="sportKcalPerSessie">Kcal per sportsessie</label>
+        <div class="settings-input-row">
+            <input type="number" id="sportKcalPerSessie" min="0" step="1" inputmode="numeric">
+            <span>kcal per sessie</span>
+        </div>
+        <p id="sportInstellingInfo" class="settings-note"></p>
+    </div>
+
+    <div class="card settings-card settings-readonly-card">
+        <h3>Basisbehoefte uit je meting</h3>
+        <p>De app haalt deze waarde automatisch uit <strong>Kcal behoefte</strong> in de meting die bij de gekozen datum hoort.</p>
+        <p id="basisKcalInfo" class="settings-value">Wordt geladen…</p>
+        <p class="settings-note">Zonder een bruikbare meting gebruikt de app 2.000 kcal als terugvalwaarde.</p>
+    </div>
+
+    <div class="settings-actions">
+        <button class="primary" id="saveSettingsBtn" onclick="slaInstellingenOp()">Instellingen opslaan</button>
+        <p id="settingsSaveMessage" class="settings-save-message" role="status" aria-live="polite"></p>
+    </div>
+</div>
+
 <!-- ================= DOELSTELLINGEN ================= -->
 <div id="doel" class="tab">
 
@@ -149,8 +194,6 @@ Selecteer metingen ▼
 		<input type="number" id="doelKg" step="0.1">
 		<label>Startdatum doel</label>
 		<input type="date" id="doelStartDatum">
-		<label>Sport kcal waarde</label>
-		<input type="number" id="sportKcalWaarde" placeholder="bijv. 300">
 
 		<button onclick="slaDoelOp()">Opslaan doel</button>
 

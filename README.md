@@ -7,6 +7,7 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Metingen invoeren, bekijken, bewerken en verwijderen.
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, stappen en sport registreren.
+- Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
 - Voortgang, trends en een eenvoudige voorspelling tonen.
 - Gegevens exporteren naar PDF, Excel of een JSON-back-up en gegevens importeren.
 - Als webapp installeren en basisbestanden via een service worker cachen.
@@ -25,7 +26,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
-- `src/measurements.js` en `src/daily.js` — meetgegevens, doelen en dagelijkse gegevens.
+- `src/measurements.js`, `src/daily.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens en calorie-instellingen.
 - `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
 - `src/errors.js` — gedeelde meldingen bij opslagfouten.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
@@ -35,7 +36,7 @@ De app gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en p
 
 ## Gegevens en back-ups
 
-Firebase bewaart gegevens per ingelogde gebruiker, onder de paden `metingen/<uid>`, `doel/<uid>` en `dagData/<uid>`. Maak vóór een import een export/back-up. Een Excel-import synchroniseert de inhoud van de aanwezige bladen: bestaande datums die niet in een geïmporteerd blad voorkomen, kunnen worden verwijderd. De JSON-import vervangt de meetgegevens van de huidige gebruiker.
+Firebase bewaart gegevens per ingelogde gebruiker, onder de paden `metingen/<uid>`, `doel/<uid>`, `instellingen/<uid>` en `dagData/<uid>`. Maak vóór een import een export/back-up. Een Excel-import synchroniseert de inhoud van de aanwezige bladen: bestaande datums die niet in een geïmporteerd blad voorkomen, kunnen worden verwijderd. De JSON-import vervangt de meetgegevens van de huidige gebruiker.
 
 De Firebase-configuratie in de browser is projectidentificatie, geen vervanging voor toegangsbeveiliging. Beveiliging moet worden afgedwongen met Firebase Authentication en database-regels.
 

@@ -6,6 +6,7 @@ import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten } from "./daily.js";
+import { updateInstellingenUI } from "./settings.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -47,6 +48,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("userInfo").innerText = state.userName;
         document.getElementById("loginBtn").style.display = "none";
         document.getElementById("logoutBtn").style.display = "inline-block";
+        document.getElementById("settingsBtn").style.display = "inline-flex";
 
         console.log("Ingelogd:", state.userName);
 
@@ -58,6 +60,7 @@ onAuthStateChanged(auth, (user) => {
             toonLijst();
             toonTabel();
             tekenGrafiek();
+            updateInstellingenUI();
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Metingen konden niet worden geladen:", error);
@@ -69,10 +72,24 @@ onAuthStateChanged(auth, (user) => {
             if (state.currentUser?.uid !== user.uid) return;
             state.doelData = snapshot.val() || {};
             updateDoelUI();
+            updateInstellingenUI();
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Het doel kon niet worden geladen:", error);
             alert("Je doel kon niet worden geladen. Controleer je verbinding en toegang.");
+        }));
+
+        // 🔥 CALORIE-INSTELLINGEN
+        databaseUnsubscribers.push(onValue(ref(db, "instellingen/" + user.uid), (snapshot) => {
+            if (state.currentUser?.uid !== user.uid) return;
+            state.instellingenData = snapshot.val() || {};
+            updateInstellingenUI();
+            updateDoelUI();
+            toonDagTabel();
+        }, (error) => {
+            if (state.currentUser?.uid !== user.uid) return;
+            console.error("Instellingen konden niet worden geladen:", error);
+            alert("De instellingen konden niet worden geladen. Controleer je verbinding en toegang.");
         }));
 
         // 🔥 DAGDATA
@@ -93,6 +110,7 @@ onAuthStateChanged(auth, (user) => {
         state.userName = "";
         state.firebaseData = [];
         state.doelData = {};
+        state.instellingenData = null;
         state.dagDataFirebase = [];
         state.doelChart?.destroy();
         state.trendChart?.destroy();
@@ -102,6 +120,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("userInfo").innerText = "";
         document.getElementById("loginBtn").style.display = "inline-block";
         document.getElementById("logoutBtn").style.display = "none";
+        document.getElementById("settingsBtn").style.display = "none";
         toonLijst();
         toonTabel();
         toonDagTabel();
@@ -109,7 +128,13 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("voortgangTekst").innerText = "";
         document.getElementById("inzichten").innerText = "";
         document.getElementById("voorspelling").innerText = "";
+        updateInstellingenUI();
     }
+});
+
+window.addEventListener("calorie-instellingen-gewijzigd", () => {
+    updateDoelUI();
+    toonDagTabel();
 });
 
 window.addEventListener("online", () => {

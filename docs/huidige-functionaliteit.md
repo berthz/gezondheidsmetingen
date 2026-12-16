@@ -6,7 +6,7 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 - De app gebruikt Google-aanmelding via Firebase Authentication.
 - Zonder aangemelde gebruiker zijn de meet-, analyse- en doel-schermen verborgen.
-- Metingen, doelen en daggegevens worden per Firebase-gebruikers-ID opgeslagen onder `metingen/<uid>`, `doel/<uid>` en `dagData/<uid>`.
+- Metingen, doelen, calorie-instellingen en daggegevens worden per Firebase-gebruikers-ID opgeslagen onder `metingen/<uid>`, `doel/<uid>`, `instellingen/<uid>` en `dagData/<uid>`.
 - De app luistert naar wijzigingen in Firebase en ververst de bijbehorende lijsten en weergaven. De luisterverbindingen worden bij accountwissel of uitloggen opgeruimd.
 - Bij uitloggen worden de lokale gegevens van die gebruiker uit de appstatus en de schermen gewist.
 - Firebase-opslagbewerkingen worden afgewacht. Als een opslag- of verwijderbewerking mislukt, krijgt de gebruiker een melding.
@@ -42,26 +42,29 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 ## Doel en daggegevens
 
-- Het doel bestaat uit gewenst gewichtsverlies in kilogram, een startdatum en een instelbare kcal-waarde voor sport.
+- Het doel bestaat uit gewenst gewichtsverlies in kilogram en een startdatum.
+- De pagina **Instellingen**, bereikbaar via de knop naast Login/Logout, beheert kcal per stap en de standaard kcal per sportsessie. De bestaande sportwaarde uit het doel wordt gebruikt als beginwaarde totdat de nieuwe instelling is opgeslagen.
 - Het totale doel wordt berekend als gewenst gewichtsverlies × 7000 kcal.
 - Per datum kan de gebruiker kcal-inname, stappen en wel/geen sport opslaan.
 - De berekening gebruikt de kcal-behoefte van de meest recente meting op of vóór die datum. Als er geen passende meting is, wordt de eerste meting gebruikt; zonder metingen is de basis 2000 kcal.
-- Stapverbruik is `stappen × 0,04 kcal`. Sportverbruik is de ingestelde sportwaarde als sport is aangevinkt.
+- Stapverbruik is `stappen × ingestelde kcal per stap`. Sportverbruik is de ingestelde standaardwaarde als sport is aangevinkt.
 - Totaal verbruik = basisbehoefte + stapverbruik + sportverbruik.
 - Verschil = kcal-inname − totaal verbruik. Een negatief verschil telt als kcal-tekort.
+- Een dagregistratie bewaart de gebruikte instellingen, zodat latere wijzigingen alleen nieuwe registraties beïnvloeden. Oudere registraties zonder opgeslagen instellingen tonen een uitleg dat de uitsplitsing uit het opgeslagen totaal is afgeleid.
+- De resultaatcel toont de opbouw van de berekening. De info-knop legt de basisbehoefte, stap- en sportinschatting, het totaal en de betekenis van het resultaat uit.
 - Per datum wordt één dagrecord bijgehouden. Dagoverzicht en voortgang hebben paginering van tien regels.
 - Het doeloverzicht toont voortgang, een cumulatieve trend, eenvoudige inzichten en een voorspelling wanneer er voldoende dagdata is.
 - Daggegevens kunnen worden bewerkt of na bevestiging verwijderd.
 
-**Controle:** stel een doel en startdatum in. Sla een dag op met kcal-inname, stappen en sport; controleer de berekening en het teken van het verschil. Bewerk dezelfde datum en controleer dat er één dagrecord blijft. Verwijder daarna een testdag.
+**Controle:** pas de stap- en sportwaarde aan en sla de instellingen op. Sla een dag op met kcal-inname, stappen en sport; controleer de berekening en de uitleg via de info-knop. Wijzig daarna de instellingen en controleer dat het bestaande dagresultaat gelijk blijft en een nieuwe dag de nieuwe waarden gebruikt. Bewerk dezelfde datum en controleer dat er één dagrecord blijft. Verwijder daarna een testdag.
 
 ## Back-up en gegevensuitwisseling
 
 - **JSON export:** downloadt de meetgegevens als `metingen_backup.json`.
 - **JSON import:** accepteert een lijst van meetobjecten met een positief, veilig geheel ID en een echte datum in `YYYY-MM-DD`-vorm. Dubbele ID's of ongeldige meetregels worden geweigerd. Een geslaagde import vervangt de meetgegevens van de aangemelde gebruiker; doelen en daggegevens blijven buiten deze JSON-import.
-- **Excel export:** maakt een werkmap met de bladen `Metingen` en `Dagdata`.
+- **Excel export:** maakt een werkmap met de bladen `Metingen` en `Dagdata`; dagregels bevatten ook de gebruikte kcal-waarden per stap en per sportsessie.
 - **Excel import:** leest bladen met exact die namen. Bestaande records op dezelfde datum worden bijgewerkt; nieuwe datums worden toegevoegd. Records waarvan de datum ontbreekt in het betreffende geïmporteerde blad worden verwijderd. De app toont na verwerking een melding.
-- De Excel-import berekent de afgeleide velden voor daggegevens opnieuw op basis van de huidige metingen en doelinstellingen.
+- De Excel-import berekent afgeleide velden voor daggegevens opnieuw. Als de Excel-dagregel opgeslagen stap- en sportwaarden bevat, worden die gebruikt; oudere bestanden zonder die kolommen gebruiken de huidige calorie-instellingen.
 - **PDF export:** downloadt een gezondheidsrapport. **Mail PDF** downloadt eerst de PDF en opent daarna een e-mailconcept; de gebruiker voegt het bestand zelf toe.
 
 **Controle:** maak vóór een import een export/back-up. Test JSON met een geldige kopie en met een ongeldige datum/ID. Test Excel eerst met een kopie en let erop dat ontbrekende datums in een geïmporteerd blad worden verwijderd.

@@ -511,29 +511,27 @@ window.verwijderById = async function(id){
     }
 }
 
-export function getBehoefteVoorDatum(datum){
+export function getMetingVoorDatum(datum){
+    const metingen = getData();
+    if(metingen.length === 0) return null;
 
-    let metingen = getData();
-
-    if(metingen.length === 0) return 2000;
-
-    // sorteer oplopend
-    let sorted = [...metingen].sort((a,b) => new Date(a.datum) - new Date(b.datum));
-
+    const sorted = [...metingen].sort((a,b) => new Date(a.datum) - new Date(b.datum));
     let gekozen = null;
 
-    for(let m of sorted){
-        if(m.datum <= datum){
-            gekozen = m;
+    for(const meting of sorted){
+        if(meting.datum <= datum){
+            gekozen = meting;
         } else {
             break;
         }
     }
 
-    // fallback → eerste meting
-    if(!gekozen){
-        gekozen = sorted[0];
-    }
+    // Als de datum vóór de eerste meting ligt, gebruik dan die eerste meting.
+    return gekozen || sorted[0];
+}
 
-    return gekozen.kcal || 2000;
+export function getBehoefteVoorDatum(datum){
+    const meting = getMetingVoorDatum(datum);
+    const kcal = Number(meting?.kcal);
+    return Number.isFinite(kcal) && kcal > 0 ? kcal : 2000;
 }

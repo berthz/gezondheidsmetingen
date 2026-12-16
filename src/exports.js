@@ -2,7 +2,8 @@ import { state } from "./state.js";
 import { db } from "./firebase.js";
 import { velden, labels, formatDatum, getKleur, berekenStats, genereerBestandsnaam } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
-import { getDagData, getDoel } from "./daily.js";
+import { getDagData } from "./daily.js";
+import { getCalorieSettings } from "./settings.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
@@ -390,7 +391,9 @@ window.exportExcel = function(){
     datum: d.datum,
     kcalIn: d.kcalIn,
     stappen: d.stappen,
-    sport: d.sport
+    sport: d.sport,
+    kcalPerStap: d.kcalPerStap,
+    sportKcalPerSessie: d.sportKcalPerSessie
 	}));
 
 	let ws2 = XLSX.utils.json_to_sheet(dagFormatted);
@@ -444,14 +447,24 @@ window.importExcel = async function(file){
                 if(!entry.datum) return;
 
                 const behoefte = getBehoefteVoorDatum(entry.datum);
-                const doel = getDoel();
-                const sportKcalWaarde = doel?.sportKcalWaarde || 0;
+                const instellingen = getCalorieSettings();
+                const hasStepSetting = entry.kcalPerStap !== undefined && entry.kcalPerStap !== null && entry.kcalPerStap !== "";
+                const hasSportSetting = entry.sportKcalPerSessie !== undefined && entry.sportKcalPerSessie !== null && entry.sportKcalPerSessie !== "";
+                const kcalPerStap = hasStepSetting && Number.isFinite(Number(entry.kcalPerStap))
+                    ? Number(entry.kcalPerStap)
+                    : instellingen.kcalPerStap;
+                const sportKcalPerSessie = hasSportSetting && Number.isFinite(Number(entry.sportKcalPerSessie))
+                    ? Number(entry.sportKcalPerSessie)
+                    : instellingen.sportKcalPerSessie;
+                const sportKcalWaarde = sportKcalPerSessie;
                 const sportKcal = entry.sport ? sportKcalWaarde : 0;
-                const stappenKcal = (entry.stappen || 0) * 0.04;
+                const stappenKcal = (entry.stappen || 0) * kcalPerStap;
                 const totaalVerbruik = behoefte + sportKcal + stappenKcal;
                 const verschil = (entry.kcalIn || 0) - totaalVerbruik;
 
                 entry.behoefte = behoefte;
+                entry.kcalPerStap = kcalPerStap;
+                entry.sportKcalPerSessie = sportKcalPerSessie;
                 entry.totaalVerbruik = totaalVerbruik;
                 entry.verschil = verschil;
                 updates[`dagData/${userId}/${entry.datum}`] = entry;

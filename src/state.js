@@ -9,5 +9,6 @@ export const state = {
     paginaMetingen: 0,
     grafiekModus: "single",
     doelData: {},
+    instellingenData: null,
     dagDataFirebase: []
 };

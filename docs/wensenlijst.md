@@ -58,6 +58,8 @@ Bij het uitwerken bekijken we ook welke persoonlijke gegevens of instellingen de
 
 Deze wens hangt samen met W-04: de instellingen moeten de berekening aanpasbaar maken en duidelijk tonen welke waarden de app gebruikt.
 
+**Status:** de instellingenpagina en uitleg bij de resultaatberekening zijn lokaal uitgewerkt. Na succesvol opslaan verschijnt twee seconden een bevestiging. Wacht op lokale controle voordat deze wens als afgerond wordt gemarkeerd of naar GitHub wordt gepusht.
+
 ## W-09 — Modernere vormgeving
 
 De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende uitstraling. Daarbij blijft de bestaande functionaliteit behouden en blijft de app prettig bruikbaar op verschillende schermformaten.

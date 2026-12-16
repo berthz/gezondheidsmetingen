@@ -3,7 +3,8 @@ import { db } from "./firebase.js";
 import { formatDatum, perPagina } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, set, update, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { getCalorieSettings } from "./settings.js";
 
 export function getDoel(){
     return state.doelData;
@@ -15,8 +16,6 @@ window.slaDoelOp = async function(){
     let kg = parseFloat(document.getElementById("doelKg").value);
     if(isNaN(kg)) return alert("Vul kg in");
 	let startDatum = document.getElementById("doelStartDatum").value;
-	let sportKcalWaarde = parseFloat(document.getElementById("sportKcalWaarde").value) || 0;
-
 	if(!startDatum){
 		alert("Kies een startdatum");
 		return;
@@ -27,16 +26,16 @@ window.slaDoelOp = async function(){
 	let doel = {
     kg: kg,
     kcal: kcal,
-    startDatum: startDatum,
-    sportKcalWaarde: sportKcalWaarde
+	 startDatum: startDatum
 	};
 
 	try {
-		await set(ref(db, "doel/" + userId), doel);
+		await update(ref(db, "doel/" + userId), doel);
 	} catch (error) {
 		meldOpslagfout("Het doel kon niet worden opgeslagen.", error);
 		return;
 	}
+	state.doelData = { ...state.doelData, ...doel };
 	updateDoelUI();
 }
 
@@ -62,15 +61,9 @@ window.slaDagOp = async function(){
     // kcal behoefte uit metingen
     let behoefte = getBehoefteVoorDatum(datum);
 
-    // 👉 JOUW LOGICA (gecorrigeerd)
-    let doel = getDoel();
-
-	let sportKcalWaarde =
-		doel?.sportKcalWaarde || 0;
-
-	let sportKcal =
-		sport ? sportKcalWaarde : 0;
-    let stappenKcal = stappen * 0.04;
+	const settings = getCalorieSettings();
+	const sportKcal = sport ? settings.sportKcalPerSessie : 0;
+	const stappenKcal = stappen * settings.kcalPerStap;
 
 	// totaal verbruik = basis + activiteit
 	let totaalVerbruik = behoefte + sportKcal + stappenKcal;
@@ -88,6 +81,8 @@ window.slaDagOp = async function(){
 		stappen,
 		sport,
 		behoefte,
+		kcalPerStap: settings.kcalPerStap,
+		sportKcalPerSessie: settings.sportKcalPerSessie,
 		totaalVerbruik,
 		verschil
 		};
@@ -107,10 +102,14 @@ export function updateDoelUI(){
 
     let doel = getDoel();
     let data = getDagData();
+	const settings = getCalorieSettings();
+	document.getElementById("sportLabel").innerText =
+		`Sport (±${settings.sportKcalPerSessie} kcal)`;
+
+	if(!doel || Object.keys(doel).length === 0) return;
 	if(doel.startDatum){
     data = data.filter(d => d.datum >= doel.startDatum);
 	}
-	if(!doel || Object.keys(doel).length === 0) return;
 	if(!data) return;
 
     if(doel.kg){
@@ -119,15 +118,6 @@ export function updateDoelUI(){
 		if(doel.startDatum){
 		document.getElementById("doelStartDatum").value = doel.startDatum;
 	}
-
-	if(doel.sportKcalWaarde !== undefined){
-    document.getElementById("sportKcalWaarde").value = doel.sportKcalWaarde;
-	}
-	let sportWaarde =
-		doel.sportKcalWaarde || 450;
-
-	document.getElementById("sportLabel").innerText =
-		`Sport (±${sportWaarde} kcal)`;
 
     if(!doel.kcal) return;
 	let totaal = data.reduce((sum,d)=>{
@@ -213,22 +203,33 @@ export function toonDagTabel(){
         return cell;
     }
 
+    const formatKcal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 }).format(value);
     subset.forEach(d => {
-	let stappenKcal = Math.round(d.stappen * 0.04);
-	let doel = getDoel();
-
-	let sportKcalWaarde =
-		doel?.sportKcalWaarde || 0;
-
-	let sportKcal =
-		d.sport ? sportKcalWaarde : 0;
-
-	// haal behoefte op (laatste meting)
-	let behoefte = getBehoefteVoorDatum(d.datum);
-
-	let totaalVerbruik = behoefte + stappenKcal + sportKcal;
-	//let verschil = d.kcalIn - totaalVerbruik;
-	let verschil = d.verschil;
+	const opgeslagenStapWaarde = Number(d.kcalPerStap);
+	const kcalPerStap = Number.isFinite(opgeslagenStapWaarde) && opgeslagenStapWaarde >= 0
+		? opgeslagenStapWaarde
+		: 0.04;
+	const stappenKcalExact = (Number(d.stappen) || 0) * kcalPerStap;
+	const behoefte = Number.isFinite(Number(d.behoefte))
+		? Number(d.behoefte)
+		: getBehoefteVoorDatum(d.datum);
+	const opgeslagenSportWaarde = Number(d.sportKcalPerSessie);
+	let sportKcal = d.sport ? (
+		Number.isFinite(opgeslagenSportWaarde) && opgeslagenSportWaarde >= 0
+			? opgeslagenSportWaarde
+			: Number.isFinite(Number(d.totaalVerbruik))
+				? Number(d.totaalVerbruik) - behoefte - stappenKcalExact
+				: getCalorieSettings().sportKcalPerSessie
+	) : 0;
+	if(!Number.isFinite(sportKcal) || sportKcal < 0) sportKcal = 0;
+	const stappenKcal = Math.round(stappenKcalExact);
+	const berekendTotaal = behoefte + stappenKcalExact + sportKcal;
+	const totaalVerbruik = Number.isFinite(Number(d.totaalVerbruik))
+		? Number(d.totaalVerbruik)
+		: berekendTotaal;
+	const verschil = Number.isFinite(Number(d.verschil))
+		? Number(d.verschil)
+		: (Number(d.kcalIn) || 0) - totaalVerbruik;
 		const row = document.createElement("tr");
 		addCell(row, formatDatum(d.datum));
 		addCell(row, d.kcalIn);
@@ -250,15 +251,47 @@ export function toonDagTabel(){
 		const resultCell = addCell(row, "");
 		const resultDetail = document.createElement("small");
 		resultDetail.append(document.createTextNode(
-			`${behoefte} + ${stappenKcal} + ${sportKcal} = ${Math.round(totaalVerbruik)}`
+			`${Math.round(behoefte)} + ${stappenKcal} + ${Math.round(sportKcal)} = ${Math.round(totaalVerbruik)}`
 		));
 		resultDetail.appendChild(document.createElement("br"));
-		resultDetail.append(document.createTextNode(`${d.kcalIn} - ${totaalVerbruik} = `));
+		resultDetail.append(document.createTextNode(`${d.kcalIn} - ${Math.round(totaalVerbruik)} = `));
 		const difference = document.createElement("b");
 		difference.style.color = verschil > 0 ? "red" : "green";
 		difference.textContent = String(Math.round(verschil));
 		resultDetail.appendChild(difference);
 		resultCell.appendChild(resultDetail);
+
+		const hasSavedSettings = d.kcalPerStap !== undefined && d.sportKcalPerSessie !== undefined;
+		const settingsNote = hasSavedSettings
+			? ""
+			: "Bij deze oudere registratie zijn de gebruikte stap- en sportwaarden niet afzonderlijk opgeslagen; de uitsplitsing is afgeleid van het opgeslagen totaal.";
+		const sportExplanation = d.sport
+			? `${formatKcal(sportKcal)} kcal (sport aangevinkt)`
+			: "0 kcal (geen sport aangevinkt)";
+		const explanation = [
+			`Kcal-behoefte: ${formatKcal(behoefte)} kcal (uit de meting die bij deze datum hoort).`,
+			`Stappen: ${Number(d.stappen) || 0} × ${formatKcal(kcalPerStap)} kcal = ${formatKcal(stappenKcalExact)} kcal.`,
+			`Sport: ${sportExplanation}.`,
+			`Totaal verbruik: ${formatKcal(behoefte)} + ${formatKcal(stappenKcalExact)} + ${formatKcal(sportKcal)} = ${formatKcal(totaalVerbruik)} kcal.`,
+			`Resultaat: inname ${formatKcal(Number(d.kcalIn) || 0)} − verbruik ${formatKcal(totaalVerbruik)} = ${formatKcal(verschil)} kcal.`,
+			"Een negatief resultaat is een kcal-tekort; een positief resultaat is een kcal-overschot.",
+			settingsNote
+		].filter(Boolean).join("\n");
+		const info = document.createElement("span");
+		info.className = "result-info";
+		const infoButton = document.createElement("button");
+		infoButton.type = "button";
+		infoButton.className = "result-info-button";
+		infoButton.textContent = "i";
+		infoButton.setAttribute("aria-label", `Uitleg van de resultaatberekening voor ${formatDatum(d.datum)}`);
+		const tooltip = document.createElement("span");
+		tooltip.className = "tooltip result-tooltip";
+		tooltip.id = `resultTooltip-${String(d.datum).replace(/[^a-zA-Z0-9_-]/g, "-")}`;
+		tooltip.setAttribute("role", "tooltip");
+		tooltip.textContent = explanation;
+		infoButton.setAttribute("aria-describedby", tooltip.id);
+		info.append(infoButton, tooltip);
+		resultCell.appendChild(info);
 
 		const actionsCell = addCell(row, "");
 		const editButton = document.createElement("button");
