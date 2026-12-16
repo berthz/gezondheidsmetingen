@@ -64,7 +64,7 @@ Deze wens hangt samen met W-04: de instellingen moeten de berekening aanpasbaar 
 
 De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende uitstraling. Daarbij blijft de bestaande functionaliteit behouden en blijft de app prettig bruikbaar op verschillende schermformaten.
 
-**Status:** Metingen en Analyse zijn lokaal vernieuwd. Metingen heeft dashboardkaarten, trendgrafiek, dagoverzicht, recente metingen en een vernieuwd beheergebied. Analyse heeft een prominentere grafiek, verbeterde bediening, PDF-export en gegroepeerde back-up-/Excel-acties. Waardes bij individuele meetpunten in de enkele grafiek zijn behouden. Eerst volgt lokale controle van beide schermen; daarna wordt Doelstelling als aparte ontwerpronde aangepakt. Nog niet naar GitHub gepusht.
+**Status:** Metingen en Analyse zijn vernieuwd. De PDF-export is lokaal opnieuw vormgegeven met twee paginabrede meettabellen, duidelijkere grafieken met waardelabels bij individuele meetpunten en een vernieuwd weekoverzicht. Deze laatste PDF-aanpassing wacht nog op lokale controle. De schermen Metingen en Analyse staan op `main`; Doelstelling wordt als aparte ontwerpronde aangepakt.
 
 ## Nog uit te werken bij ontwerp
 

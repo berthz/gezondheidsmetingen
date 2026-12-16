@@ -42,7 +42,7 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 - De gecombineerde grafiek toont de waarde bij het meest recente geldige meetpunt van iedere geselecteerde reeks.
 - De analysepagina groepeert grafiekbediening, PDF-export en JSON-/Excel-back-up in aparte secties. Importknoppen tonen de geselecteerde bestandsnaam.
 - De grafieken kunnen opnieuw worden opgebouwd wanneer de analyseweergave wordt geopend of de pagina opnieuw zichtbaar wordt.
-- PDF-export biedt een selectie van meetvelden voor grafieken. Het rapport bevat ook meetgegevens en wekelijkse kcal-grafieken voor beschikbare daggegevens uit ongeveer de laatste 30 dagen.
+- PDF-export biedt een selectie van meetvelden voor grafieken. Het meetoverzicht is verdeeld over twee paginabrede tabellen; afgeleide meetwaarden worden volgens dezelfde formules als in de app berekend. De geselecteerde grafieken tonen een waarde bij elk geldig individueel meetpunt. Het rapport bevat ook wekelijkse grafieken voor beschikbare kcal-inname en totaal verbruik uit ongeveer de laatste 30 dagen.
 
 **Controle:** kies een ander veld, toon een gecombineerde grafiek met twee velden en controleer dat de assen/labels zichtbaar zijn. Exporteer een PDF met een selectie en controleer of meettabel en grafieken aanwezig zijn.
 
