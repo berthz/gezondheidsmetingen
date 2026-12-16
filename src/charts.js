@@ -5,11 +5,26 @@ import { getData } from "./measurements.js";
 Chart.register(ChartDataLabels);
 Chart.register(window["chartjs-plugin-annotation"]);
 let chart;
+const eenheden = {
+	gewicht: "kg",
+	vetmassa: "kg",
+	vetvrije_massa: "kg",
+	watermassa: "kg",
+	spiermassa: "kg",
+	botmassa: "kg",
+	kcal: "kcal",
+	kj: "kJ",
+	lichaamsvrij_vet: "%",
+	waterpercentage: "%",
+	leeftijd: "jaar",
+	buikomvang: "cm"
+};
 
 window.tekenGrafiek = function(){
 
 
     state.grafiekModus = "single";
+    document.getElementById("combiBtn").innerText = "Toon gecombineerde grafiek";
 
     let data = [...getData()].sort((a,b) => new Date(a.datum) - new Date(b.datum));
     let keuze = document.getElementById("keuze").value;
@@ -18,6 +33,9 @@ window.tekenGrafiek = function(){
     let datums = data.map(d => formatDatum(d.datum));
     let waarden = data.map(d => getWaarde(d, keuze));
 	let trend = movingAverage(waarden);
+	const formatWaarde = value => value == null || !Number.isFinite(Number(value))
+		? ""
+		: new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value));
 
     if(chart) chart.destroy();
 
@@ -29,17 +47,23 @@ window.tekenGrafiek = function(){
 				{
 					label: labels[index],
 					data: waarden,
-					borderColor: getKleur(keuze),
-					fill: false,
-					borderWidth: 2,
-					pointRadius: 2,
-					tension: 0.3
+					borderColor: "#2867c7",
+					backgroundColor: "rgba(40, 103, 199, 0.12)",
+					pointBackgroundColor: "#ffffff",
+					pointBorderColor: "#2867c7",
+					pointBorderWidth: 2,
+					pointHoverRadius: 7,
+					pointRadius: 4,
+					fill: true,
+					borderWidth: 3,
+					tension: 0.32,
+					spanGaps: false
 				},
 				{
 					label: "Trend",
 					data: trend,
 					hidden: true,
-					borderColor: "rgba(0,0,0,0.5)",
+					borderColor: "rgba(19, 139, 141, 0.75)",
 					borderDash: [5,5],
 					fill: false,
 					pointRadius: 0,
@@ -49,25 +73,50 @@ window.tekenGrafiek = function(){
         },
         options: {
             responsive: true,
-			legend: {
-				labels: {
-					padding: 20,
-					boxWidth: 20,
-					font:
-					{
-						size: 14
-					}
-				}
-			},
+			maintainAspectRatio: false,
+			interaction: { intersect: false, mode: "index" },
             plugins: {
                 datalabels: {
-                    align: 'top',
-                    anchor: 'end',
-                    formatter: function(value) {
-                        return value.toFixed(1);
-                    },
+                    display: context => context.dataset.data[context.dataIndex] != null,
+                    align: "top",
+                    anchor: "end",
+                    clamp: true,
+                    clip: false,
+                    offset: 5,
+                    backgroundColor: "rgba(255, 255, 255, 0.94)",
+                    borderColor: "#b9d1f2",
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    color: "#24436a",
+                    padding: { top: 2, right: 4, bottom: 2, left: 4 },
+                    formatter: formatWaarde,
                     font: {
-                        size: 10
+                        family: "Inter, Segoe UI, sans-serif",
+                        size: 10,
+                        weight: "600"
+                    }
+                },
+                legend: {
+                    display: true,
+                    position: "top",
+                    align: "end",
+                    labels: {
+                        usePointStyle: true,
+                        boxWidth: 8,
+                        boxHeight: 8,
+                        padding: 18,
+                        color: "#536780",
+                        font: { family: "Inter, Segoe UI, sans-serif", size: 11 }
+                    }
+                },
+                tooltip: {
+                    backgroundColor: "#172b4d",
+                    titleFont: { family: "Inter, Segoe UI, sans-serif", weight: "600" },
+                    bodyFont: { family: "Inter, Segoe UI, sans-serif" },
+                    padding: 11,
+                    displayColors: false,
+                    callbacks: {
+                        label: context => `${context.dataset.label}: ${formatWaarde(context.parsed.y)}${eenheden[keuze] ? ` ${eenheden[keuze]}` : ""}`
                     }
                 },
                 zoom: {
@@ -81,6 +130,27 @@ window.tekenGrafiek = function(){
                         mode: "x"
                     }
                 }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        color: "#718198",
+                        maxTicksLimit: 9,
+                        maxRotation: 0,
+                        font: { family: "Inter, Segoe UI, sans-serif", size: 10 }
+                    }
+                },
+                y: {
+                    beginAtZero: false,
+                    grace: "8%",
+                    grid: { color: "#e4ebf3" },
+                    ticks: {
+                        color: "#718198",
+                        callback: value => `${formatWaarde(value)}${eenheden[keuze] ? ` ${eenheden[keuze]}` : ""}`,
+                        font: { family: "Inter, Segoe UI, sans-serif", size: 10 }
+                    }
+                }
             }
         }
     });
@@ -88,10 +158,8 @@ window.tekenGrafiek = function(){
 
 // gecombineerde grafiek
 window.tekenCombi = function(){
-    state.grafiekModus = "combi";
-
     let data = [...getData()].sort((a,b) => new Date(a.datum) - new Date(b.datum));
-    let datums = data.map(d => d.datum);
+    let datums = data.map(d => formatDatum(d.datum));
 
     // geselecteerde velden ophalen
     let selected = Array.from(
@@ -103,16 +171,23 @@ window.tekenCombi = function(){
         return;
     }
 
+    state.grafiekModus = "combi";
+    document.getElementById("combiBtn").innerText = "Toon enkele grafiek";
+
     let datasets = selected.map(v => {
         let i = velden.indexOf(v);
+        const color = v === "gewicht" ? "#2867c7" : getKleur(v);
 
         return {
 				label: labels[i],
 				data: data.map(d => getWaarde(d, v)),
-				borderColor: getKleur(v),
+				borderColor: color,
+				pointBackgroundColor: "#ffffff",
+				pointBorderColor: color,
+				pointBorderWidth: 2,
 				fill: false,
-				borderWidth: 2,
-				pointRadius: 2,
+				borderWidth: 2.5,
+				pointRadius: 3,
 				tension: 0.3,
 				yAxisID: (v === "kcal" || v === "kj") ? "y1" : "y"
         };
@@ -128,21 +203,27 @@ window.tekenCombi = function(){
         },
         options: {
             responsive: true,
+			maintainAspectRatio: false,
+			interaction: { intersect: false, mode: "index" },
             plugins: {
 				datalabels: {
-					align: 'top',
-					anchor: 'end',
+					display: context => context.dataIndex === context.dataset.data.length - 1 && context.dataset.data[context.dataIndex] != null,
+					align: "top",
+					anchor: "end",
+					clamp: true,
+					backgroundColor: "rgba(255, 255, 255, 0.94)",
+					borderColor: context => context.dataset.borderColor,
+					borderWidth: 1,
+					borderRadius: 4,
+					color: "#24436a",
+					padding: 3,
 					formatter: function(value, context) {
-					let data = context.dataset.data;
-					let index = context.dataIndex;
-
-					if(index === data.length - 1){
-						return value.toFixed(1);
-					}
-					return "";
+					return value == null ? "" : new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value));
 				},
 					font: {
-						size: 9
+						family: "Inter, Segoe UI, sans-serif",
+						size: 9,
+						weight: "600"
 					}
 				},
                 legend: {
@@ -163,13 +244,28 @@ window.tekenCombi = function(){
 			scales: {
 				y: {
 					type: 'linear',
-					position: 'left'
+					position: 'left',
+					beginAtZero: false,
+					grace: "8%",
+					grid: { color: "#e4ebf3" },
+					ticks: {
+						color: "#718198",
+						font: { family: "Inter, Segoe UI, sans-serif", size: 10 },
+						callback: value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value))
+					}
 				},
 				y1: {
 					type: 'linear',
 					position: 'right',
+					beginAtZero: false,
+					grace: "8%",
 					grid: {
 						drawOnChartArea: false
+					},
+					ticks: {
+						color: "#718198",
+						font: { family: "Inter, Segoe UI, sans-serif", size: 10 },
+						callback: value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value))
 					}
 				}
 			}

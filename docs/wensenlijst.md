@@ -64,6 +64,8 @@ Deze wens hangt samen met W-04: de instellingen moeten de berekening aanpasbaar 
 
 De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende uitstraling. Daarbij blijft de bestaande functionaliteit behouden en blijft de app prettig bruikbaar op verschillende schermformaten.
 
+**Status:** Metingen en Analyse zijn lokaal vernieuwd. Metingen heeft dashboardkaarten, trendgrafiek, dagoverzicht, recente metingen en een vernieuwd beheergebied. Analyse heeft een prominentere grafiek, verbeterde bediening, PDF-export en gegroepeerde back-up-/Excel-acties. Waardes bij individuele meetpunten in de enkele grafiek zijn behouden. Eerst volgt lokale controle van beide schermen; daarna wordt Doelstelling als aparte ontwerpronde aangepakt. Nog niet naar GitHub gepusht.
+
 ## Nog uit te werken bij ontwerp
 
 Bij het uitwerken van deze wensen bepalen we onder andere hoe receptgegevens en porties worden vastgelegd, hoe de gebruiker AI-herkende informatie kan controleren of corrigeren, en welke persoonlijke gegevens nodig zijn voor voedings- en bewegingsschattingen. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.

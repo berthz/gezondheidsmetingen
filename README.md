@@ -5,6 +5,7 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 ## Wat de app kan
 
 - Metingen invoeren, bekijken, bewerken en verwijderen.
+- Een dashboard tonen met het laatste gewicht, gewichtsdoelvoortgang, dagbalans, gewichtstrend en recente metingen.
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, stappen en sport registreren.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
@@ -26,7 +27,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
-- `src/measurements.js`, `src/daily.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens en calorie-instellingen.
+- `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
 - `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
 - `src/errors.js` — gedeelde meldingen bij opslagfouten.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.

@@ -15,58 +15,195 @@
 
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#2c7be5">
+<meta name="theme-color" content="#f4f7fb">
 </head>
 
 <body>
 
-<header>Gezondheidsmetingen</header>
+<header class="app-header">
+    <div class="brand-mark">
+        <i data-lucide="heart-pulse" aria-hidden="true"></i>
+        <span>Gezondheidsmetingen</span>
+    </div>
+    <div id="authBar" class="auth-bar">
+        <span id="userInfo"></span>
+        <button id="settingsBtn" class="settings-nav-button" onclick="showTab('instellingen')" style="display:none;" aria-label="Open instellingen">
+            <i data-lucide="settings-2" aria-hidden="true"></i>
+            <span>Instellingen</span>
+        </button>
+        <button id="loginBtn" class="button-quiet" onclick="login()">Login</button>
+        <button id="logoutBtn" class="button-quiet" onclick="logout()" style="display:none;">Logout</button>
+    </div>
+</header>
 
-<div id="authBar" style="padding:10px;">
-    <span id="userInfo"></span>
-    <button id="loginBtn" onclick="login()">Login</button>
-    <button id="logoutBtn" onclick="logout()" style="display:none;">Logout</button>
-    <button id="settingsBtn" class="settings-nav-button" onclick="showTab('instellingen')" style="display:none;" aria-label="Open instellingen">
-        <i data-lucide="settings-2" aria-hidden="true"></i>
-        <span>Instellingen</span>
+<nav class="tabs" aria-label="Hoofdnavigatie">
+    <span class="nav-caption">OVERZICHT</span>
+    <button onclick="showTab('metingen')" id="tabBtnMetingen">
+        <i data-lucide="activity" aria-hidden="true"></i><span>Metingen</span>
+    </button>
+    <button onclick="showTab('analyse')" id="tabBtnAnalyse">
+        <i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Analyse</span>
+    </button>
+    <button onclick="showTab('doel')" id="tabBtnDoel">
+        <i data-lucide="target" aria-hidden="true"></i><span>Doelstelling</span>
+    </button>
+</nav>
+
+<main id="mainContent">
+<div id="metingen" class="tab">
+
+<div class="dashboard-heading">
+    <div>
+        <p class="eyebrow">JOUW GEZONDHEID</p>
+        <h2>Gezondheid in beeld</h2>
+        <p>Je metingen, voortgang en activiteit op één plek.</p>
+    </div>
+    <button class="primary measurement-add-button" onclick="document.getElementById('measurement-form').scrollIntoView({behavior:'smooth'})">
+        <i data-lucide="plus" aria-hidden="true"></i> Nieuwe meting
     </button>
 </div>
 
-<div class="tabs">
-    <button onclick="showTab('metingen')" id="tabBtnMetingen">Metingen</button>
-    <button onclick="showTab('analyse')" id="tabBtnAnalyse">Analyse</button>
-    <button onclick="showTab('doel')" id="tabBtnDoel">Doelstelling</button>
+<div class="dashboard-summary">
+    <section class="summary-card summary-weight-card">
+        <div class="summary-icon"><i data-lucide="weight" aria-hidden="true"></i></div>
+        <div>
+            <p class="summary-label">Gewicht</p>
+            <strong id="dashboardWeight" class="summary-number">—</strong>
+            <small id="dashboardWeightChange">Nog geen metingen</small>
+        </div>
+    </section>
+
+    <section class="summary-card summary-progress-card">
+        <div class="summary-icon"><i data-lucide="trending-up" aria-hidden="true"></i></div>
+        <div class="summary-content">
+            <p class="summary-label">Voortgang</p>
+            <strong id="dashboardProgress" class="summary-number">—</strong>
+            <small id="dashboardProgressDetail">Stel een gewichtsdoel in</small>
+            <div class="progress-track" aria-hidden="true"><span id="dashboardProgressBar"></span></div>
+        </div>
+    </section>
+
+    <section class="summary-card summary-day-card">
+        <div class="summary-icon"><i data-lucide="flame" aria-hidden="true"></i></div>
+        <div>
+            <p class="summary-label">Dagoverzicht</p>
+            <strong id="dashboardBalance" class="summary-number">—</strong>
+            <small id="dashboardBalanceDetail">Nog geen dag geregistreerd</small>
+        </div>
+    </section>
 </div>
 
-<div id="metingen" class="tab">
+<div class="dashboard-main-grid">
+    <section class="card dashboard-weight-card">
+        <div class="section-heading">
+            <div><h3>Gewicht</h3><p>Ontwikkeling op basis van je metingen</p></div>
+            <span class="chart-period">Recente metingen</span>
+        </div>
+        <div class="weight-chart-wrap">
+            <canvas id="gewichtTrendGrafiek" aria-label="Grafiek van je gewicht over tijd"></canvas>
+            <p id="gewichtGrafiekLeeg" class="empty-state" hidden>Voeg gewichtmetingen toe om je verloop te zien.</p>
+        </div>
+    </section>
 
-<div class="card">
-<h3>Nieuwe meting</h3>
+    <section class="card dashboard-daily-card">
+        <div class="section-heading">
+            <div><h3>Dagoverzicht</h3><p id="dashboardDayDate">Vandaag</p></div>
+            <i data-lucide="calendar-days" aria-hidden="true"></i>
+        </div>
+        <div class="daily-energy" aria-label="Vergelijking van calorie-inname en verbruik">
+            <div class="energy-value-row"><span>Inname</span><strong id="dashboardIntake">—</strong></div>
+            <div class="energy-track intake-track" aria-hidden="true"><span id="dashboardIntakeBar"></span></div>
+            <div class="energy-value-row"><span>Totaal verbruikt</span><strong id="dashboardBurned">—</strong></div>
+            <div class="energy-track burned-track" aria-hidden="true"><span id="dashboardBurnedBar"></span></div>
+        </div>
+        <div class="daily-quick-stats">
+            <div class="daily-quick-stat">
+                <i data-lucide="footprints" aria-hidden="true"></i>
+                <span>Stappen</span><strong id="dashboardSteps">—</strong>
+            </div>
+            <div class="daily-quick-stat">
+                <i data-lucide="flame" aria-hidden="true"></i>
+                <span>Actief verbruikt</span><strong id="dashboardActivity">—</strong>
+            </div>
+        </div>
+        <p id="dashboardDayNote" class="daily-note">Registreer je dag om hier de gegevens te zien.</p>
+        <button class="button-quiet daily-entry-link" onclick="showTab('doel')">Dag registreren</button>
+    </section>
+</div>
 
-<label>Datum</label>
-<input type="date" id="datum">
+<section class="card recent-measurements-card">
+    <div class="section-heading">
+        <div><h3>Recente metingen</h3><p>Je laatst opgeslagen meetwaarden</p></div>
+        <button class="primary measurement-add-button" onclick="document.getElementById('measurement-form').scrollIntoView({behavior:'smooth'})"><i data-lucide="plus" aria-hidden="true"></i> Meting toevoegen</button>
+    </div>
+    <div id="recenteMetingen"></div>
+</section>
+
+<div class="management-heading">
+    <div><p class="eyebrow">BEHEREN</p><h3>Metingen beheren</h3><p>Voeg een meting toe of beheer je opgeslagen meetgegevens.</p></div>
+</div>
+
+<div class="measurement-management-grid">
+<div class="card measurement-form-card" id="measurement-form">
+<div class="management-card-heading">
+    <div><h3>Nieuwe meting</h3><p>Vul de meetwaarden in voor een datum.</p></div>
+    <span class="management-heading-icon"><i data-lucide="clipboard-plus" aria-hidden="true"></i></span>
+</div>
+
+<div class="measurement-date-field">
+    <label for="datum">Datum</label>
+    <input type="date" id="datum">
+</div>
 
 <div id="inputs" class="grid"></div>
 
-<button id="opslaanBtn" class="primary" onclick="opslaan()">Opslaan</button>
-<button class="secondary" onclick="resetForm()">Reset</button>
+<div class="button-row">
+    <button id="opslaanBtn" class="primary" onclick="opslaan()">Meting opslaan</button>
+    <button class="secondary" onclick="resetForm()">Velden wissen</button>
+</div>
 </div>
 
-<div class="card">
-<h3>Historische metingen</h3>
+<div class="card measurement-history-card">
+<div class="management-card-heading">
+    <div><h3>Historische metingen</h3><p>Selecteer een meting om te bekijken of aan te passen.</p></div>
+    <span class="management-heading-icon history-icon"><i data-lucide="history" aria-hidden="true"></i></span>
+</div>
 
 <select id="historieSelect" onchange="selecteerMeting()"></select>
 
-<button onclick="bewerkenGeselecteerd()">Bewerk</button>
-<button class="danger" onclick="verwijderGeselecteerd()">Verwijder</button>
+<div id="historiePreview" class="historical-preview" aria-live="polite">
+    <p>Selecteer een meting om de opgeslagen waarden te bekijken.</p>
 </div>
 
-<div class="card">
-<h3>Overzicht</h3>
+<div class="historical-actions">
+    <button class="secondary" onclick="bewerkenGeselecteerd()"><i data-lucide="pencil" aria-hidden="true"></i> Bewerk meting</button>
+    <button class="danger" onclick="verwijderGeselecteerd()"><i data-lucide="trash-2" aria-hidden="true"></i> Verwijder meting</button>
+</div>
+</div>
+
+<div class="card measurement-table-card">
+<div class="section-heading all-measurements-heading">
+    <div><h3>Alle metingen</h3><p>Bekijk en beheer je opgeslagen meetgeschiedenis.</p></div>
+</div>
+<div class="measurement-table-toolbar">
+    <label class="measurement-search">
+        <i data-lucide="search" aria-hidden="true"></i>
+        <input id="metingZoeken" type="search" placeholder="Zoek op datum of waarde" aria-label="Zoek metingen op datum of waarde">
+    </label>
+    <label class="measurement-year-filter">
+        <span class="visually-hidden">Filter op jaar</span>
+        <select id="metingJaar" aria-label="Filter metingen op jaar"><option value="all">Alle datums</option></select>
+    </label>
+    <span id="metingCount" class="measurement-count-pill">0 metingen</span>
+</div>
 <div id="tabel"></div>
+</div>
 </div>
 
 </div>
@@ -74,71 +211,78 @@
 <!-- ================= ANALYSE ================= -->
 <div id="analyse" class="tab">
 
-<div class="card">
-<h3>Grafiek</h3>
+<div class="analysis-page-heading">
+    <p class="eyebrow">INZICHTEN</p>
+    <h2>Analyse</h2>
+    <p>Ontdek hoe je metingen zich ontwikkelen.</p>
+</div>
 
-<select id="keuze" onchange="tekenGrafiek()"></select>
+<div class="card analysis-chart-card">
+    <div class="analysis-card-heading">
+        <div><h3>Meetwaarden over tijd</h3><p>Bekijk je gekozen meetwaarden door de tijd.</p></div>
+        <span class="chart-period">Persoonlijke metingen</span>
+    </div>
 
-<button onclick="toggleSelectie()" id="selectieBtn">
-Selecteer metingen ▼
-</button>
+    <div class="analysis-controls">
+        <label class="analysis-measure-select" for="keuze">
+            <span>Meetwaarde</span>
+            <select id="keuze" onchange="tekenGrafiek()"></select>
+        </label>
+        <div class="analysis-chart-actions">
+            <button class="secondary" onclick="toggleSelectie()" id="selectieBtn">Selecteer metingen ▼</button>
+            <button class="secondary" onclick="toggleGrafiek()" id="combiBtn">Toon gecombineerde grafiek</button>
+        </div>
+    </div>
 
-<div id="combiSelectie" style="display:none;"></div>
-
-<button onclick="toggleGrafiek()" id="combiBtn">Toon gecombineerde grafiek</button>
-
-<canvas id="grafiek"></canvas>
+    <div id="combiSelectie" style="display:none;"></div>
+    <div class="analysis-canvas-wrap"><canvas id="grafiek" aria-label="Grafiek van je meetwaarden over tijd"></canvas></div>
 
 </div>
 
-<div class="card">
-<h3>PDF Export</h3>
-
-<div id="grafiekSelectie"></div>
-
-<button class="primary" onclick="exportPDF()">Exporteer PDF</button>
-<button onclick="mailPDF()">Mail PDF</button>
-
+<div class="card analysis-export-card">
+    <div class="analysis-section-heading">
+        <h3>PDF-rapport</h3>
+        <p>Kies welke meetwaarden je wilt opnemen in het rapport.</p>
+    </div>
+    <div id="grafiekSelectie"></div>
+    <div class="analysis-export-actions">
+        <button class="primary" onclick="exportPDF()"><i data-lucide="file-down" aria-hidden="true"></i>Exporteer PDF</button>
+        <button class="secondary" onclick="mailPDF()"><i data-lucide="mail" aria-hidden="true"></i>Mail PDF</button>
+    </div>
 </div>
 
-<div class="card">
-<h3>Backup</h3>
-<button onclick="exportData()">Export data</button>
-<input type="file" onchange="importData(this.files[0])">
+<div class="card analysis-backup-card">
+    <div class="analysis-section-heading">
+        <h3>Back-up en Excel</h3>
+        <p>Maak een reservekopie of wissel gegevens uit met Excel.</p>
+    </div>
 
-<div class="excel-actions">
-    <span class="info-icon">
-        ℹ️
-        <span class="tooltip">
-            Exporteer alle metingen en dagdata naar Excel.<br><br>
-            <b>Metingen:</b><br>
-            datum, gewicht, bmi, lichaamsvrij_vet, waterpercentage,
-            spiermassa, spierscore, botmassa, kcal, kj, leeftijd,
-            visceraal_vet, buikomvang<br><br>
+    <div class="backup-action-group">
+        <div class="backup-action-label"><i data-lucide="database-backup" aria-hidden="true"></i><span>JSON-back-up</span></div>
+        <div class="backup-action-buttons">
+            <button class="primary" onclick="exportData()"><i data-lucide="file-down" aria-hidden="true"></i>Exporteer JSON-back-up</button>
+            <label class="file-input-label" for="importJsonFile"><i data-lucide="file-up" aria-hidden="true"></i>Importeer JSON-back-up</label>
+            <input id="importJsonFile" class="visually-hidden" type="file" accept=".json,application/json" onchange="document.getElementById('jsonFileName').textContent = this.files[0]?.name || 'Geen bestand gekozen'; importData(this.files[0])">
+            <span id="jsonFileName" class="selected-file-name">Geen bestand gekozen</span>
+        </div>
+    </div>
 
-            <b>Dagdata:</b><br>
-            datum, kcalIn, stappen, sport<br><br>
-
-            Datum formaat: YYYY-MM-DD
-        </span>
-    </span>
-	<button onclick="exportExcel()">Export Excel</button>
-</div>
-
-<div class="excel-actions">
-    <span class="info-icon">
-        ℹ️
-        <span class="tooltip">
-            Importeer Excel bestand.<br><br>
-            - datum verplicht<br>
-            - bestaande datum = update<br>
-            - nieuwe datum = toevoegen<br>
-            - ontbrekende datum = verwijderen<br><br>
-            Datum formaat: YYYY-MM-DD
-        </span>
-    </span>
-	<input type="file" onchange="importExcel(this.files[0])">
-</div>
+    <div class="backup-action-group">
+        <div class="backup-action-label">
+            <i data-lucide="file-spreadsheet" aria-hidden="true"></i><span>Excel-bestand</span>
+            <span class="info-icon" tabindex="0" aria-label="Informatie over Excel-export en import">ⓘ
+                <span class="tooltip">
+                    Exporteer metingen en dagdata naar Excel. Bij import geldt: datum is verplicht, bestaande datums worden bijgewerkt, nieuwe datums toegevoegd en ontbrekende datums verwijderd. Gebruik datumformaat YYYY-MM-DD.
+                </span>
+            </span>
+        </div>
+        <div class="backup-action-buttons">
+            <button class="primary" onclick="exportExcel()"><i data-lucide="file-down" aria-hidden="true"></i>Exporteer Excel</button>
+            <label class="file-input-label" for="importExcelFile"><i data-lucide="file-up" aria-hidden="true"></i>Importeer Excel</label>
+            <input id="importExcelFile" class="visually-hidden" type="file" accept=".xlsx,.xls" onchange="document.getElementById('excelFileName').textContent = this.files[0]?.name || 'Geen bestand gekozen'; importExcel(this.files[0])">
+            <span id="excelFileName" class="selected-file-name">Geen bestand gekozen</span>
+        </div>
+    </div>
 </div>
 
 </div>
@@ -187,53 +331,59 @@ Selecteer metingen ▼
 <!-- ================= DOELSTELLINGEN ================= -->
 <div id="doel" class="tab">
 
-	<div class="card">
+	<div class="card goal-form-card">
 		<h3>Doel instellen</h3>
 
-		<label>Gewenst gewichtsverlies (kg)</label>
+		<label for="doelKg">Gewenst gewichtsverlies (kg)</label>
 		<input type="number" id="doelKg" step="0.1">
-		<label>Startdatum doel</label>
+		<label for="doelStartDatum">Startdatum doel</label>
 		<input type="date" id="doelStartDatum">
 
-		<button onclick="slaDoelOp()">Opslaan doel</button>
+		<button class="primary" onclick="slaDoelOp()">Doel opslaan</button>
 
 		<p id="doelInfo"></p>
 	</div>
 
-	<div class="card">
+	<div class="card daily-entry-card">
 		<h3>Dagelijkse invoer</h3>
 
-		<label>Datum</label>
+		<label for="doelDatum">Datum</label>
 		<input type="date" id="doelDatum">
 
-		<label>Kcal inname</label>
+		<label for="kcalIn">Kcal inname</label>
 		<input type="number" id="kcalIn">
 
-		<label id="sportLabel">Sport</label>
-		<input type="checkbox" id="sport"> 
+		<label class="checkbox-control" for="sport">
+			<input type="checkbox" id="sport">
+			<span id="sportLabel">Sport</span>
+		</label>
 
-		<label>Stappen</label>
+		<label for="stappen">Stappen</label>
 		<input type="number" id="stappen">
 
-		<button onclick="slaDagOp()">Opslaan dag</button>
+		<button class="primary" onclick="slaDagOp()">Dag opslaan</button>
 
 		<p id="dagResultaat"></p>
 	</div>
 	
-	<h3>Dagoverzicht</h3>
-	<div id="dagTabel"></div>
+	<div class="card daily-overview-card">
+		<div class="section-heading">
+			<div><h3>Dagoverzicht</h3><p>Je kcal-inname en berekende activiteit per dag.</p></div>
+		</div>
+		<div id="dagTabel"></div>
+	</div>
 
-	<div class="card">
+	<div class="card goal-progress-card">
 		<h3>Voortgang</h3>
-		<div style="width:250px; height:250px; margin:auto;">
+		<div class="goal-progress-chart">
 			<canvas id="doelGrafiek"></canvas>
 		</div>
 		<p id="voortgangTekst"></p>
 	</div>
-	<div class="card">
+	<div class="card goal-trend-card">
 		<h3>Voortgang over tijd</h3>
-		<div class="card">
-			<h3>Inzichten</h3>
+		<div class="insights-panel">
+			<h4>Inzichten</h4>
 			<div id="inzichten"></div>
 		</div>
 		<div id="trendGrafiekContainer">
@@ -243,6 +393,7 @@ Selecteer metingen ▼
 	</div>
 
 </div>
+</main>
 <div class="bottom-nav">
     <button onclick="showTab('metingen')" id="navMetingen">
         <i data-lucide="activity"></i>

@@ -16,6 +16,10 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 
 ## Metingen
 
+- Het metingenscherm begint met samenvattingskaarten voor het laatste gewicht, gewichtsdoelvoortgang en de dagbalans.
+- Een gewichtsgrafiek toont maximaal de twintig meest recente metingen met een ingevuld gewicht.
+- Het dagoverzicht vergelijkt kcal-inname met totaal verbruik in twee visuele balken en toont daarnaast stappen en actief verbruik (stappen en eventueel sport). Totaal verbruik is inclusief de kcal-behoefte uit de meting.
+- Een tabel toont de vijf meest recente meetregels met datum, gewicht, BMI en vetpercentage. Daaronder staan het invoerformulier met alle beschikbare invoervelden, een historische selectie met een korte preview en bewerk-/verwijderacties, en de volledige metingentabel met zoeken, filteren op jaar, paginering en directe bewerk-/verwijderacties.
 - Een meting heeft een datum en velden voor gewicht, BMI, vetpercentage, waterpercentage, spiermassa, spierscore, botmassa, kcal-behoefte, kJ-behoefte, leeftijd, viscerale vetscore en buikomvang.
 - Vetmassa, vetvrije massa en watermassa worden afgeleid en niet rechtstreeks ingevoerd:
   - vetmassa = gewicht × vetpercentage ÷ 100;
@@ -28,13 +32,15 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 - Het overzicht toont datum en gewicht, met paginering van tien regels.
 - Een lege meting kan worden gereset met de knop **Reset**.
 
-**Controle:** voeg een meting toe met gewicht en percentages; controleer de drie afgeleide waarden. Probeer dezelfde datum nogmaals toe te voegen. Bewerk daarna een bestaande meting en controleer dat deze niet als extra regel verschijnt. Verwijder ten slotte een testmeting.
+**Controle:** voeg een meting toe met gewicht en percentages; controleer de drie afgeleide waarden, dashboardkaarten, trendgrafiek en lijst met recente metingen. Probeer dezelfde datum nogmaals toe te voegen. Bewerk daarna een bestaande meting en controleer dat deze niet als extra regel verschijnt. Verwijder ten slotte een testmeting en controleer of het dashboard bijwerkt.
 
 ## Analyse en grafieken
 
 - De analyse bevat een enkele grafiek met een keuzelijst voor de meetvelden.
-- De enkele grafiek toont metingen op datumvolgorde en bevat een voortschrijdend gemiddelde van maximaal drie waarden als verborgen trenddataset.
+- De enkele grafiek toont metingen op datumvolgorde en toont de waarde bij elk geldig individueel meetpunt. De waarden blijven ook zichtbaar in de vernieuwde grafiekstijl. De grafiek bevat een voortschrijdend gemiddelde van maximaal drie waarden als verborgen trenddataset.
 - Er is een gecombineerde grafiek waarin een of meer velden geselecteerd kunnen worden. Kcal en kJ krijgen een eigen rechteras.
+- De gecombineerde grafiek toont de waarde bij het meest recente geldige meetpunt van iedere geselecteerde reeks.
+- De analysepagina groepeert grafiekbediening, PDF-export en JSON-/Excel-back-up in aparte secties. Importknoppen tonen de geselecteerde bestandsnaam.
 - De grafieken kunnen opnieuw worden opgebouwd wanneer de analyseweergave wordt geopend of de pagina opnieuw zichtbaar wordt.
 - PDF-export biedt een selectie van meetvelden voor grafieken. Het rapport bevat ook meetgegevens en wekelijkse kcal-grafieken voor beschikbare daggegevens uit ongeveer de laatste 30 dagen.
 

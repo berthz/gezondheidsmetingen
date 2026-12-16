@@ -7,6 +7,7 @@ import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten } from "./daily.js";
 import { updateInstellingenUI } from "./settings.js";
+import { updateDashboard, wisDashboard } from "./dashboard.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -60,6 +61,7 @@ onAuthStateChanged(auth, (user) => {
             toonLijst();
             toonTabel();
             tekenGrafiek();
+            updateDashboard();
             updateInstellingenUI();
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
@@ -72,6 +74,7 @@ onAuthStateChanged(auth, (user) => {
             if (state.currentUser?.uid !== user.uid) return;
             state.doelData = snapshot.val() || {};
             updateDoelUI();
+            updateDashboard();
             updateInstellingenUI();
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
@@ -99,6 +102,7 @@ onAuthStateChanged(auth, (user) => {
             state.dagDataFirebase = data ? Object.values(data) : [];
             toonDagTabel();
             updateDoelUI();
+            updateDashboard();
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Daggegevens konden niet worden geladen:", error);
@@ -116,6 +120,7 @@ onAuthStateChanged(auth, (user) => {
         state.trendChart?.destroy();
         state.doelChart = null;
         state.trendChart = null;
+        wisDashboard();
         wisMetingGrafiek();
         document.getElementById("userInfo").innerText = "";
         document.getElementById("loginBtn").style.display = "inline-block";
@@ -128,6 +133,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("voortgangTekst").innerText = "";
         document.getElementById("inzichten").innerText = "";
         document.getElementById("voorspelling").innerText = "";
+        updateDashboard();
         updateInstellingenUI();
     }
 });
@@ -161,6 +167,7 @@ document.addEventListener("visibilitychange", () => {
 
         updateDoelUI();
         updateInzichten();
+        updateDashboard();
 
         // 🔥 actieve grafiek opnieuw tekenen
         if(state.grafiekModus === "single"){
@@ -181,6 +188,7 @@ window.addEventListener("pageshow", () => {
 
     updateDoelUI();
     updateInzichten();
+    updateDashboard();
 
     if(state.grafiekModus === "single"){
         tekenGrafiek();

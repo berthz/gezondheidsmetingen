@@ -3,8 +3,21 @@ import { toonLijst, toonTabel } from "./measurements.js";
 import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { tekenGrafiek } from "./charts.js";
 import { updateInstellingenUI } from "./settings.js";
+import { updateDashboard } from "./dashboard.js";
+import { state } from "./state.js";
 
 export function initializeUI() {
+const metingZoeken = document.getElementById("metingZoeken");
+const metingJaar = document.getElementById("metingJaar");
+metingZoeken.addEventListener("input", () => {
+    state.paginaMetingen = 0;
+    toonTabel();
+});
+metingJaar.addEventListener("change", () => {
+    state.paginaMetingen = 0;
+    toonTabel();
+});
+
 // invoervelden maken
 const container = document.getElementById("inputs");
 velden.forEach((v,i) => {
@@ -21,6 +34,7 @@ if(
     field.className = "veld";
     const label = document.createElement("label");
     label.className = "titel";
+    label.htmlFor = v;
     label.textContent = labels[i];
     const input = document.createElement("input");
     input.type = "number";
@@ -39,8 +53,6 @@ velden.forEach((v,i)=>{
 });
 
 document.getElementById("keuze").value = velden[0];
-document.getElementById("doel").style.display="none";
-document.getElementById("instellingen").style.display="none";
 
 velden.forEach((v,i) => {
     const label = document.createElement("label");
@@ -73,6 +85,7 @@ window.updateSelectieLabel();
 
 	toonLijst();
 	showTab("metingen");
+	updateDashboard();
 	updateDoelUI();
 	toonDagTabel();
 	document.getElementById("doelDatum").valueAsDate = new Date();
@@ -82,13 +95,14 @@ window.updateSelectieLabel();
 
 export function showTab(tab){
 
-    // alle tabs verbergen
+    // De actieve klasse bepaalt ook de responsive gridindeling van ieder scherm.
     document.querySelectorAll(".tab").forEach(t => {
-        t.style.display = "none";
+        t.classList.remove("active-tab");
     });
 
-    // juiste tab tonen
-    document.getElementById(tab).style.display = "block";
+    const activeTab = document.getElementById(tab);
+    if(!activeTab) return;
+    activeTab.classList.add("active-tab");
 
     // actieve knop highlight
     document.querySelectorAll(".tabs button").forEach(b=>{
@@ -106,6 +120,7 @@ export function showTab(tab){
 
     // 🔥 kleine delay voor betere rendering
     if(tab === "metingen"){
+        updateDashboard();
         setTimeout(() => toonTabel(), 50);
     }
 

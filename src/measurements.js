@@ -162,45 +162,74 @@ export function toonLijst(){
 
     const options = [new Option("-- Kies een meting --", "")];
 
-    data.forEach((d, index) => {
+    data.forEach(d => {
         const option = new Option(
-            `${formatDatum(d.datum)} (Gewicht: ${d.gewicht})`,
-            String(index)
+            `${formatDatum(d.datum)} · ${d.gewicht == null ? "gewicht onbekend" : `${d.gewicht} kg`}`,
+            String(d.id)
         );
         options.push(option);
     });
 
     select.replaceChildren(...options);
+    selecteerMeting();
 }
 
 window.selecteerMeting = function(){
-    // nog leeg — kan later preview tonen
+    const select = document.getElementById("historieSelect");
+    const preview = document.getElementById("historiePreview");
+    const item = getData().find(meting => String(meting.id) === select.value);
+
+    if(!item){
+        const message = document.createElement("p");
+        message.textContent = "Selecteer een meting om de opgeslagen waarden te bekijken.";
+        preview.replaceChildren(message);
+        return;
+    }
+
+    const previewFields = [
+        ["Datum", formatDatum(item.datum)],
+        ["Gewicht", item.gewicht == null ? "—" : `${item.gewicht} kg`],
+        ["BMI", item.bmi == null ? "—" : item.bmi],
+        ["Vetpercentage", item.lichaamsvrij_vet == null ? "—" : `${item.lichaamsvrij_vet}%`]
+    ];
+    const list = document.createElement("dl");
+    previewFields.forEach(([label, value]) => {
+        const pair = document.createElement("div");
+        const term = document.createElement("dt");
+        const detail = document.createElement("dd");
+        term.textContent = label;
+        detail.textContent = value;
+        pair.append(term, detail);
+        list.appendChild(pair);
+    });
+    preview.replaceChildren(list);
 }
 
 window.bewerkenGeselecteerd = function(){
-    let index = document.getElementById("historieSelect").value;
+    const selectedId = document.getElementById("historieSelect").value;
 
-    if(index === ""){
+    if(selectedId === ""){
         alert("Kies eerst een meting");
         return;
     }
 
-    bewerken(parseInt(index));
+    const index = getData().findIndex(meting => String(meting.id) === selectedId);
+    if(index >= 0) bewerken(index);
 }
 
 window.verwijderGeselecteerd = async function(){
 	if (!state.currentUser) return;
-    let index = document.getElementById("historieSelect").value;
+    const selectedId = document.getElementById("historieSelect").value;
 
-    if(index === ""){
+    if(selectedId === ""){
         alert("Kies eerst een meting");
         return;
     }
 
     if(!confirm("Weet je zeker dat je deze meting wilt verwijderen?")) return;
 
-    let data = getData();
-    let item = data[index];
+    const item = getData().find(meting => String(meting.id) === selectedId);
+    if(!item) return;
 
 	try {
 		await remove(ref(db, "metingen/" + state.currentUser.uid + "/" + item.id));
@@ -279,10 +308,8 @@ window.resetForm = function(){
 window.toggleGrafiek = function(){
     if(state.grafiekModus === "single"){
         window.tekenCombi();
-        document.getElementById("combiBtn").innerText = "Toon enkele grafiek";
     } else {
         window.tekenGrafiek();
-        document.getElementById("combiBtn").innerText = "Toon gecombineerde grafiek";
     }
 }
 
@@ -377,44 +404,96 @@ window.importData = async function(file){
 
 export function toonTabel(){
 
-    let data = [...getData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
+    const data = [...getData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
+    const searchInput = document.getElementById("metingZoeken");
+    const yearSelect = document.getElementById("metingJaar");
+    const searchTerm = searchInput?.value.trim().toLocaleLowerCase("nl-NL") ?? "";
+    const selectedYear = yearSelect?.value ?? "all";
+    const years = [...new Set(data.map(meting => String(meting.datum ?? "").slice(0, 4)).filter(year => /^\d{4}$/.test(year)))].sort((a, b) => b.localeCompare(a));
 
-    let start = state.paginaMetingen * perPagina;
-    let eind = start + perPagina;
+    if(yearSelect){
+        const yearOptions = [new Option("Alle datums", "all"), ...years.map(year => new Option(year, year))];
+        yearSelect.replaceChildren(...yearOptions);
+        yearSelect.value = years.includes(selectedYear) ? selectedYear : "all";
+    }
 
-    let subset = data.slice(start, eind);
+    const activeYear = yearSelect?.value ?? "all";
+    const filteredData = data.filter(meting => {
+        const matchesYear = activeYear === "all" || String(meting.datum ?? "").startsWith(activeYear);
+        const searchableValues = [meting.datum, formatDatum(meting.datum), ...velden.map(veld => meting[veld])]
+            .filter(value => value !== null && value !== undefined)
+            .map(value => String(value).toLocaleLowerCase("nl-NL"));
+        const matchesSearch = !searchTerm || searchableValues.some(value => value.includes(searchTerm));
+        return matchesYear && matchesSearch;
+    });
 
-    let div = document.getElementById("tabel");
+    const count = document.getElementById("metingCount");
+    if(count){
+        count.textContent = filteredData.length === data.length
+            ? `${data.length} ${data.length === 1 ? "meting" : "metingen"}`
+            : `${filteredData.length} van ${data.length} metingen`;
+    }
+
+    const pageCount = Math.max(1, Math.ceil(filteredData.length / perPagina));
+    state.paginaMetingen = Math.min(state.paginaMetingen, pageCount - 1);
+    const start = state.paginaMetingen * perPagina;
+    const subset = filteredData.slice(start, start + perPagina);
+    const div = document.getElementById("tabel");
 
     const table = document.createElement("table");
-    table.className = "compact";
+    table.className = "compact all-measurements-table";
     const headerRow = document.createElement("tr");
-    ["Datum", "Gewicht", "Acties"].forEach(label => {
+    ["Datum", "Gewicht", "BMI", "Vetpercentage", "Waterpercentage", "Spiermassa", "Kcal behoefte", "Acties"].forEach(label => {
         const heading = document.createElement("th");
+        heading.scope = "col";
         heading.textContent = label;
         headerRow.appendChild(heading);
     });
     table.appendChild(headerRow);
 
-    subset.forEach((d) => {
+    if(subset.length === 0){
         const row = document.createElement("tr");
-        const dateCell = document.createElement("td");
-        dateCell.textContent = formatDatum(d.datum);
-        row.appendChild(dateCell);
+        const emptyCell = document.createElement("td");
+        emptyCell.colSpan = 8;
+        emptyCell.className = "table-empty-state";
+        emptyCell.textContent = data.length ? "Geen metingen gevonden voor deze zoekopdracht." : "Je opgeslagen metingen verschijnen hier.";
+        row.appendChild(emptyCell);
+        table.appendChild(row);
+    }
 
-        const weightCell = document.createElement("td");
-        weightCell.textContent = d.gewicht ?? "";
-        row.appendChild(weightCell);
+    const measurementColumns = [
+        ["datum", ""], ["gewicht", " kg"], ["bmi", ""],
+        ["lichaamsvrij_vet", "%"], ["waterpercentage", "%"], ["spiermassa", " kg"], ["kcal", " kcal"]
+    ];
+    subset.forEach(meting => {
+        const row = document.createElement("tr");
+        measurementColumns.forEach(([field, unit]) => {
+            const cell = document.createElement("td");
+            if(field === "datum"){
+                cell.textContent = formatDatum(meting.datum);
+            } else {
+                const value = meting[field];
+                cell.textContent = value === null || value === undefined || value === ""
+                    ? "—"
+                    : `${new Intl.NumberFormat("nl-NL", { maximumFractionDigits: field === "kcal" ? 0 : 1 }).format(Number(value))}${unit}`;
+            }
+            row.appendChild(cell);
+        });
 
         const actionsCell = document.createElement("td");
+        actionsCell.className = "measurement-row-actions";
         const editButton = document.createElement("button");
         editButton.className = "editBtn";
-        editButton.dataset.id = String(d.id);
-        editButton.textContent = "✏️";
+        editButton.dataset.id = String(meting.id);
+        editButton.setAttribute("aria-label", `Bewerk meting van ${formatDatum(meting.datum)}`);
+        editButton.title = "Bewerk meting";
+        editButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
         const deleteButton = document.createElement("button");
         deleteButton.className = "deleteBtn";
-        deleteButton.dataset.id = String(d.id);
-        deleteButton.textContent = "🗑️";
+        deleteButton.dataset.id = String(meting.id);
+        deleteButton.setAttribute("aria-label", `Verwijder meting van ${formatDatum(meting.datum)}`);
+        deleteButton.title = "Verwijder meting";
+        deleteButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
         actionsCell.append(editButton, deleteButton);
         row.appendChild(actionsCell);
         table.appendChild(row);
@@ -422,18 +501,20 @@ export function toonTabel(){
 
     const pagination = document.createElement("div");
     pagination.className = "paginatie";
-    pagination.append(document.createTextNode(`Pagina ${state.paginaMetingen + 1} `));
+    pagination.append(document.createTextNode(`Pagina ${state.paginaMetingen + 1} van ${pageCount}`));
 
 	if(state.paginaMetingen > 0){
 		const previousButton = document.createElement("button");
 		previousButton.id = "prevMetBtn";
+		previousButton.setAttribute("aria-label", "Vorige pagina");
 		previousButton.textContent = "←";
 		pagination.appendChild(previousButton);
 	}
 
-	if(eind < data.length){
+	if(start + perPagina < filteredData.length){
 		const nextButton = document.createElement("button");
 		nextButton.id = "nextMetBtn";
+		nextButton.setAttribute("aria-label", "Volgende pagina");
 		nextButton.textContent = "→";
 		pagination.appendChild(nextButton);
 	}
