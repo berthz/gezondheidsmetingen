@@ -25,6 +25,8 @@ let editorExistingImages = [];
 let editorRemovedImages = [];
 let previewObjectUrls = [];
 let recipeSpeechRecognition = null;
+let recipeSpeechRecognitionRestartTimer = null;
+let recipeSpeechStopRequested = false;
 let recipeDraft = null;
 let speechBaseTranscript = "";
 let recipeMediaRecorder = null;
@@ -33,6 +35,7 @@ let recipeAudioChunks = [];
 let recipeAudioUrl = "";
 let discardRecipeRecording = false;
 let pendingCustomFoodRow = null;
+let nevoLoadState = "idle";
 
 function safeNumber(value, fallback = 0) {
     const number = Number(value);
@@ -94,39 +97,47 @@ async function startRecipeRecording() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (recipeMediaRecorder?.state === "recording" || recipeSpeechRecognition) return;
     discardRecipeRecording = false;
+    recipeSpeechStopRequested = false;
     clearRecipeAudioPreview();
     speechBaseTranscript = transcript.value.trim();
     startButton.disabled = true;
     setRecipeSpeechStatus("Microfoontoegang aanvragen…");
+    const mobileDevice = navigator.userAgentData?.mobile || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const recognitionOnly = Boolean(SpeechRecognition && mobileDevice);
     try {
-        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Deze browser ondersteunt geen audio-opname. Typ je recept in het tekstvak.");
-        recipeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        recipeAudioChunks = [];
-        recipeMediaRecorder = new MediaRecorder(recipeMediaStream);
-        recipeMediaRecorder.addEventListener("dataavailable", event => { if (event.data.size) recipeAudioChunks.push(event.data); });
-        recipeMediaRecorder.addEventListener("stop", () => {
-            const type = recipeMediaRecorder?.mimeType || recipeAudioChunks[0]?.type || "audio/webm";
-            if (!discardRecipeRecording && recipeAudioChunks.length) {
-                const blob = new Blob(recipeAudioChunks, { type });
-                recipeAudioUrl = URL.createObjectURL(blob);
-                const player = document.getElementById("recipeAudioPlayback");
-                player.src = recipeAudioUrl;
-                document.getElementById("recipeAudioReview").hidden = false;
-            }
+        // Android Chrome can fail to return recognition results if MediaRecorder
+        // opens the microphone at the same time. Let its speech service own the mic.
+        if (!recognitionOnly) {
+            if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Deze browser ondersteunt geen audio-opname. Typ je recept in het tekstvak.");
+            recipeMediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
             recipeAudioChunks = [];
-            recipeMediaStream?.getTracks().forEach(track => track.stop());
-            recipeMediaStream = null;
-            recipeMediaRecorder = null;
-            startButton.disabled = false;
-            stopButton.disabled = true;
-            updateRecipeDraftButton();
-            if (!discardRecipeRecording && transcript.value.trim()) setRecipeSpeechStatus("Opname klaar. Luister terug en controleer de herkende tekst.");
-            discardRecipeRecording = false;
-        }, { once: true });
-        recipeMediaRecorder.start();
+            recipeMediaRecorder = new MediaRecorder(recipeMediaStream);
+            recipeMediaRecorder.addEventListener("dataavailable", event => { if (event.data.size) recipeAudioChunks.push(event.data); });
+            recipeMediaRecorder.addEventListener("stop", () => {
+                const type = recipeMediaRecorder?.mimeType || recipeAudioChunks[0]?.type || "audio/webm";
+                if (!discardRecipeRecording && recipeAudioChunks.length) {
+                    const blob = new Blob(recipeAudioChunks, { type });
+                    recipeAudioUrl = URL.createObjectURL(blob);
+                    const player = document.getElementById("recipeAudioPlayback");
+                    player.src = recipeAudioUrl;
+                    document.getElementById("recipeAudioReview").hidden = false;
+                }
+                recipeAudioChunks = [];
+                recipeMediaStream?.getTracks().forEach(track => track.stop());
+                recipeMediaStream = null;
+                recipeMediaRecorder = null;
+                startButton.disabled = false;
+                stopButton.disabled = true;
+                updateRecipeDraftButton();
+                if (!discardRecipeRecording && transcript.value.trim()) setRecipeSpeechStatus("Opname klaar. Luister terug en controleer de herkende tekst.");
+                discardRecipeRecording = false;
+            }, { once: true });
+            recipeMediaRecorder.start();
+        }
 
         if (SpeechRecognition) {
             recipeSpeechRecognition = new SpeechRecognition();
+            const recognition = recipeSpeechRecognition;
             recipeSpeechRecognition.lang = "nl-NL";
             recipeSpeechRecognition.continuous = true;
             recipeSpeechRecognition.interimResults = true;
@@ -142,8 +153,31 @@ async function startRecipeRecording() {
                     "network": "De browser-spraakherkenning heeft een internetverbinding nodig. De audio-opname loopt door."
                 };
                 setRecipeSpeechStatus(messages[event.error] || "Spraakherkenning is gestopt. Je kunt de tekst aanvullen.", true);
+                if (["not-allowed", "service-not-allowed", "audio-capture", "network"].includes(event.error)) recipeSpeechStopRequested = true;
             };
-            recipeSpeechRecognition.onend = () => { recipeSpeechRecognition = null; };
+            recipeSpeechRecognition.onend = () => {
+                if (recognitionOnly && !recipeSpeechStopRequested && recipeSpeechRecognition === recognition) {
+                    recipeSpeechRecognitionRestartTimer = setTimeout(() => {
+                        if (recipeSpeechStopRequested || recipeSpeechRecognition !== recognition) return;
+                        try { recognition.start(); }
+                        catch (error) {
+                            console.warn("Mobiele spraakherkenning kon niet hervatten:", error);
+                            recipeSpeechStopRequested = true;
+                            recipeSpeechRecognition = null;
+                            startButton.disabled = false;
+                            stopButton.disabled = true;
+                            setRecipeSpeechStatus("Spraakherkenning is gestopt. De herkende tekst blijft staan; je kunt die aanvullen of opnieuw inspreken.", true);
+                        }
+                    }, 300);
+                    return;
+                }
+                if (recipeSpeechRecognition === recognition) recipeSpeechRecognition = null;
+                if (recognitionOnly) {
+                    startButton.disabled = false;
+                    stopButton.disabled = true;
+                    if (!recipeSpeechStopRequested) setRecipeSpeechStatus("Spraakherkenning is gestopt. De herkende tekst blijft staan.", true);
+                }
+            };
             recipeSpeechRecognition.start();
         }
         stopButton.disabled = false;
@@ -164,6 +198,10 @@ async function startRecipeRecording() {
 }
 
 function stopRecipeRecording() {
+    const stoppingSpeechOnly = Boolean(recipeSpeechRecognition && !recipeMediaRecorder);
+    recipeSpeechStopRequested = true;
+    clearTimeout(recipeSpeechRecognitionRestartTimer);
+    recipeSpeechRecognitionRestartTimer = null;
     recipeSpeechRecognition?.stop();
     if (recipeMediaRecorder?.state === "recording") recipeMediaRecorder.stop();
     else {
@@ -173,6 +211,7 @@ function stopRecipeRecording() {
         const stopButton = document.getElementById("stopRecipeSpeech");
         if (startButton) startButton.disabled = false;
         if (stopButton) stopButton.disabled = true;
+        if (stoppingSpeechOnly) setRecipeSpeechStatus("Klaar. Controleer de herkende tekst en vul die zo nodig aan.");
     }
 }
 
@@ -347,6 +386,7 @@ export function stopRecipeData() {
     state.nevoProducts = [];
     state.customFoods = [];
     state.nevoMeta = null;
+    nevoLoadState = "idle";
     selectedRecipeId = "";
     updateRecipeDraftButton();
     renderRecipeList();
@@ -432,6 +472,7 @@ async function cacheProducts(versionKey, products) {
 
 async function loadActiveNevoList(userId, metadata) {
     state.nevoProducts = [];
+    nevoLoadState = metadata?.productsPath && metadata?.versionKey ? "loading" : "idle";
     renderNevoStatus();
     if (!metadata?.productsPath || !metadata?.versionKey) {
         renderRecipeDetail();
@@ -447,13 +488,23 @@ async function loadActiveNevoList(userId, metadata) {
         }
         if (state.currentUser?.uid !== userId || state.nevoMeta?.versionKey !== metadata.versionKey) return;
         state.nevoProducts = products;
+        nevoLoadState = "ready";
         renderNevoStatus();
         renderRecipeDetail();
+        refreshFocusedIngredientSearch();
     } catch (error) {
         console.error("De NEVO-productlijst kon niet worden geladen:", error);
+        nevoLoadState = "error";
         setNevoStatus("De productlijst kon niet uit Firebase Storage worden geladen. Controleer de Storage-regels.", true);
         renderRecipeDetail();
+        refreshFocusedIngredientSearch();
     }
+}
+
+function refreshFocusedIngredientSearch() {
+    const search = document.activeElement;
+    if (!search?.matches?.(".ingredient-product-search") || !search.value.trim()) return;
+    search.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function setNevoStatus(message, isError = false) {
@@ -471,7 +522,8 @@ function renderNevoStatus() {
         if (citation) citation.textContent = "Installeer een NEVO-bestand om de Nederlandse voedingsmiddelen te kunnen zoeken.";
         return;
     }
-    setNevoStatus(`Actieve lijst: NEVO-online ${metadata.version || ""} · ${formatNumber(metadata.productCount)} producten`);
+    const loadNote = nevoLoadState === "loading" ? " · wordt geladen…" : "";
+    setNevoStatus(`Actieve lijst: NEVO-online ${metadata.version || ""} · ${formatNumber(metadata.productCount)} producten${loadNote}`);
     const citation = document.getElementById("nevoCitation");
     if (citation) citation.textContent = `Bronvermelding: NEVO-online versie ${metadata.version}, RIVM, Bilthoven. De officiële waarden blijven ongewijzigd.`;
 }
@@ -620,6 +672,7 @@ async function installNevoArchive(file) {
     await cacheProducts(safeVersionKey, products).catch(error => console.warn("Lokale productcache niet beschikbaar:", error));
     state.nevoMeta = metadata;
     state.nevoProducts = products;
+    nevoLoadState = "ready";
     renderNevoStatus();
     renderRecipeDetail();
     setStatus(`NEVO ${version} is geïnstalleerd. ${formatNumber(products.length)} producten zijn doorzoekbaar.`);
@@ -1225,9 +1278,16 @@ function addIngredientRow(initial = null) {
         renderMacroPreview();
         const matches = productSearchList(search.value);
         results.replaceChildren();
+        if (nevoLoadState === "loading") {
+            results.append(textElement("p", "De NEVO-lijst wordt nog geladen. Eigen producten zijn alvast zichtbaar; de zoekresultaten worden bijgewerkt zodra NEVO klaar is."));
+        } else if (nevoLoadState === "error") {
+            results.append(textElement("p", "De NEVO-lijst kon niet worden geladen. Controleer de NEVO-status bij Instellingen."));
+        }
         if (!matches.length) {
             if (search.value.trim()) {
-                results.append(textElement("p", state.nevoProducts?.length || state.customFoods?.length
+                results.append(textElement("p", nevoLoadState === "loading"
+                    ? "Wacht even tot de NEVO-zoeklijst klaar is."
+                    : state.nevoProducts?.length || state.customFoods?.length
                     ? "Geen passende NEVO- of eigen producten gevonden."
                     : "Er zijn nog geen producten geladen; je kunt dit ingrediënt wel als eigen product invoeren."));
                 results.append(makeButton("Eigen product aanmaken", "plus", "secondary", () => openCustomFoodForRow(row)));

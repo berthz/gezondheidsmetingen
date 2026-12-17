@@ -1,4 +1,4 @@
-const CACHE_NAME = "app-cache-v14"; // 👈 verhoog bij updates
+const CACHE_NAME = "app-cache-v15"; // 👈 verhoog bij updates
 
 
 // installeren
