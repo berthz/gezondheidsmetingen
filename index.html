@@ -342,6 +342,25 @@
 
     <section class="card recipe-editor-card" id="recipeEditor" hidden>
         <div class="section-heading"><div><p class="eyebrow">RECEPT BEHEREN</p><h3 id="recipeEditorTitle">Nieuw recept</h3><p>Voer de gegevens in. De app berekent de voedingswaarden uit de gekozen ingrediënten.</p></div><button class="secondary icon-button" type="button" id="closeRecipeEditor" aria-label="Sluiten"><i data-lucide="x" aria-hidden="true"></i></button></div>
+        <section class="recipe-voice-card" aria-labelledby="recipeVoiceTitle">
+            <div class="recipe-voice-intro">
+                <div class="recipe-voice-heading"><i data-lucide="mic" aria-hidden="true"></i><div><h4 id="recipeVoiceTitle">Recept invoeren met spraak</h4><p>Spreek de ingrediënten en bereidingswijze in. Controleer het voorstel voordat je het overneemt.</p></div></div>
+                <p class="recipe-voice-privacy"><i data-lucide="shield-check" aria-hidden="true"></i> De opname wordt niet in deze app opgeslagen. Je browser verzorgt de spraakherkenning. Alleen als je op AI omzetten klikt, wordt de tekst naar OpenAI gestuurd.</p>
+            </div>
+            <div class="recipe-voice-controls">
+                <button class="primary" type="button" id="startRecipeSpeech"><i data-lucide="mic" aria-hidden="true"></i> Recept inspreken</button>
+                <button class="secondary" type="button" id="stopRecipeSpeech" disabled><i data-lucide="square" aria-hidden="true"></i> Stop opname</button>
+                <span id="recipeSpeechStatus" class="recipe-speech-status" role="status" aria-live="polite">Je kunt ook direct tekst hieronder typen.</span>
+            </div>
+            <div id="recipeAudioReview" class="recipe-audio-review" hidden>
+                <div><strong>Opname beluisteren</strong><audio id="recipeAudioPlayback" controls></audio></div>
+                <button class="secondary" type="button" id="retakeRecipeSpeech"><i data-lucide="rotate-ccw" aria-hidden="true"></i> Opnieuw opnemen</button>
+                <small>De opname blijft tijdelijk in deze browser en wordt niet naar de AI verstuurd.</small>
+            </div>
+            <label class="recipe-transcript-label" for="recipeTranscript">Wat heb je gezegd?<textarea id="recipeTranscript" rows="4" maxlength="12000" placeholder="Bijvoorbeeld: Maak een recept voor twee personen met 200 gram kipfilet, een paprika en rijst. Bak de kip in een pan en serveer met de gekookte rijst."></textarea></label>
+            <div class="recipe-ai-actions"><button class="primary" type="button" id="createRecipeDraft" disabled><i data-lucide="sparkles" aria-hidden="true"></i> Omzetten naar receptconcept</button><button class="secondary" type="button" id="clearRecipeTranscript"><i data-lucide="eraser" aria-hidden="true"></i> Tekst wissen</button></div>
+            <div id="recipeDraftPanel" class="recipe-draft-panel" hidden aria-live="polite"></div>
+        </section>
         <form id="recipeForm">
             <input id="recipeId" type="hidden">
             <div class="recipe-form-top-grid">
@@ -354,7 +373,7 @@
             <label for="recipeDescription">Beschrijving<textarea id="recipeDescription" rows="2" maxlength="500" placeholder="Korte omschrijving van het gerecht"></textarea></label>
             <div class="recipe-editor-columns">
                 <section class="recipe-editor-section">
-                    <div class="section-heading"><div><h4>Ingrediënten</h4><p>Zoek een Nederlands voedingsmiddel en geef de gebruikte hoeveelheid op. Voor stuks of lepels vul je ook het gewicht in.</p></div><button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Ingrediënt toevoegen</button></div>
+                    <div class="section-heading"><div><h4>Ingrediënten</h4><p>Zoek een product en vul de hoeveelheid in. Stuks en lepels krijgen waar mogelijk een aanpasbare omrekening; ml reken ik automatisch om als dat nodig is.</p></div><button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Ingrediënt toevoegen</button></div>
                     <div id="recipeIngredients" class="recipe-ingredients"></div>
                     <details class="custom-product-details">
                         <summary>Product niet gevonden? Zelf invoeren</summary>

@@ -9,6 +9,7 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, koolhydraten, eiwitten, vetten, stappen en sport registreren. Macro’s uit recepten worden automatisch bij de handmatige invoer opgeteld; het dagoverzicht en dashboard tonen de kcalbalans en inname tegenover instelbare macrodagrichtwaarden met groene, rode of oranje status.
 - Recepten invoeren met ingrediënten, afbeeldingen, bereidingsstappen en automatisch berekende voedingswaarden per portie.
+- Een recept in het Nederlands inspreken of typen, de tekst door AI laten omzetten naar een controleerbaar receptconcept en dat overnemen in de bestaande editor. De gebruiker koppelt ingrediënten daarna zelf aan NEVO-producten; alleen die productgegevens bepalen de berekende voedingswaarden.
 - Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
 - Voortgang, trends en een eenvoudige voorspelling tonen.
@@ -28,6 +29,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `javascript.js` — startpunt dat de appcode uit `src/` laadt.
 - `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
+- `functions/index.js` — beveiligde Firebase-functie voor AI-receptconcepten; de OpenAI-sleutel wordt alleen via Secret Manager gelezen.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
 - `src/recipes.js` — recepten, voedingsmiddelen, NEVO-import, voedingsberekening, receptfoto's en receptregistraties per dag.
@@ -36,6 +38,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
 - `sw.js` — service worker voor netwerk- en cachegedrag.
 - `docs/firebase-opslagregels.md` — Firebase Storage-regels voor de NEVO-dataset en receptfoto's.
+- `docs/spraakrecepten-instellen.md` — eenmalige installatie, gebruik en privacy-informatie voor spraak en AI-receptconcepten.
 
 ## Recepten en NEVO installeren
 
@@ -45,7 +48,7 @@ Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Dat
 
 Voor uploads moeten de regels uit [docs/firebase-opslagregels.md](docs/firebase-opslagregels.md) aan de bestaande Firebase Storage-regels worden toegevoegd. Controleer ook in Realtime Database Rules dat `recepten/<uid>`, `eigenVoedingsmiddelen/<uid>` en `nevoData/<uid>/active` voor de aangemelde eigenaar toegankelijk zijn.
 
-De app gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en pictogrammen via externe CDN-links. Er is momenteel geen Node.js-buildstap of `npm install` nodig.
+De gewone webapp gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en pictogrammen via externe CDN-links. Om de nieuwe AI-receptfunctie te publiceren, zijn Node.js/npm en de Firebase CLI nodig voor de Cloud Function; volg daarvoor [docs/spraakrecepten-instellen.md](docs/spraakrecepten-instellen.md). De OpenAI-sleutel hoort uitsluitend in Firebase Secret Manager en niet in de browser of GitHub.
 
 ## Gegevens en back-ups
 

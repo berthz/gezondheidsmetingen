@@ -1,0 +1,17 @@
+{
+  "name": "gezondheidsmetingen-functions",
+  "private": true,
+  "description": "Beveiligde serverfuncties voor de receptenfunctie.",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions:createRecipeDraft"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1"
+  }
+}

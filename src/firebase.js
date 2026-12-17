@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/fireba
 import { getDatabase } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { getAuth, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
 import { getStorage } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
+import { getFunctions } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 const firebaseConfig = {
   //firebaseconfig
@@ -18,4 +19,5 @@ export const app = initializeApp(firebaseConfig);
 export const db = getDatabase(app);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
+export const functions = getFunctions(app, "europe-west1");
 export const provider = new GoogleAuthProvider();
