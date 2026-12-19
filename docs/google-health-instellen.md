@@ -24,15 +24,15 @@ Gebruik het Google-account waaraan je Fitbit-account en Google Health zijn gekop
    `https://gezondheidsmetingen.firebaseapp.com/googleHealthOAuthCallback`
 
    De URL moet exact overeenkomen, inclusief hoofdletters en pad. De code staat in `functions/googleHealth.js`.
-6. Bij **Branding** gebruik je, zodra Firebase Hosting is gepubliceerd, deze openbare informatiepagina als startpagina:
+6. Bij **Branding** gebruik je de werkende GitHub Pages-informatiepagina als startpagina:
 
-   `https://gezondheidsmetingen.firebaseapp.com/oauth-home.html`
+   `https://berthz.github.io/gezondheidsmetingen/oauth-home.html`
 
    Gebruik als privacyverklaring:
 
-   `https://gezondheidsmetingen.firebaseapp.com/privacy.html`
+   `https://berthz.github.io/gezondheidsmetingen/privacy.html`
 
-   Het domein `gezondheidsmetingen.firebaseapp.com` staat al bij **Authorized domains** in je project. Controleer de privacyverklaring zelf voordat je deze publiceert of voor Google-verificatie gebruikt.
+   De informatiepagina beschrijft de app en linkt door naar de gezondheidsmetingen-app. Voeg onder **Authorized domains** ook `berthz.github.io` toe als Google daarom vraagt. Google kan voor verificatie vragen om het domein via Search Console te verifiëren. Controleer de privacyverklaring zelf voordat je deze voor Google-verificatie gebruikt.
 7. Bewaar de OAuth **Client ID** en **Client secret**. Deel ze niet in de chat en zet ze niet in een bestand in de repository.
 
 ### Let op bij Google OAuth-testmodus
@@ -60,7 +60,7 @@ Wanneer Google OAuth is ingesteld en de drie secrets bestaan, publiceer je vanui
 firebase deploy --only functions,hosting
 ```
 
-Dit publiceert de Firebase Functions én Firebase Hosting. Hosting publiceert de webapp, de openbare informatie- en privacy-pagina en stuurt de OAuth-callback veilig door naar de Firebase Function. Firebase kan vragen om Cloud Scheduler/API’s in te schakelen voor de twee geplande synchronisaties. Bevestig dit als je de automatische planning wilt activeren. Geplande functies gebruiken Google Cloud-diensten en kunnen binnen het Firebase Blaze-abonnement verbruik veroorzaken.
+Dit publiceert de Firebase Functions én Firebase Hosting. Hosting publiceert de webapp en stuurt de OAuth-callback veilig door naar de Firebase Function. De Google OAuth-homepage en privacyverklaring staan op GitHub Pages. Firebase kan vragen om Cloud Scheduler/API’s in te schakelen voor de twee geplande synchronisaties. Bevestig dit als je de automatische planning wilt activeren. Geplande functies gebruiken Google Cloud-diensten en kunnen binnen het Firebase Blaze-abonnement verbruik veroorzaken.
 
 De webinterface moet daarna ook via GitHub Pages worden gepubliceerd om de knoppen **Verbind**, **Nu synchroniseren** en **Verbinding verbreken** te gebruiken. De repositorywijzigingen pushen we pas wanneer jij dat vraagt.
 
