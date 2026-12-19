@@ -1210,11 +1210,11 @@ function addIngredientRow(initial = null) {
     conversion.placeholder = "g/ml per eenheid"; conversion.title = "Gram of milliliter per stuk of lepel"; conversion.setAttribute("aria-label", "Gram of milliliter per eenheid");
     const conversionNote = textElement("small", "", "ingredient-conversion-note");
     const conversionWrap = textElement("div", "", "ingredient-conversion-wrap");
-    conversionWrap.append(conversion, conversionNote);
+    conversionWrap.append(conversion);
     const removeButton = makeButton("", "x", "secondary ingredient-remove", () => { row.remove(); renderMacroPreview(); });
     removeButton.setAttribute("aria-label", "Ingrediënt verwijderen");
     removeButton.title = "Ingrediënt verwijderen";
-    row.append(searchWrap, amount, unit, conversionWrap, removeButton, createIngredientNutritionChips(null, "ingredient-nutrition-editor"));
+    row.append(searchWrap, amount, unit, conversionWrap, removeButton, conversionNote, createIngredientNutritionChips(null, "ingredient-nutrition-editor"));
     row._product = initial?.product || null;
     if (row._product) search.value = row._product.name || "";
     else if (initial?.name) search.value = initial.name;
