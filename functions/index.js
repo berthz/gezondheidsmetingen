@@ -139,3 +139,12 @@ exports.createRecipeDraft = onCall({
         throw new HttpsError("internal", "Het AI-voorstel had geen geldige receptstructuur.");
     }
 });
+
+const googleHealthFunctions = require("./googleHealth");
+exports.startGoogleHealthConnection = googleHealthFunctions.startGoogleHealthConnection;
+exports.googleHealthOAuthCallback = googleHealthFunctions.googleHealthOAuthCallback;
+exports.getGoogleHealthConnectionStatus = googleHealthFunctions.getGoogleHealthConnectionStatus;
+exports.disconnectGoogleHealth = googleHealthFunctions.disconnectGoogleHealth;
+exports.syncGoogleHealthStepsNow = googleHealthFunctions.syncGoogleHealthStepsNow;
+exports.syncGoogleHealthStepsAtDayEnd = googleHealthFunctions.syncGoogleHealthStepsAtDayEnd;
+exports.finalizeGoogleHealthStepsNextMorning = googleHealthFunctions.finalizeGoogleHealthStepsNextMorning;

@@ -6,7 +6,7 @@ import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
-import { updateInstellingenUI } from "./settings.js";
+import { updateInstellingenUI, updateGoogleHealthConnectionUI } from "./settings.js";
 import { updateDashboard, wisDashboard } from "./dashboard.js";
 import { initializeRecipesUI, startRecipeData, stopRecipeData } from "./recipes.js";
 import "./exports.js";
@@ -52,6 +52,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("loginBtn").style.display = "none";
         document.getElementById("logoutBtn").style.display = "inline-block";
         document.getElementById("settingsBtn").style.display = "inline-flex";
+        updateGoogleHealthConnectionUI();
 
         console.log("Ingelogd:", state.userName);
         startRecipeData(user.uid);

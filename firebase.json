@@ -8,5 +8,32 @@
       "firebase-debug.log",
       "firebase-debug.*.log"
     ]
+  },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      ".firebase/**",
+      ".git/**",
+      ".github/**",
+      "functions/**",
+      "docs/**",
+      "node_modules/**",
+      "firebase.json",
+      ".firebaserc",
+      ".gitignore",
+      "README.md",
+      "AGENTS.md",
+      "package.json",
+      "package-lock.json"
+    ],
+    "rewrites": [
+      {
+        "source": "/googleHealthOAuthCallback",
+        "function": {
+          "functionId": "googleHealthOAuthCallback",
+          "region": "europe-west1"
+        }
+      }
+    ]
   }
 }

@@ -45,9 +45,11 @@ Deze lijst bevat werk dat nog niet in de app zit. Afgeronde wensen staan onderaa
 
 ### W-07 — Stappen automatisch ophalen
 
-- Een koppeling met de passende Google-gezondheidsdienst toevoegen om dagelijkse stappen op te halen.
-- Bij ontwerp bepalen hoe toestemming, ontbrekende dagen, tijdzones en dubbele synchronisaties worden afgehandeld.
-- De dienst en technische route kiezen op basis van de actuele ondersteuning op Android en eventuele andere gewenste apparaten.
+- De lokale app en Firebase-backend bevatten nu een Google Health-koppeling voor dagelijkse stappentotalen van Google Health/een gekoppelde Fitbit.
+- Google Health-toestemming, versleutelde opslag van de koppeltoken en handmatig synchroniseren van vandaag en gisteren zijn uitgewerkt.
+- Een automatische synchronisatie is gepland voor 23:55 en een laatste bijwerking voor de vorige dag om 03:15 (tijdzone Europe/Amsterdam).
+- Een opgehaald totaal vervangt het handmatig ingevoerde stappenaantal van die datum; overige daggegevens blijven behouden.
+- Nog nodig om deze wens af te ronden: Google Cloud OAuth/API-instellingen invullen, Firebase secrets instellen, functies publiceren en de koppeling met echte Fitbit-data controleren. De automatische planning werkt pas nadat die backend is gepubliceerd.
 
 ### W-08 — Veelgebruikte producten en maaltijden sneller registreren
 

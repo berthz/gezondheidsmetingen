@@ -12,6 +12,8 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Een recept in het Nederlands inspreken of typen, de tekst door AI laten omzetten naar een controleerbaar receptconcept en dat overnemen in de bestaande editor. De gebruiker koppelt ingrediënten daarna zelf aan NEVO-producten; alleen die productgegevens bepalen de berekende voedingswaarden.
 - Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
+- In de lokale werkversie Google Health koppelen om dagelijkse stappen van een gekoppelde Fitbit op te halen. Een synchronisatie vervangt de handmatige stappenwaarde van dezelfde dag en laat overige daggegevens staan. De Firebase-functies, Google OAuth-configuratie en secrets moeten nog worden ingesteld en gepubliceerd voordat dit beschikbaar is op GitHub Pages.
+- Firebase Hosting bevat lokaal ook een openbare OAuth-informatiepagina, privacyverklaring en een route voor de Google OAuth-terugkeer. Deze worden samen met de functies gepubliceerd wanneer de Google Health-koppeling wordt geactiveerd.
 - Voortgang, trends en een eenvoudige voorspelling tonen.
 - Gegevens exporteren naar PDF, Excel of een JSON-back-up en gegevens importeren.
 - Als webapp installeren en basisbestanden via een service worker cachen.
@@ -30,6 +32,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
 - `functions/index.js` — beveiligde Firebase-functie voor AI-receptconcepten; de OpenAI-sleutel wordt alleen via Secret Manager gelezen.
+- `functions/googleHealth.js` — Google Health OAuth-koppeling, versleutelde tokenopslag, handmatige en geplande stappensynchronisatie.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
 - `src/recipes.js` — recepten, voedingsmiddelen, NEVO-import, voedingsberekening, receptfoto's en receptregistraties per dag.
@@ -39,6 +42,8 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `sw.js` — service worker voor netwerk- en cachegedrag.
 - `docs/firebase-opslagregels.md` — Firebase Storage-regels voor de NEVO-dataset en receptfoto's.
 - `docs/spraakrecepten-instellen.md` — eenmalige installatie, gebruik en privacy-informatie voor spraak en AI-receptconcepten.
+- `docs/google-health-instellen.md` — Google Cloud OAuth, Firebase secrets en publicatie van automatische stappensynchronisatie.
+- `oauth-home.html` en `privacy.html` — openbare informatiepagina en privacyverklaring voor de Google OAuth-configuratie; controleer de privacytekst voordat deze wordt gepubliceerd.
 
 ## Recepten en NEVO installeren
 

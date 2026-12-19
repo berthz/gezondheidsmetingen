@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="index,follow">
+    <title>Privacyverklaring · Gezondheidsmetingen</title>
+    <style>
+        :root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#172b4d;background:#f4f7fb}*{box-sizing:border-box}body{margin:0;padding:40px 18px}.card{max-width:820px;margin:auto;background:#fff;border:1px solid #dce4ee;border-radius:18px;padding:clamp(22px,5vw,46px);box-shadow:0 6px 24px #1b2f4c10}h1{font-size:clamp(28px,5vw,40px);letter-spacing:-.035em}h2{margin-top:30px;font-size:20px}p,li{line-height:1.7;color:#52647d}a{color:#205eb9}.date{font-size:13px;color:#66758a}
+    </style>
+</head>
+<body>
+    <main class="card">
+        <p><a href="oauth-home.html">← Gezondheidsmetingen</a></p>
+        <h1>Privacyverklaring</h1>
+        <p class="date">Laatst bijgewerkt: 19 december 2026</p>
+        <p>Deze verklaring beschrijft welke gegevens de persoonlijke webapp Gezondheidsmetingen verwerkt, waarom dat gebeurt en hoe je de koppelingen beheert. De app wordt beheerd door Bert Huizenga. Vragen of verzoeken: <a href="mailto:berthz@gmail.com">berthz@gmail.com</a>.</p>
+
+        <h2>Gegevens die de app verwerkt</h2>
+        <ul>
+            <li><strong>Accountgegevens:</strong> Google-aanmelding via Firebase Authentication om jouw account te herkennen.</li>
+            <li><strong>Gezondheids- en daggegevens:</strong> lichaamsmetingen, doelen, dagelijkse kcal en macro’s, stappen, sport, recepten en eigen voedingsmiddelen die je zelf invoert.</li>
+            <li><strong>Receptafbeeldingen en bestanden:</strong> afbeeldingen bij recepten en de NEVO-productlijst die je zelf installeert.</li>
+            <li><strong>Google Health-stappen:</strong> als je de koppeling inschakelt, leest de app dagelijkse stappentotalen met alleen-lezen toegang tot activiteit- en fitnessgegevens. De stappen worden aan jouw dagregistratie toegevoegd. Een synchronisatie vervangt de handmatig ingevoerde stappen van die dag; andere daggegevens blijven behouden.</li>
+            <li><strong>Recepttekst voor AI:</strong> als je een recepttekst laat omzetten naar een receptconcept, wordt alleen die tekst via Firebase Functions naar de OpenAI API gestuurd. Google Health-gegevens worden niet naar OpenAI gestuurd.</li>
+        </ul>
+
+        <h2>Waarvoor de gegevens worden gebruikt</h2>
+        <p>De app gebruikt deze gegevens om jouw eigen meetgeschiedenis, dagoverzicht, grafieken, voedingsberekeningen en recepten te tonen. Google Health-stappen worden alleen gebruikt om je stappen en de bijbehorende activiteitsschatting in de app bij te werken. De gegevens worden niet verkocht en Google Health-gegevens worden niet gebruikt voor advertenties.</p>
+
+        <h2>Opslag en beveiliging</h2>
+        <p>De gegevens worden per Firebase-account opgeslagen in Firebase Realtime Database en Firebase Storage van Google. De Google Health-verversingstoken wordt door de server versleuteld voordat deze wordt opgeslagen; de versleutelingssleutel staat apart in Google Cloud Secret Manager. De browser kan de productlijst lokaal cachen zodat zoeken sneller werkt.</p>
+        <p>Wanneer je een AI-receptconcept aanvraagt, verwerkt OpenAI de ingezonden recepttekst om het concept te maken. De gegevensverwerking door Google/Firebase en OpenAI valt daarnaast onder hun eigen voorwaarden en privacyinformatie.</p>
+
+        <h2>Bewaren, verwijderen en koppeling verbreken</h2>
+        <p>Je gegevens blijven in jouw account staan totdat je ze in de app verwijdert of om verwijdering vraagt. Het verbreken van Google Health trekt de opgeslagen toestemmingstoken in en stopt nieuwe synchronisaties. Stappen die eerder naar je dagregistraties zijn gekopieerd, blijven staan totdat je die daggegevens verwijdert.</p>
+        <p>Je kunt meetregels, dagregistraties en recepten in de app verwijderen. Voor een verzoek over overige accountgegevens kun je mailen naar <a href="mailto:berthz@gmail.com">berthz@gmail.com</a>.</p>
+
+        <h2>Externe diensten</h2>
+        <ul>
+            <li><a href="https://policies.google.com/privacy" rel="noreferrer">Google Privacybeleid</a> — Google-aanmelding, Firebase-hosting/opslag en, als je toestemming geeft, Google Health.</li>
+            <li><a href="https://openai.com/policies/privacy-policy/" rel="noreferrer">OpenAI Privacybeleid</a> — alleen wanneer je de AI-functie voor recepttekst gebruikt.</li>
+        </ul>
+
+        <h2>Jouw keuzes</h2>
+        <p>Google Health is optioneel. Je kunt de koppeling in de instellingen van de app beheren of verbreken. Je kunt ook besluiten de AI-functie niet te gebruiken. Voor vragen of verwijderverzoeken kun je contact opnemen via <a href="mailto:berthz@gmail.com">berthz@gmail.com</a>.</p>
+
+        <p><a href="oauth-home.html">Terug naar Gezondheidsmetingen</a></p>
+    </main>
+</body>
+</html>

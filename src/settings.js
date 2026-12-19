@@ -1,11 +1,146 @@
 import { state } from "./state.js";
-import { db } from "./firebase.js";
+import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
 import { formatDatum } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 let successMessageTimeout = null;
+let googleHealthControlsInitialized = false;
+
+function callableErrorMessage(error){
+    if(error?.code === "functions/unauthenticated") return "Log in om Google Health te gebruiken.";
+    if(error?.code === "functions/not-found" || error?.code === "functions/unavailable") return "De Google Health-koppeling is nog niet op Firebase gepubliceerd.";
+    return error?.message || "Er ging iets mis. Probeer het opnieuw.";
+}
+
+function setGoogleHealthStatus(message, kind = ""){
+    const status = document.getElementById("googleHealthStatus");
+    if(!status) return;
+    status.textContent = message;
+    status.dataset.kind = kind;
+}
+
+function formatGoogleHealthDate(value){
+    if(!value) return "";
+    const date = new Date(value);
+    if(Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("nl-NL", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function setGoogleHealthButtons(connected, busy = false){
+    const connect = document.getElementById("googleHealthConnectBtn");
+    const sync = document.getElementById("googleHealthSyncBtn");
+    const disconnect = document.getElementById("googleHealthDisconnectBtn");
+    connect.hidden = false;
+    connect.textContent = connected ? "Opnieuw verbinden" : "Verbind Google Health";
+    sync.hidden = !connected;
+    disconnect.hidden = !connected;
+    for(const button of [connect, sync, disconnect]) button.disabled = busy;
+}
+
+export async function updateGoogleHealthConnectionUI(){
+    const userId = state.currentUser?.uid;
+    if(!userId){
+        setGoogleHealthButtons(false);
+        setGoogleHealthStatus("Log in om Google Health te koppelen.");
+        return;
+    }
+
+    setGoogleHealthStatus("Verbindingsstatus wordt geladen…");
+    try {
+        const getStatus = httpsCallable(functions, "getGoogleHealthConnectionStatus");
+        const { data } = await getStatus();
+        if(state.currentUser?.uid !== userId) return;
+        setGoogleHealthButtons(Boolean(data.connected));
+        if(!data.connected){
+            setGoogleHealthStatus("Nog niet verbonden. Verbind je Google-account dat met Fitbit is gekoppeld.");
+        } else if(data.lastSyncError){
+            setGoogleHealthStatus(`Verbonden. Laatste fout: ${data.lastSyncError}`, "error");
+        } else if(data.lastSyncAt){
+            const steps = Number.isFinite(Number(data.lastSyncedSteps)) ? ` · ${Number(data.lastSyncedSteps).toLocaleString("nl-NL")} stappen` : "";
+            setGoogleHealthStatus(`Verbonden · laatst bijgewerkt ${formatGoogleHealthDate(data.lastSyncAt)}${steps}.`, "success");
+        } else {
+            setGoogleHealthStatus("Verbonden. Er is nog geen synchronisatie uitgevoerd.", "success");
+        }
+    } catch(error){
+        setGoogleHealthButtons(false);
+        setGoogleHealthStatus(`Kan de verbindingsstatus niet ophalen: ${callableErrorMessage(error)}`, "error");
+    }
+}
+
+export function initializeGoogleHealthControls(){
+    if(googleHealthControlsInitialized) return;
+    googleHealthControlsInitialized = true;
+
+    document.getElementById("googleHealthConnectBtn")?.addEventListener("click", async event => {
+        const button = event.currentTarget;
+        setGoogleHealthButtons(false, true);
+        setGoogleHealthStatus("Google Health wordt geopend…");
+        try {
+            const startConnection = httpsCallable(functions, "startGoogleHealthConnection");
+            const returnUrl = `${window.location.origin}${window.location.pathname}`;
+            const { data } = await startConnection({ returnUrl });
+            window.location.assign(data.authUrl);
+        } catch(error){
+            setGoogleHealthStatus(`Koppelen is niet gelukt: ${callableErrorMessage(error)}`, "error");
+            setGoogleHealthButtons(false);
+            button.disabled = false;
+        }
+    });
+
+    document.getElementById("googleHealthSyncBtn")?.addEventListener("click", async event => {
+        const button = event.currentTarget;
+        setGoogleHealthButtons(true, true);
+        setGoogleHealthStatus("Stappen van vandaag en gisteren worden opgehaald…");
+        try {
+            const sync = httpsCallable(functions, "syncGoogleHealthStepsNow", { timeout: 100000 });
+            const { data } = await sync();
+            const updated = (data.results || []).filter(item => item.updated);
+            const skipped = (data.results || []).filter(item => !item.updated);
+            const failed = skipped.some(item => item.reason === "sync-failed");
+            await updateGoogleHealthConnectionUI();
+            if(updated.length){
+                const summary = updated.map(item => `${Number(item.steps).toLocaleString("nl-NL")} stappen op ${formatDatum(item.date)}`).join("; ");
+                setGoogleHealthStatus(`Synchronisatie klaar: ${summary}.${failed ? " Een andere datum kon niet worden bijgewerkt; probeer opnieuw." : " Deze waarden vervangen eventuele handmatige stappen."}`, failed ? "error" : "success");
+            } else if(skipped.some(item => item.reason === "not-connected")){
+                setGoogleHealthStatus("Er is geen actieve Google Health-koppeling. Verbind opnieuw.", "error");
+            } else {
+                setGoogleHealthStatus(failed ? "Synchroniseren is mislukt. Probeer opnieuw of verbind Google Health opnieuw." : "Google Health heeft nog geen stappentotalen voor vandaag of gisteren. Probeer het later opnieuw.", failed ? "error" : "");
+            }
+        } catch(error){
+            setGoogleHealthStatus(`Synchroniseren is niet gelukt: ${callableErrorMessage(error)}`, "error");
+        } finally {
+            button.disabled = false;
+            document.getElementById("googleHealthDisconnectBtn").disabled = false;
+        }
+    });
+
+    document.getElementById("googleHealthDisconnectBtn")?.addEventListener("click", async () => {
+        if(!confirm("Google Health ontkoppelen? Automatisch ophalen van stappen stopt.")) return;
+        setGoogleHealthButtons(true, true);
+        setGoogleHealthStatus("Google Health wordt ontkoppeld…");
+        try {
+            await httpsCallable(functions, "disconnectGoogleHealth")();
+            setGoogleHealthButtons(false);
+            setGoogleHealthStatus("Google Health is ontkoppeld. Eerder opgeslagen dagtotalen blijven staan.");
+        } catch(error){
+            setGoogleHealthStatus(`Ontkoppelen is niet gelukt: ${callableErrorMessage(error)}`, "error");
+            await updateGoogleHealthConnectionUI();
+        }
+    });
+
+    const result = new URLSearchParams(window.location.search).get("googleHealth");
+    if(result){
+        const message = result === "connected" ? "Google Health is gekoppeld." : result === "cancelled" ? "De koppeling is geannuleerd." : "Koppelen is niet gelukt. Controleer de Google Health-instellingen en probeer opnieuw.";
+        setGoogleHealthStatus(message, result === "connected" ? "success" : result === "failed" ? "error" : "");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("googleHealth");
+        window.history.replaceState({}, "", url);
+        updateGoogleHealthConnectionUI();
+    }
+}
 
 function getNonNegativeNumber(value, fallback){
     if(value === null || value === undefined || value === "") return fallback;

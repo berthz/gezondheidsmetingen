@@ -2,11 +2,12 @@ import { velden, labels } from "./domain.js";
 import { toonLijst, toonTabel } from "./measurements.js";
 import { updateDoelUI, toonDagTabel, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
 import { tekenGrafiek } from "./charts.js";
-import { updateInstellingenUI } from "./settings.js";
+import { updateInstellingenUI, initializeGoogleHealthControls, updateGoogleHealthConnectionUI } from "./settings.js";
 import { updateDashboard } from "./dashboard.js";
 import { state } from "./state.js";
 
 export function initializeUI() {
+initializeGoogleHealthControls();
 const metingZoeken = document.getElementById("metingZoeken");
 const metingJaar = document.getElementById("metingJaar");
 metingZoeken.addEventListener("input", () => {
@@ -141,6 +142,7 @@ export function showTab(tab){
 
     if(tab === "instellingen"){
         updateInstellingenUI();
+        updateGoogleHealthConnectionUI();
     }
 
 	// 🔥 mobile nav active state

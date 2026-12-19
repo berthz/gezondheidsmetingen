@@ -420,6 +420,21 @@
         </div>
     </div>
 
+    <div class="card settings-card google-health-card">
+        <div class="section-heading">
+            <div><h3>Stappen automatisch ophalen</h3><p>Verbind Google Health met je Fitbit Charge 6.</p></div>
+            <i data-lucide="footprints" aria-hidden="true"></i>
+        </div>
+        <p>Je Fitbit synchroniseert eerst met Google Health op je Android-telefoon. Daarna kan deze app je dagtotalen ophalen. Een opgehaald totaal vervangt het handmatig ingevoerde aantal stappen van die datum; je voeding en overige daggegevens blijven staan.</p>
+        <p id="googleHealthStatus" class="settings-note" role="status" aria-live="polite">Verbindingsstatus wordt geladen…</p>
+        <div class="google-health-actions">
+            <button class="primary" id="googleHealthConnectBtn" type="button">Verbind Google Health</button>
+            <button class="secondary" id="googleHealthSyncBtn" type="button" hidden>Nu synchroniseren</button>
+            <button class="secondary danger-outline" id="googleHealthDisconnectBtn" type="button" hidden>Verbinding verbreken</button>
+        </div>
+        <p class="settings-note">Automatisch ophalen staat gepland om 23:55 en wordt de volgende ochtend om 03:15 nogmaals bijgewerkt. Je kunt ook zelf synchroniseren.</p>
+    </div>
+
     <div class="card settings-card">
         <h3>Verbruik door sport</h3>
         <p>Deze standaardwaarde wordt gebruikt voor nieuwe dagregistraties waarop je sport aanvinkt.</p>

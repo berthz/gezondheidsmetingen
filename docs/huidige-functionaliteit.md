@@ -77,6 +77,7 @@ Dit document beschrijft het gedrag dat in de huidige code van de app is aangetro
 - Een dagregistratie bewaart de gebruikte instellingen, zodat latere wijzigingen alleen nieuwe registraties beïnvloeden. Oudere registraties zonder opgeslagen instellingen tonen een uitleg dat de uitsplitsing uit het opgeslagen totaal is afgeleid.
 - De resultaatcel toont de opbouw van de berekening. De info-knop legt de basisbehoefte, stap- en sportinschatting, het totaal en de betekenis van het resultaat uit.
 - Per datum wordt één dagrecord bijgehouden. Dagoverzicht en voortgang hebben paginering van tien regels.
+- De lokale werkversie bevat een Google Health-koppeling voor stappen, inclusief handmatig ophalen van vandaag en gisteren en geplande synchronisaties om 23:55 en 03:15. Een opgehaald dagtotaal vervangt handmatig ingevoerde stappen en herberekent het verbruik met behoud van overige velden. Dit wordt pas actief nadat Google OAuth en Firebase secrets zijn ingesteld, de Functions zijn gepubliceerd en de webapp is gepubliceerd.
 - Het doeloverzicht toont voortgang, een cumulatieve trend, eenvoudige inzichten en een voorspelling wanneer er voldoende dagdata is.
 - Daggegevens kunnen worden bewerkt of na bevestiging verwijderd.
 
