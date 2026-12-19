@@ -1,87 +1,81 @@
 # Wensenlijst
 
-Ideeën voor toekomstige uitbreidingen. Dit document beschrijft gewenste mogelijkheden; het betekent niet dat ze al in de app bestaan.
-De W-nummers lopen door. Als een wens wordt verwijderd, hernummeren we de wensen erna zodat de lijst aansluitend blijft.
+Deze lijst bevat werk dat nog niet in de app zit. Afgeronde wensen staan onderaan als korte historie. De nummers van open wensen sluiten op elkaar aan; als wensen worden toegevoegd of afgerond, nummeren we de open lijst opnieuw.
 
-## W-01 — Recepten beheren
+## Open wensen
 
-- Recepten zelf in de app kunnen invoeren, bewaren, bewerken en verwijderen.
-- Recepten indelen in ontbijt, lunch en diner.
-- Ingrediënten zoeken in de Nederlandstalige RIVM-NEVO-voedingsmiddelentabel, met gewicht of eenheid en berekende kcal, koolhydraten, eiwitten en vetten per recept en per portie.
-- Ingrediënten uit een AI-receptconcept automatisch koppelen aan een eenduidige NEVO-match; bij meerdere mogelijke producten blijft een keuze nodig om verkeerde voedingswaarden te voorkomen.
-- Een niet gevonden ingrediënt direct vanuit de receptregel als eigen product kunnen opslaan met voedingswaarden per 100 gram of milliliter; het wordt daarna samen met NEVO doorzocht.
-- Stuks, milliliters, theelepels en eetlepels automatisch omrekenen naar de NEVO-basis met zichtbare, aanpasbare schattingen.
-- Afbeeldingen bij recepten kunnen bewaren en verkleinen om opslagruimte te besparen.
-- Een gegeten aantal porties aan een datum toevoegen zonder de handmatige kcal-invoer of andere recepten te overschrijven.
-- De NEVO-versie zichtbaar maken en een nieuwe officiële RIVM-dataset kunnen installeren.
-- Een URL naar een receptpagina of een filmpje met een recept kunnen invoeren.
-- AI de pagina of video laten analyseren, zodat ingrediënten en bereidingswijze worden herkend en als een eigen recept in de app worden opgeslagen.
+### W-01 — Recept overnemen van een website
 
-De wens is om zowel zelf recepten toe te voegen als recepten uit online bronnen over te nemen. Het gaat om een opgegeven URL; de app hoeft dus niet zelf het internet af te zoeken naar recepten.
+- Een URL naar een specifieke receptpagina invoeren.
+- AI haalt waar mogelijk titel, beschrijving, porties, bereidingstijd, ingrediënten en stappen uit de pagina.
+- De app toont eerst een controleerbaar concept. De gebruiker corrigeert de gegevens en koppelt ingrediënten aan NEVO of eigen producten voordat het recept wordt opgeslagen.
+- De bronlink blijft bij het recept zichtbaar. Als de site niet uitleesbaar is, geeft de app dat aan en kan de gebruiker de recepttekst zelf plakken.
 
-**Status:** recepten handmatig invoeren en beheren, de NEVO-productzoeker, voedingsberekeningen, receptfoto's, porties aan daginvoer toevoegen en spraak invoeren met een controleerbaar AI-receptconcept zijn geïmplementeerd en naar `main` gepusht. De Firebase-functie is ingesteld en gepubliceerd. Automatische koppeling van eenduidige AI-ingrediënten, aanpasbare eenheidsschattingen, eigen producten vanuit de receptregel, de portieberekening bij daginvoer, voedingswaarden per ingrediënt en mobiel spraakherkenningsgedrag zijn getest op laptop en mobiel en naar `main` gepusht. De NEVO-zoeklijst ververst na het laden; de Firebase Storage CORS-configuratie staat ingesteld voor GitHub Pages. Voor onduidelijke producten blijft een controle of eigen omrekening nodig; URL- en video-invoer blijven toekomstig werk.
+### W-02 — Recept uit een filmpje halen
 
-## W-02 — AI-afbeeldingen bij recepten
+- Een URL naar een receptvideo invoeren en waar mogelijk gesproken tekst en zichtbare bereidingsstappen laten analyseren.
+- De app maakt een concept met ingrediënten, hoeveelheden, stappen en onzekerheden die extra controle nodig hebben.
+- De gebruiker controleert het concept en de NEVO-koppelingen voordat het wordt opgeslagen.
 
-AI afbeeldingen laten genereren op basis van een recept:
+### W-03 — AI-afbeeldingen bij recepten
 
-- een afbeelding van het bereide eindresultaat;
-- afbeeldingen van de tussenstappen tijdens de bereiding.
+- Een afbeelding van het bereide gerecht laten genereren.
+- Optioneel afbeeldingen van belangrijke bereidingsstappen laten maken.
+- Afbeeldingen comprimeren voordat ze in Firebase Storage worden bewaard; duidelijk tonen welke afbeeldingen door AI zijn gemaakt.
 
-## W-03 — Eten inspreken en voedingswaarden analyseren
+### W-04 — Eten inspreken en voedingswaarden schatten
 
-Via een knop kunnen inspreken wat er is gegeten. De app zet de spraak om naar tekst en analyseert de maaltijd. De analyse moet een schatting geven van de kcal-inname en de hoeveelheid koolhydraten, zodat dit bij de voedingsregistratie kan worden gebruikt.
+- Via een microfoonknop inspreken wat er is gegeten; de spraak wordt tekst.
+- AI zet de tekst om in herkenbare producten en hoeveelheden en geeft een schatting van kcal, koolhydraten, eiwitten en vetten.
+- De gebruiker controleert of corrigeert producten en hoeveelheden voordat de registratie aan de dag wordt toegevoegd.
+- Schattingen duidelijk onderscheiden van berekende waarden uit NEVO of eigen productgegevens.
 
-## W-04 — Verdere refactoring en CSS-opschoning
+### W-05 — CSS opschonen en opdelen
 
-De bestaande code verder opschonen en beter onderhoudbaar maken, met volledig behoud van de huidige functionaliteit en uitstraling. De centrale stylesheet is inmiddels erg lang geworden en moet daarom ook worden gerefactord:
-
+- De centrale stylesheet is inmiddels ruim 3.200 regels lang.
 - CSS opdelen in logisch georganiseerde bestanden of modules, bijvoorbeeld per pagina of component.
-- Dubbele en verouderde stijlregels en onnodige overschrijvingen opsporen en opruimen.
-- De visuele vormgeving, responsiviteit en bestaande werking behouden.
-- Na elke stap controleren dat de relevante schermen er hetzelfde uit blijven zien.
+- Dubbele en verouderde regels en onnodige overschrijvingen opsporen en verwijderen.
+- De bestaande vormgeving, responsiviteit en werking behouden en na elke stap de relevante schermen controleren.
 
-**Status:** de eerdere JavaScript-refactorreeks is uitgevoerd en naar `main` gepusht. De CSS-opschoning en modularisering zijn nog niet uitgevoerd.
+### W-06 — Geautomatiseerde tests en controles bij wijzigingen
 
-## W-05 — Geautomatiseerde tests
+- Geautomatiseerde tests toevoegen voor belangrijke berekeningen, validatie en gegevensverwerking.
+- Een GitHub Actions-workflow instellen die relevante controles uitvoert bij een push en bij een pull request.
+- Een wijziging kan pas naar `main` worden samengevoegd als de controles slagen; de gebruiker beoordeelt de pull request.
 
-Geautomatiseerde tests toevoegen voor belangrijke functies en berekeningen. De tests moeten automatisch worden uitgevoerd bij iedere push naar GitHub, zodat fouten snel zichtbaar worden.
+### W-07 — Stappen automatisch ophalen
 
-## W-06 — Google Health-koppeling voor stappen
+- Een koppeling met de passende Google-gezondheidsdienst toevoegen om dagelijkse stappen op te halen.
+- Bij ontwerp bepalen hoe toestemming, ontbrekende dagen, tijdzones en dubbele synchronisaties worden afgehandeld.
+- De dienst en technische route kiezen op basis van de actuele ondersteuning op Android en eventuele andere gewenste apparaten.
 
-De app koppelen aan Google Health en automatisch het aantal stappen per dag ophalen en registreren.
+### W-08 — Veelgebruikte producten en maaltijden sneller registreren
 
-**Nog uit te werken bij ontwerp:** bepalen welke Google-dienst of gezondheidsgegevenskoppeling hiervoor wordt gebruikt, hoe toestemming wordt gevraagd en hoe dubbele of ontbrekende daggegevens worden behandeld.
+- Favorieten en recent gebruikte NEVO-producten en eigen producten tonen.
+- Veelgebruikte combinaties als een snelle maaltijd of vaste registratie kunnen bewaren.
+- Hoeveelheden en eenheden vooraf invullen, maar vóór opslaan laten controleren.
 
-## W-07 — Instellingen voor calorieaannames
+### W-09 — Weekplanning en boodschappenlijst
 
-Een aparte pagina of een instellingenknop bovenaan de app toevoegen om de aannames voor de bewegings- en calorieverbruiksberekening te beheren. De instellingen moeten ten minste bevatten:
+- Recepten aan dagen en maaltijdmomenten koppelen in een weekoverzicht.
+- Vanuit de planning een boodschappenlijst maken door ingrediënten en hoeveelheden samen te voegen.
+- Producten kunnen afvinken en de lijst op een telefoon prettig gebruiken.
 
-- het aantal kcal per stap;
-- de kcal-waarde voor een sportsessie, die nu op de pagina **Doelstellingen** staat.
+### W-10 — Toegankelijkheids- en gebruikscontrole
 
-Bij het uitwerken bekijken we ook welke persoonlijke gegevens of instellingen de schattingen verbeteren, zoals lichaamsgewicht en eventueel de bron of datum waarop een instelling is aangepast. De plek en vorm (eigen pagina of knop bovenaan) worden bij het ontwerp gekozen.
+- De belangrijkste schermen controleren op bediening met toetsenbord, duidelijke focus, labels voor schermlezers, contrast en voldoende grote tikvlakken.
+- De invoer en navigatie op kleine telefoons controleren, inclusief lange productnamen, foutmeldingen en lege toestanden.
+- Bevindingen omzetten in kleine verbeteringen zonder de bestaande visuele lijn te verliezen.
 
-**Status:** de instellingenpagina, de aanpasbare waarden en uitleg bij de resultaatberekening zijn geïmplementeerd en naar `main` gepusht.
+Prioriteiten en uitvoervolgorde zijn nog niet vastgesteld. Mijn eerste advies is W-06 op te pakken vóór grotere refactors of nieuwe AI-functies. Daarna zijn W-08 (sneller dagelijks registreren) en W-10 (toegankelijkheid en mobiel gebruik) logische verbeteringen voor dagelijks gebruik. W-01 en W-02 zijn grotere uitbreidingen; die vragen om broncontrole, duidelijke onzekerheidsmeldingen en een bevestigingsstap.
 
-## W-08 — Modernere vormgeving
+## Afgerond en al beschikbaar
 
-De HTML-structuur en CSS van de app vernieuwen voor een modernere, samenhangende uitstraling. Daarbij blijft de bestaande functionaliteit behouden en blijft de app prettig bruikbaar op verschillende schermformaten.
+- **Recepten en NEVO:** recepten aanmaken, bekijken, bewerken en verwijderen; NEVO-producten zoeken en eigen voedingsmiddelen opslaan; voedingswaarden per ingrediënt, per portie en voor het volledige gerecht berekenen; een gegeten aantal porties naar verhouding aan een dag toevoegen; receptafbeeldingen opslaan.
+- **Spraak voor receptconcepten:** een recept inspreken of typen en daar via de beveiligde Firebase-functie een controleerbaar AI-concept van laten maken. Ingrediënten moeten daarna in de editor aan NEVO of eigen producten worden gekoppeld. Dit is iets anders dan W-04, dat gaat over inspreken wat al gegeten is.
+- **Dagelijkse macro’s en instellingen:** handmatige kcal en macro’s registreren, receptwaarden erbij optellen, dagrichtwaarden instellen en resultaten in het dagoverzicht en dashboard tonen.
+- **Calorie-instellingen:** kcal per stap en per sportsessie beheren, met uitleg bij de berekening.
+- **Vormgeving:** de pagina’s Metingen, Analyse en Doelstelling en de PDF-export zijn vernieuwd voor desktop en mobiel.
+- **Eerdere JavaScript-refactor:** de eerste opschoning en opsplitsing van JavaScript in modules is uitgevoerd. W-05 gaat specifiek over de nog niet uitgevoerde CSS-opschoning.
 
-**Status:** Metingen, Analyse en Doelstelling zijn vernieuwd en staan op `main`. De doelpagina heeft bovenaan doelinstelling en dagelijkse invoer, daaronder het compacte dagoverzicht en onderaan voortgangskaarten met inzichten naast de trendgrafiek. De kleuren sluiten aan op de blauwe vormgeving van Metingen en Analyse, met teal als accent. De PDF-export heeft twee paginabrede meettabellen, grafieken met waardelabels bij individuele meetpunten en een vernieuwd weekoverzicht.
-
-## Nog uit te werken bij ontwerp
-
-Bij het uitwerken van deze wensen bepalen we onder andere hoe de gebruiker AI-herkende receptinformatie kan controleren of corrigeren. Bij URL's kan ook blijken dat een website of video niet rechtstreeks uitleesbaar is; dat moet de app dan duidelijk melden.
-
-## W-09 — Dagelijkse macro-inname bijhouden
-
-- Koolhydraten, eiwitten en vetten in grammen tonen in het dagoverzicht en de dashboardkaart.
-- Receptregistraties automatisch optellen bij handmatige voedingsinvoer.
-- De mogelijkheid bieden om macro’s van handmatig geregistreerd eten in te voeren.
-- De dagelijkse inname per macro vergelijken met instelbare persoonlijke richtwaarden en laten zien wanneer een richtwaarde is overschreden.
-- Duidelijk aangeven wanneer oudere of handmatige registraties onvolledig zijn; ontbrekende voedingswaarden niet automatisch schatten.
-
-**Status:** handmatige macro-invoer, optelling van receptmacro’s, instelbare dagrichtwaarden (startwaarden: 275 g koolhydraten, 130 g eiwitten en 75 g vetten) en de vier dagresultaten in het dagoverzicht en dashboard zijn geïmplementeerd en naar `main` gepusht. Groen betekent binnen de richtwaarde of een kcal-tekort, rood betekent een overschrijding of kcal-overschot en oranje betekent ontbrekende/onvolledige gegevens. Bij gedeeltelijke invoer blijft het bekende deel zichtbaar; ontbrekende waarden worden niet als nul geschat.
-
-Prioriteiten en volgorde zijn nog niet vastgesteld.
+Deze afgeronde onderdelen zijn volgens de projectgeschiedenis naar `main` gepusht. Zie ook [huidige-functionaliteit.md](huidige-functionaliteit.md) en [README.md](../README.md).
