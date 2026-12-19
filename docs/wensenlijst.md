@@ -55,11 +55,16 @@ Deze lijst bevat werk dat nog niet in de app zit. Afgeronde wensen staan onderaa
 - Veelgebruikte combinaties als een snelle maaltijd of vaste registratie kunnen bewaren.
 - Hoeveelheden en eenheden vooraf invullen, maar vóór opslaan laten controleren.
 
-### W-09 — Weekplanning en boodschappenlijst
+### W-09 — AI-weekmenu, meal prepping en boodschappenlijst
 
-- Recepten aan dagen en maaltijdmomenten koppelen in een weekoverzicht.
-- Vanuit de planning een boodschappenlijst maken door ingrediënten en hoeveelheden samen te voegen.
-- Producten kunnen afvinken en de lijst op een telefoon prettig gebruiken.
+- Een AI-assistent stelt een weekmenu voor op basis van ingestelde voorkeuren, gerechten die je lekker vindt of vermijdt, gewenste porties, beschikbare tijd en eventuele kcal- en macrodoelen. Allergieën en dieetwensen moeten als harde randvoorwaarden worden behandeld.
+- Het voorstel toont per dag en maaltijd het recept, de porties en de berekende voedingswaarden. Jij kunt gerechten vervangen of het menu aanpassen voordat je het bewaart.
+- Recepten aan dagen en maaltijdmomenten koppelen in een weekoverzicht. Porties en hoeveelheden worden aangepast aan het aantal eters en de gekozen planning.
+- Een meal-prep-plan maken voor een gekozen kookdag, bijvoorbeeld zaterdag of zondag. Het plan groepeert voorbereidingen en kookstappen, geeft een logische volgorde en schat de benodigde totale voorbereidingstijd.
+- Per recept aangeven wat vooraf kan worden bereid en wat geschikt is om in te vriezen. Ingevroren porties kunnen met datum en aantal worden bijgehouden, zodat ze later aan een maaltijd kunnen worden toegewezen.
+- Vanuit het goedgekeurde menu en de meal-prep-planning één boodschappenlijst maken door dezelfde ingrediënten samen te voegen en hoeveelheden op te tellen. Reeds aanwezige voorraad kan later van de benodigde hoeveelheid worden afgetrokken.
+- Producten op de lijst kunnen afvinken en de weekplanning, kookvolgorde en boodschappenlijst prettig op een telefoon gebruiken.
+- De AI toont eerst een voorstel en voert geen wijzigingen in de weekplanning of boodschappenlijst door zonder jouw bevestiging.
 
 ### W-10 — Toegankelijkheids- en gebruikscontrole
 
