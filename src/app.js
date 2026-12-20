@@ -6,9 +6,9 @@ import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
-import { updateInstellingenUI, updateGoogleHealthConnectionUI } from "./settings.js";
+import { updateInstellingenUI, updateGoogleHealthConnectionUI, initializeFoodProfileControls, updateFoodProfileUI } from "./settings.js";
 import { updateDashboard, wisDashboard } from "./dashboard.js";
-import { initializeRecipesUI, startRecipeData, stopRecipeData } from "./recipes.js";
+import { initializeRecipesUI, startRecipeData, stopRecipeData, updateRecipeTasteUI } from "./recipes.js";
 import { initializeDailyFoodUI } from "./dailyFood.js";
 import { initializeDayFoodManager } from "./dayFoodManager.js";
 import "./exports.js";
@@ -93,6 +93,8 @@ onAuthStateChanged(auth, (user) => {
             if (state.currentUser?.uid !== user.uid) return;
             state.instellingenData = snapshot.val() || {};
             updateInstellingenUI();
+            updateFoodProfileUI();
+            updateRecipeTasteUI();
             updateDoelUI();
             toonDagTabel();
         }, (error) => {
@@ -137,6 +139,8 @@ onAuthStateChanged(auth, (user) => {
         state.trendChart = null;
         wisDashboard();
         wisMetingGrafiek();
+        updateFoodProfileUI();
+        updateRecipeTasteUI();
         document.getElementById("userInfo").innerText = "";
         document.getElementById("loginBtn").style.display = "inline-block";
         document.getElementById("logoutBtn").style.display = "none";
@@ -224,6 +228,7 @@ lucide.createIcons();
 window.addEventListener("load", () => {
     initializeUI();
     initializeRecipesUI();
+    initializeFoodProfileControls();
     initializeDailyFoodUI();
     initializeDayFoodManager();
 }, { once: true });

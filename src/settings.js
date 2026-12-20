@@ -8,6 +8,440 @@ import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/fireba
 
 let successMessageTimeout = null;
 let googleHealthControlsInitialized = false;
+let foodProfileControlsInitialized = false;
+let foodProfileDirty = false;
+let foodProfileDraftUserId = "";
+let foodProfileReferencesDraft = [];
+const foodProfileGroups = [
+    "Aardappelen en knolgewassen", "Bessen", "Brood", "Eieren", "Fruit", "Gevogelte", "Granen", "Groenten", "Kaas", "Kruiden en specerijen", "Mager vlees", "Noten", "Oliën en vetten", "Paddenstoelen", "Pasta en noedels", "Peulvruchten", "Pinda's", "Rijst", "Rood vlees", "Schaaldieren en weekdieren", "Sauzen en dressings", "Snacks en fastfood", "Soja en tofu", "Suiker en zoetigheden", "Varkensvlees", "Vis", "Vlees", "Vleesvervangers", "Vleeswaren", "Volkoren producten", "Zuivel"
+];
+const foodProfileCuisines = [
+    ["Amerikaans", "Hamburgers, spareribs van de barbecue, mac and cheese"],
+    ["Chinees", "Dumplings, gebakken rijst, zoetzure kip"],
+    ["Frans", "Quiche Lorraine, ratatouille, coq au vin"],
+    ["Grieks", "Moussaka, souvlaki, Griekse salade"],
+    ["Indiaas", "Curry, tikka masala, dal"],
+    ["Indonesisch", "Nasi goreng, saté, rendang"],
+    ["Italiaans", "Pasta, pizza, risotto"],
+    ["Japans", "Sushi, ramen, teriyaki"],
+    ["Mediterraans", "Hummus, gegrilde groenten, Griekse salade"],
+    ["Mexicaans", "Taco’s, enchilada’s, guacamole"],
+    ["Midden-Oosters", "Falafel, shoarma, tabouleh"],
+    ["Nederlands", "Stamppot, erwtensoep, bitterballen"],
+    ["Spaans", "Paella, tortilla española, tapas"],
+    ["Surinaams", "Roti, pom, saoto"],
+    ["Thais", "Pad thai, groene curry, tom yum"],
+    ["Turks", "Döner, köfte, pide"]
+];
+const ingredientSuggestionsByGroup = {
+    "Aardappelen en knolgewassen": ["Zoete aardappel", "Pastinaak", "Rode biet", "Wortel", "Knolselderij", "Koolraap", "Radijs"],
+    "Bessen": ["Blauwe bes", "Framboos", "Braam", "Aardbei", "Rode bes", "Cranberry", "Aalbes"],
+    "Brood": ["Volkoren wrap", "Pitabrood", "Roggebrood", "Speltbrood", "Zuurdesembrood", "Meergranenbrood", "Ciabatta"],
+    "Eieren": ["Gekookt ei", "Omelet", "Ei uit de oven", "Roerei", "Gepocheerd ei", "Eiwit"],
+    "Fruit": ["Peer", "Kiwi", "Mango", "Sinaasappel", "Druiven", "Perzik", "Ananas", "Meloen"],
+    "Gevogelte": ["Kalkoenfilet", "Kippendij", "Kipgehakt", "Eendenborst", "Kalkoengehakt", "Kipdrumstick"],
+    "Granen": ["Quinoa", "Bulgur", "Couscous", "Gerst", "Boekweit", "Gierst", "Spelt"],
+    "Groenten": ["Courgette", "Spinazie", "Bloemkool", "Broccoli", "Paprika", "Komkommer", "Aubergine", "Sperziebonen", "Witlof", "Asperges", "Spruitjes"],
+    "Kaas": ["Feta", "Mozzarella", "Ricotta", "Parmezaanse kaas", "Geitenkaas", "Cheddar", "Hüttenkäse", "Brie", "Blauwe kaas"],
+    "Kruiden en specerijen": ["Basilicum", "Komijn", "Oregano", "Koriander", "Tijm", "Rozemarijn", "Kurkuma", "Kerriepoeder", "Gember"],
+    "Mager vlees": ["Biefstuk", "Mager rundergehakt", "Varkenshaas", "Rosbief", "Kalfslapje", "Hertenbiefstuk"],
+    "Noten": ["Amandelen", "Walnoten", "Cashewnoten", "Pistachenoten", "Hazelnoten", "Pecannoten", "Paranoten"],
+    "Oliën en vetten": ["Olijfolie", "Sesamolie", "Avocado", "Koolzaadolie", "Lijnzaadolie", "Kokosolie"],
+    "Paddenstoelen": ["Champignons", "Shiitake", "Oesterzwammen", "Portobello", "Kastanjechampignons", "Enoki", "Cantharellen", "Eekhoorntjesbrood"],
+    "Pasta en noedels": ["Volkoren pasta", "Penne", "Rijstnoedels", "Spaghetti", "Fusilli", "Lasagnebladen", "Udonnoedels", "Soba"],
+    "Peulvruchten": ["Kikkererwten", "Linzen", "Kidneybonen", "Zwarte bonen", "Witte bonen", "Spliterwten", "Tuinbonen"],
+    "Pinda's": ["Pindakaas", "Ongezouten pinda's", "Pindasaus", "Geroosterde pinda's"],
+    "Rijst": ["Zilvervliesrijst", "Basmati rijst", "Jasmijnrijst", "Pandanrijst", "Wilde rijst", "Rode rijst", "Zwarte rijst", "Risottorijst", "Parboiled rijst"],
+    "Rood vlees": ["Runderreepjes", "Lamsvlees", "Biefstuk", "Rosbief", "Runderstoofvlees", "Hertenbiefstuk"],
+    "Schaaldieren en weekdieren": ["Garnalen", "Mosselen", "Inktvis", "Oesters", "Krab", "Kreeft", "Kokkels", "Sint-jakobsschelpen", "Octopus", "Langoustines"],
+    "Sauzen en dressings": ["Pesto", "Yoghurtdressing", "Tomatensaus", "Tahinsaus", "Mosterddressing", "Salsa", "Satésaus", "Tzatziki"],
+    "Snacks en fastfood": ["Popcorn", "Rijstwafels", "Hummus", "Nacho's", "Pretzels", "Groentechips", "Falafel"],
+    "Soja en tofu": ["Tofu", "Edamame", "Tempeh", "Gerookte tofu", "Zijden tofu", "Miso", "Sojayoghurt", "Sojabonen"],
+    "Suiker en zoetigheden": ["Pure chocolade", "Dadels", "Honing", "Ahornsiroop", "Rozijnen", "Gedroogde abrikozen", "Melkchocolade"],
+    "Varkensvlees": ["Varkenshaas", "Ham", "Mager varkensgehakt", "Speklap", "Varkensfilet", "Procureur"],
+    "Vis": ["Zalm", "Tonijn", "Kabeljauw", "Makreel", "Haring", "Forel", "Sardines", "Schol", "Heek", "Zeebaars", "Ansjovis", "Pangasius", "Heilbot", "Rog", "Tarbot"],
+    "Volkoren producten": ["Havermout", "Volkoren crackers", "Volkoren couscous", "Havervlokken", "Volkoren beschuit", "Volkoren ontbijtgranen"],
+    "Vlees": ["Rundergehakt", "Kipfilet", "Varkenshaas", "Lamsvlees", "Kalkoenfilet", "Rosbief"],
+    "Vleesvervangers": ["Falafel", "Vegetarische burger", "Seitan", "Vegetarische balletjes", "Quorn", "Vegaburger op basis van soja"],
+    "Vleeswaren": ["Kipfilet beleg", "Rosbief", "Achterham", "Kalkoenfilet beleg", "Filet americain", "Salami"],
+    "Zuivel": ["Griekse yoghurt", "Skyr", "Cottage cheese", "Melk", "Kefir", "Kwark", "Yoghurt", "Roomkaas"]
+};
+let lastIngredientPreferenceInput = "profileLikedIngredients";
+
+function addPaletteIngredient(inputId, ingredient) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const current = profileList(input.value);
+    if (current.some(item => item.toLocaleLowerCase("nl-NL") === ingredient.toLocaleLowerCase("nl-NL"))) {
+        setFoodProfileStatus(`${ingredient} staat al in dit voorkeurenveld.`);
+        refreshFoodProfileIngredientPalette();
+        return;
+    }
+    input.value = [...current, ingredient].join(", ");
+    foodProfileDirty = true;
+    setFoodProfileStatus(`${ingredient} toegevoegd. Sla je smaakprofiel op om dit te bewaren.`);
+    refreshFoodProfileIngredientPalette();
+}
+
+function refreshFoodProfileIngredientPalette() {
+    const list = document.getElementById("foodProfileIngredientList");
+    if (!list) return;
+    const assigned = new Set(["profileLikedIngredients", "profileDislikedIngredients", "profileExcludedIngredients"]
+        .flatMap(id => profileList(document.getElementById(id)?.value))
+        .map(item => item.toLocaleLowerCase("nl-NL")));
+    const query = document.getElementById("foodProfilePaletteSearch")?.value.trim().toLocaleLowerCase("nl-NL") || "";
+    const chips = [...list.querySelectorAll(".food-profile-ingredient-chip")];
+    const availableCount = chips.reduce((count, chip) => {
+        const alreadyAssigned = assigned.has(chip.dataset.ingredient.toLocaleLowerCase("nl-NL"));
+        const matchesSearch = !query || chip.textContent.toLocaleLowerCase("nl-NL").includes(query);
+        chip.hidden = alreadyAssigned || !matchesSearch;
+        chip.setAttribute("aria-hidden", String(chip.hidden));
+        return count + Number(!chip.hidden);
+    }, 0);
+    const count = document.getElementById("foodProfilePaletteCount");
+    if (count) count.textContent = query ? `${availableCount} gevonden` : `${availableCount} beschikbaar`;
+}
+
+function initializeFoodProfileIngredientPalette() {
+    const list = document.getElementById("foodProfileIngredientList");
+    const search = document.getElementById("foodProfilePaletteSearch");
+    if (!list || list.dataset.ready) return;
+    list.dataset.ready = "true";
+    const ingredients = Object.entries(ingredientSuggestionsByGroup)
+        .flatMap(([group, names]) => names.map(name => ({ name, group })))
+        .filter((item, index, all) => all.findIndex(candidate => candidate.name.toLocaleLowerCase("nl-NL") === item.name.toLocaleLowerCase("nl-NL")) === index)
+        .sort((a, b) => a.name.localeCompare(b.name, "nl"));
+    ingredients.forEach(({ name, group }) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "food-profile-ingredient-chip";
+        chip.textContent = name;
+        chip.draggable = true;
+        chip.dataset.ingredient = name;
+        chip.title = `${group} — sleep naar een veld of tik na het kiezen van een veld`;
+        chip.addEventListener("dragstart", event => {
+            event.dataTransfer.setData("text/plain", name);
+            event.dataTransfer.setData("application/x-food-profile-ingredient", name);
+            event.dataTransfer.effectAllowed = "copy";
+            chip.classList.add("is-dragging");
+        });
+        chip.addEventListener("dragend", () => chip.classList.remove("is-dragging"));
+        chip.addEventListener("click", () => addPaletteIngredient(lastIngredientPreferenceInput, name));
+        list.append(chip);
+    });
+    search?.addEventListener("input", refreshFoodProfileIngredientPalette);
+    refreshFoodProfileIngredientPalette();
+}
+
+function initializeFoodProfileCuisinePreferences() {
+    const container = document.getElementById("foodProfileCuisinePreferences");
+    if (!container || container.dataset.ready) return;
+    container.dataset.ready = "true";
+    foodProfileCuisines.forEach(([name, examples]) => {
+        const row = document.createElement("div");
+        row.className = "food-profile-cuisine-item";
+        const heading = document.createElement("div");
+        heading.className = "food-profile-cuisine-heading";
+        const title = document.createElement("strong");
+        title.textContent = name;
+        const info = document.createElement("button");
+        info.type = "button";
+        info.className = "food-profile-cuisine-info";
+        info.textContent = "i";
+        info.dataset.tooltip = examples;
+        info.title = examples;
+        info.setAttribute("aria-label", `Voorbeelden van ${name}: ${examples}`);
+        heading.append(title, info);
+        const select = document.createElement("select");
+        select.name = `cuisinePreference-${name}`;
+        select.setAttribute("aria-label", `Voorkeur voor ${name}`);
+        select.innerHTML = '<option value="">Kies waardering</option><option value="green">🟢 Geweldig</option><option value="orange">🟠 Oké</option><option value="red">🔴 Uitsluiten</option>';
+        select.addEventListener("change", () => {
+            row.dataset.preference = select.value;
+            foodProfileDirty = true;
+            setFoodProfileStatus("Wijzigingen nog niet opgeslagen.");
+        });
+        row.append(heading, select);
+        container.append(row);
+    });
+}
+
+function updateFoodProfileCuisinePreferences(profile) {
+    const preferences = profile.cuisinePreferences && typeof profile.cuisinePreferences === "object"
+        ? profile.cuisinePreferences
+        : Object.fromEntries((Array.isArray(profile.favoriteCuisines) ? profile.favoriteCuisines : []).map(name => [name, "green"]));
+    document.querySelectorAll("#foodProfileCuisinePreferences .food-profile-cuisine-item").forEach(row => {
+        const name = row.querySelector("select")?.name.replace("cuisinePreference-", "");
+        const value = ["green", "orange", "red"].includes(preferences[name]) ? preferences[name] : "";
+        row.querySelector("select").value = value;
+        row.dataset.preference = value;
+    });
+}
+
+function initializeFoodProfileGroupPickers() {
+    document.querySelectorAll(".food-profile-group-picker").forEach(picker => {
+        const options = picker.querySelector(".food-profile-group-options");
+        const type = options?.dataset.profileGroups;
+        if (!options || !type || options.dataset.ready) return;
+        options.dataset.ready = "true";
+        foodProfileGroups.forEach(group => {
+            const label = document.createElement("label");
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.name = `profile${type[0].toUpperCase()}${type.slice(1)}IngredientGroups`;
+            checkbox.value = group;
+            label.append(checkbox, document.createTextNode(group));
+            options.append(label);
+        });
+        const search = picker.querySelector(".food-profile-group-search");
+        search?.addEventListener("input", () => {
+            const query = search.value.trim().toLocaleLowerCase("nl-NL");
+            options.querySelectorAll("label").forEach(label => {
+                label.hidden = !label.textContent.toLocaleLowerCase("nl-NL").includes(query);
+            });
+        });
+        options.addEventListener("change", () => updateFoodProfileGroupCount(type));
+    });
+}
+
+function updateFoodProfileGroupCount(type) {
+    const options = document.querySelector(`.food-profile-group-options[data-profile-groups="${type}"]`);
+    const count = options?.querySelectorAll('input[type="checkbox"]:checked').length || 0;
+    const output = document.getElementById(`${type}IngredientGroupCount`);
+    if (output) output.textContent = count ? `${count} gekozen` : "Geen gekozen";
+}
+
+function updateFoodProfileGroupPickers(profile) {
+    const types = {
+        liked: profile.likedIngredientGroups,
+        disliked: profile.dislikedIngredientGroups,
+        excluded: profile.excludedIngredientGroups
+    };
+    for (const [type, values] of Object.entries(types)) {
+        const selected = new Set(Array.isArray(values) ? values : []);
+        document.querySelectorAll(`.food-profile-group-options[data-profile-groups="${type}"] input[type="checkbox"]`).forEach(input => {
+            input.checked = selected.has(input.value);
+        });
+        updateFoodProfileGroupCount(type);
+    }
+}
+
+function profileList(value) {
+    return [...new Set(String(value || "").split(/[\n,;]+/).map(item => item.trim()).filter(Boolean).map(item => item.slice(0, 120)))].slice(0, 500);
+}
+
+function setFoodProfileStatus(message, isError = false) {
+    const status = document.getElementById("foodProfileStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("error-text", isError);
+}
+
+function renderFoodProfileReferences() {
+    const list = document.getElementById("foodProfileReferenceList");
+    if (!list) return;
+    list.replaceChildren();
+    if (!foodProfileReferencesDraft.length) {
+        list.append(Object.assign(document.createElement("p"), { className: "food-profile-empty", textContent: "Er zijn nog geen inspiratierecepten toegevoegd." }));
+        return;
+    }
+    foodProfileReferencesDraft.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "food-profile-reference-row";
+        const details = document.createElement("div");
+        details.className = "food-profile-reference-details";
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        details.append(title);
+        if (item.url) {
+            const link = document.createElement("a");
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "Recept openen";
+            details.append(link);
+        } else {
+            const noLink = document.createElement("small");
+            noLink.textContent = "Geen link opgeslagen";
+            details.append(noLink);
+        }
+        if (item.rating) {
+            const rating = document.createElement("span");
+            rating.className = "food-profile-reference-rating";
+            rating.textContent = `${"★".repeat(item.rating)}${"☆".repeat(5 - item.rating)}`;
+            rating.setAttribute("aria-label", `${item.rating} van 5 sterren`);
+            details.append(rating);
+        }
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "secondary food-profile-reference-remove";
+        remove.textContent = "Verwijderen";
+        remove.addEventListener("click", () => {
+            foodProfileReferencesDraft.splice(index, 1);
+            foodProfileDirty = true;
+            renderFoodProfileReferences();
+            setFoodProfileStatus("Verwijdering nog niet opgeslagen.");
+        });
+        row.append(details, remove);
+        list.append(row);
+    });
+}
+
+export function updateFoodProfileUI() {
+    const userId = state.currentUser?.uid || "";
+    const form = document.getElementById("foodProfileForm");
+    if (!form) return;
+    if (!userId) {
+        foodProfileDraftUserId = "";
+        foodProfileDirty = false;
+        foodProfileReferencesDraft = [];
+        form.reset();
+        renderFoodProfileReferences();
+        refreshFoodProfileIngredientPalette();
+        setFoodProfileStatus("Log in om je smaakprofiel te beheren.");
+        return;
+    }
+    if (foodProfileDraftUserId !== userId) {
+        foodProfileDraftUserId = userId;
+        foodProfileDirty = false;
+    }
+    if (foodProfileDirty) return;
+    const profile = state.instellingenData?.foodProfile || {};
+    const values = {
+        profileLikedIngredients: profile.likedIngredients,
+        profileDislikedIngredients: profile.dislikedIngredients,
+        profileExcludedIngredients: profile.excludedIngredients
+    };
+    for (const [id, value] of Object.entries(values)) {
+        const input = document.getElementById(id);
+        if (input && document.activeElement !== input) input.value = Array.isArray(value) ? value.join(", ") : "";
+    }
+    refreshFoodProfileIngredientPalette();
+    updateFoodProfileGroupPickers(profile);
+    updateFoodProfileCuisinePreferences(profile);
+    foodProfileReferencesDraft = Array.isArray(profile.inspirationRecipes)
+        ? profile.inspirationRecipes.filter(item => item && typeof item.title === "string").map(item => ({
+            id: item.id || crypto.randomUUID(),
+            title: item.title,
+            url: typeof item.url === "string" ? item.url : "",
+            rating: Number.isInteger(Number(item.rating)) && Number(item.rating) >= 1 && Number(item.rating) <= 5 ? Number(item.rating) : null
+        }))
+        : [];
+    renderFoodProfileReferences();
+}
+
+export function initializeFoodProfileControls() {
+    if (foodProfileControlsInitialized) return;
+    foodProfileControlsInitialized = true;
+    const form = document.getElementById("foodProfileForm");
+    if (!form) return;
+    initializeFoodProfileGroupPickers();
+    initializeFoodProfileCuisinePreferences();
+    initializeFoodProfileIngredientPalette();
+    const preferenceInputIds = ["profileLikedIngredients", "profileDislikedIngredients", "profileExcludedIngredients"];
+    form.addEventListener("focusin", event => {
+        if (preferenceInputIds.includes(event.target.id)) lastIngredientPreferenceInput = event.target.id;
+    });
+    form.addEventListener("dragover", event => {
+        const target = event.target.closest("textarea");
+        if (!target || !preferenceInputIds.includes(target.id)) return;
+        event.preventDefault();
+        target.classList.add("is-drop-target");
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    });
+    form.addEventListener("dragleave", event => {
+        const target = event.target.closest("textarea");
+        if (target && preferenceInputIds.includes(target.id)) target.classList.remove("is-drop-target");
+    });
+    form.addEventListener("drop", event => {
+        const target = event.target.closest("textarea");
+        if (!target || !preferenceInputIds.includes(target.id)) return;
+        event.preventDefault();
+        target.classList.remove("is-drop-target");
+        const ingredient = event.dataTransfer?.getData("application/x-food-profile-ingredient") || event.dataTransfer?.getData("text/plain");
+        if (ingredient) {
+            lastIngredientPreferenceInput = target.id;
+            addPaletteIngredient(target.id, ingredient);
+        }
+    });
+    form.addEventListener("input", event => {
+        if (event.target.matches("textarea, .food-profile-group-options input[type='checkbox'], #foodProfileCuisinePreferences select")) {
+            foodProfileDirty = true;
+            setFoodProfileStatus("Wijzigingen nog niet opgeslagen.");
+            if (event.target.matches("textarea")) refreshFoodProfileIngredientPalette();
+        }
+    });
+    form.addEventListener("change", event => {
+        if (event.target.matches(".food-profile-group-options input[type='checkbox'], #foodProfileCuisinePreferences select")) {
+            foodProfileDirty = true;
+            setFoodProfileStatus("Wijzigingen nog niet opgeslagen.");
+        }
+    });
+    document.getElementById("addFoodProfileReference").addEventListener("click", () => {
+        const titleInput = document.getElementById("profileReferenceTitle");
+        const urlInput = document.getElementById("profileReferenceUrl");
+        const ratingInput = document.getElementById("profileReferenceRating");
+        const title = titleInput.value.trim();
+        const rawUrl = urlInput.value.trim();
+        if (!title) return setFoodProfileStatus("Vul eerst de receptnaam in.", true);
+        let url = "";
+        if (rawUrl) {
+            try {
+                const parsed = new URL(rawUrl);
+                if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("unsupported protocol");
+                url = parsed.href;
+            } catch { return setFoodProfileStatus("Vul een geldige link in die begint met https:// of http://.", true); }
+        }
+        if (foodProfileReferencesDraft.some(item => item.title.toLocaleLowerCase("nl-NL") === title.toLocaleLowerCase("nl-NL") && item.url === url)) {
+            return setFoodProfileStatus("Dit inspiratierecept staat al in je profiel.", true);
+        }
+        foodProfileReferencesDraft.push({ id: crypto.randomUUID(), title, url, rating: ratingInput.value ? Number(ratingInput.value) : null });
+        foodProfileDirty = true;
+        titleInput.value = "";
+        urlInput.value = "";
+        ratingInput.value = "";
+        renderFoodProfileReferences();
+        setFoodProfileStatus("Inspiratierecept toegevoegd. Sla je smaakprofiel op om het te bewaren.");
+    });
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const userId = state.currentUser?.uid;
+        if (!userId) return setFoodProfileStatus("Log in om je smaakprofiel op te slaan.", true);
+        const profile = {
+            ...(state.instellingenData?.foodProfile || {}),
+            likedIngredients: profileList(document.getElementById("profileLikedIngredients").value),
+            dislikedIngredients: profileList(document.getElementById("profileDislikedIngredients").value),
+            excludedIngredients: profileList(document.getElementById("profileExcludedIngredients").value),
+            likedIngredientGroups: [...document.querySelectorAll('input[name="profileLikedIngredientGroups"]:checked')].map(input => input.value),
+            dislikedIngredientGroups: [...document.querySelectorAll('input[name="profileDislikedIngredientGroups"]:checked')].map(input => input.value),
+            excludedIngredientGroups: [...document.querySelectorAll('input[name="profileExcludedIngredientGroups"]:checked')].map(input => input.value),
+            cuisinePreferences: Object.fromEntries([...document.querySelectorAll("#foodProfileCuisinePreferences .food-profile-cuisine-item")]
+                .map(row => [row.querySelector("select").name.replace("cuisinePreference-", ""), row.querySelector("select").value])
+                .filter(([, value]) => value)),
+            favoriteCuisines: [...document.querySelectorAll("#foodProfileCuisinePreferences .food-profile-cuisine-item")]
+                .filter(row => row.querySelector("select").value === "green")
+                .map(row => row.querySelector("select").name.replace("cuisinePreference-", "")),
+            inspirationRecipes: foodProfileReferencesDraft
+        };
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        setFoodProfileStatus("Smaakprofiel opslaan…");
+        try {
+            await set(ref(db, `instellingen/${userId}/foodProfile`), profile);
+            state.instellingenData = { ...(state.instellingenData || {}), foodProfile: profile };
+            foodProfileDirty = false;
+            updateFoodProfileUI();
+            setFoodProfileStatus("Smaakprofiel opgeslagen.");
+            window.dispatchEvent(new Event("smaakprofiel-gewijzigd"));
+        } catch (error) {
+            console.error("Smaakprofiel opslaan is mislukt:", error);
+            setFoodProfileStatus("Het smaakprofiel kon niet worden opgeslagen. Controleer je verbinding en Firebase-toegang.", true);
+        } finally {
+            button.disabled = false;
+        }
+    });
+    updateFoodProfileUI();
+}
 
 function callableErrorMessage(error){
     if(error?.code === "functions/unauthenticated") return "Log in om Google Health te gebruiken.";

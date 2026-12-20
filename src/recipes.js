@@ -978,6 +978,8 @@ function renderRecipeList() {
         content.className = "recipe-list-content";
         content.append(textElement("strong", recipe.title));
         content.append(textElement("span", `${mealName(recipe.category)} · ${recipeTotalMinutes(recipe)} min · ${formatNumber(recipeNutritionPerServing(recipe).kcal)} kcal per portie · ${formatNumber(recipePortionCount(recipe))} porties in recept`));
+        const rating = recipeRating(recipe.id);
+        if (rating) content.append(textElement("span", `${"★".repeat(rating)}${"☆".repeat(5 - rating)} · ${rating}/5`, "recipe-list-rating"));
         button.append(image, content);
         const chevron = document.createElement("i");
         chevron.dataset.lucide = "chevron-right";
@@ -986,6 +988,11 @@ function renderRecipeList() {
         list.append(button);
     });
     window.lucide?.createIcons();
+}
+
+export function updateRecipeTasteUI() {
+    renderRecipeList();
+    renderRecipeDetail();
 }
 
 function mealName(category) {
@@ -1082,6 +1089,90 @@ function createRecipeImageButton(recipe, index, className) {
     return button;
 }
 
+function recipeRating(recipeId) {
+    const value = Number(state.instellingenData?.foodProfile?.recipeRatings?.[recipeId]);
+    return Number.isInteger(value) && value >= 1 && value <= 5 ? value : 0;
+}
+
+async function saveRecipeRating(recipe, rating) {
+    const userId = state.currentUser?.uid;
+    if (!userId) return;
+    const previousProfile = state.instellingenData?.foodProfile || {};
+    const previousRatings = previousProfile.recipeRatings || {};
+    const previous = previousRatings[recipe.id];
+    const nextRatings = { ...previousRatings };
+    if (rating) nextRatings[recipe.id] = rating;
+    else delete nextRatings[recipe.id];
+    state.instellingenData = {
+        ...(state.instellingenData || {}),
+        foodProfile: { ...previousProfile, recipeRatings: nextRatings }
+    };
+    renderRecipeList();
+    renderRecipeDetail();
+    const status = document.getElementById("recipeRatingStatus");
+    if (status) status.textContent = "Beoordeling opslaan…";
+    const ratingRef = dbRef(db, `instellingen/${userId}/foodProfile/recipeRatings/${recipe.id}`);
+    try {
+        if (rating) await set(ratingRef, rating);
+        else await remove(ratingRef);
+        const currentStatus = document.getElementById("recipeRatingStatus");
+        if (currentStatus) currentStatus.textContent = "Beoordeling opgeslagen.";
+    } catch (error) {
+        console.error("Receptbeoordeling opslaan is mislukt:", error);
+        const rollback = { ...(state.instellingenData?.foodProfile?.recipeRatings || {}) };
+        if (previous === undefined) delete rollback[recipe.id];
+        else rollback[recipe.id] = previous;
+        state.instellingenData = {
+            ...(state.instellingenData || {}),
+            foodProfile: { ...(state.instellingenData?.foodProfile || {}), recipeRatings: rollback }
+        };
+        renderRecipeList();
+        renderRecipeDetail();
+        const currentStatus = document.getElementById("recipeRatingStatus");
+        if (currentStatus) currentStatus.textContent = "Beoordeling kon niet worden opgeslagen. Controleer Firebase-toegang.";
+    }
+}
+
+function createRecipeRatingPanel(recipe) {
+    const rating = recipeRating(recipe.id);
+    const panel = document.createElement("section");
+    panel.className = "recipe-rating-panel";
+    panel.setAttribute("aria-label", `Jouw beoordeling voor ${recipe.title}`);
+    const heading = document.createElement("strong");
+    heading.textContent = "Jouw beoordeling";
+    const stars = document.createElement("div");
+    stars.className = "recipe-rating-stars";
+    stars.setAttribute("role", "group");
+    stars.setAttribute("aria-label", "Kies een beoordeling van 1 tot 5 sterren");
+    for (let value = 1; value <= 5; value++) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recipe-rating-star";
+        button.textContent = value <= rating ? "★" : "☆";
+        button.setAttribute("aria-label", `Geef ${value} ${value === 1 ? "ster" : "sterren"}`);
+        button.setAttribute("aria-pressed", String(value === rating));
+        button.classList.toggle("is-selected", value <= rating);
+        button.addEventListener("click", () => saveRecipeRating(recipe, value));
+        stars.append(button);
+    }
+    const current = document.createElement("span");
+    current.className = "recipe-rating-current";
+    current.textContent = rating ? `${rating} van 5` : "Nog niet beoordeeld";
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "recipe-rating-clear";
+    clear.textContent = "Wissen";
+    clear.hidden = !rating;
+    clear.addEventListener("click", () => saveRecipeRating(recipe, 0));
+    const status = document.createElement("span");
+    status.id = "recipeRatingStatus";
+    status.className = "recipe-rating-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    panel.append(heading, stars, current, clear, status);
+    return panel;
+}
+
 function renderRecipeDetail() {
     const container = document.getElementById("recipeDetail");
     if (!container) return;
@@ -1122,6 +1213,7 @@ function renderRecipeDetail() {
     meta.append(textElement("span", `${recipeTotalMinutes(recipe)} min`));
     meta.append(textElement("span", `${formatNumber(recipe.servings)} ${recipe.servings === 1 ? "portie" : "porties"}`));
     container.append(meta);
+    container.append(createRecipeRatingPanel(recipe));
     if (recipe.description) container.append(textElement("p", recipe.description, "recipe-description"));
 
     container.append(textElement("h4", "Ingrediënten", "recipe-detail-subheading"));

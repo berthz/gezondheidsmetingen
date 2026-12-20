@@ -109,7 +109,7 @@ export function showTab(tab){
     if(!activeTab) return;
     activeTab.classList.add("active-tab");
 
-    if(tab === "recepten") document.body.dataset.section = "food";
+    if(tab === "recepten" || tab === "smaakprofiel") document.body.dataset.section = "food";
     else if(tab !== "instellingen") document.body.dataset.section = "health";
 
     // actieve knop highlight

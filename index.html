@@ -58,6 +58,9 @@
     <button onclick="showTab('recepten')" id="tabBtnRecepten">
         <i data-lucide="chef-hat" aria-hidden="true"></i><span>Recepten</span>
     </button>
+    <button onclick="showTab('smaakprofiel')" id="tabBtnSmaakprofiel">
+        <i data-lucide="heart" aria-hidden="true"></i><span>Smaakprofiel</span>
+    </button>
 </nav>
 
 <div class="mobile-section-switch" id="mobileSectionSwitch" aria-label="App-onderdeel">
@@ -411,6 +414,54 @@
     </section>
 </div>
 
+<!-- ================= SMAAKPROFIEL ================= -->
+<div id="smaakprofiel" class="tab">
+    <div class="settings-heading">
+        <h2>Mijn smaakprofiel</h2>
+        <p>Leg vast wat je lekker vindt. Deze voorkeuren helpen straks bij persoonlijke AI-receptvoorstellen.</p>
+    </div>
+    <section class="card settings-card food-profile-card">
+        <form id="foodProfileForm">
+            <div class="food-profile-grid">
+                <div class="food-profile-preference">
+                    <label for="profileLikedIngredients">Ingrediënten die ik lekker vind<textarea id="profileLikedIngredients" rows="2" maxlength="12000" placeholder="Bijvoorbeeld: kip, tomaat, paprika, cottage cheese"></textarea><small>Scheid ingrediënten met komma’s.</small></label>
+                    <details class="food-profile-group-picker"><summary>Groepen die ik graag eet <span id="likedIngredientGroupCount">Geen gekozen</span></summary><input class="food-profile-group-search" type="search" placeholder="Zoek een voedingsgroep…" aria-label="Zoek voedingsgroepen die ik lekker vind"><div class="food-profile-group-options" data-profile-groups="liked"></div></details>
+                </div>
+                <div class="food-profile-preference">
+                    <label for="profileDislikedIngredients">Ingrediënten die ik liever minder zie<textarea id="profileDislikedIngredients" rows="2" maxlength="12000" placeholder="Bijvoorbeeld: champignons, olijven"></textarea><small>De agent geeft voorkeur aan andere recepten.</small></label>
+                    <details class="food-profile-group-picker"><summary>Groepen die ik minder graag eet <span id="dislikedIngredientGroupCount">Geen gekozen</span></summary><input class="food-profile-group-search" type="search" placeholder="Zoek een voedingsgroep…" aria-label="Zoek voedingsgroepen die ik minder graag eet"><div class="food-profile-group-options" data-profile-groups="disliked"></div></details>
+                </div>
+                <div class="food-profile-preference">
+                    <label for="profileExcludedIngredients">Andere ingrediënten die ik wil uitsluiten<textarea id="profileExcludedIngredients" rows="2" maxlength="12000" placeholder="Bijvoorbeeld: koriander, geitenkaas"></textarea><small>Scheid losse ingrediënten met komma’s.</small></label>
+                    <details class="food-profile-group-picker"><summary>Groepen die ik wil uitsluiten <span id="excludedIngredientGroupCount">Geen gekozen</span></summary><input class="food-profile-group-search" type="search" placeholder="Zoek een voedingsgroep…" aria-label="Zoek voedingsgroepen die ik wil uitsluiten"><div class="food-profile-group-options" data-profile-groups="excluded"></div><p class="food-profile-field-hint">Dit zijn voorkeuren, geen medische allergie-instellingen.</p></details>
+                </div>
+                <section class="food-profile-ingredient-palette" aria-labelledby="foodProfileIngredientPaletteTitle">
+                    <div class="food-profile-palette-heading"><h4 id="foodProfileIngredientPaletteTitle">Ingrediënten om in te delen</h4><span id="foodProfilePaletteCount"></span></div>
+                    <p>Sleep een ingrediënt naar een voorkeurveld. Op mobiel kun je het ingrediënt aantikken; het gaat dan naar het laatst gebruikte veld.</p>
+                    <input id="foodProfilePaletteSearch" type="search" placeholder="Zoek ingrediënten…" aria-label="Zoek ingrediënten om in te delen">
+                    <div id="foodProfileIngredientList" class="food-profile-ingredient-list"></div>
+                </section>
+                <fieldset class="food-profile-cuisines">
+                    <legend>Keukens die ik lekker vind</legend>
+                    <p class="food-profile-field-hint">Kies per keuken: groen = geweldig, oranje = oké, rood = niet lekker en uitsluiten.</p>
+                    <div class="food-profile-cuisine-options" id="foodProfileCuisinePreferences"></div>
+                </fieldset>
+            </div>
+            <div class="food-profile-references">
+                <div><h4>Recepten als inspiratie</h4><p>Voeg recepten toe die je lekker vindt. Een link is optioneel; recepten uit je eigen bibliotheek beoordeel je met sterren op de receptenpagina.</p></div>
+                <div id="foodProfileReferenceForm" class="food-profile-reference-form">
+                    <label for="profileReferenceTitle">Receptnaam<input id="profileReferenceTitle" type="text" maxlength="120" placeholder="Bijvoorbeeld: Italiaanse kip uit de oven"></label>
+                    <label for="profileReferenceUrl">Link (optioneel)<input id="profileReferenceUrl" type="url" maxlength="500" placeholder="https://…"></label>
+                    <label for="profileReferenceRating">Beoordeling<select id="profileReferenceRating"><option value="">Geen beoordeling</option><option value="1">1 ster</option><option value="2">2 sterren</option><option value="3">3 sterren</option><option value="4">4 sterren</option><option value="5">5 sterren</option></select></label>
+                    <button class="secondary" id="addFoodProfileReference" type="button"><i data-lucide="plus" aria-hidden="true"></i> Recept toevoegen</button>
+                </div>
+                <div id="foodProfileReferenceList" class="food-profile-reference-list"></div>
+            </div>
+            <div class="food-profile-actions"><button class="primary" type="submit">Smaakprofiel opslaan</button><span id="foodProfileStatus" role="status" aria-live="polite"></span></div>
+        </form>
+    </section>
+</div>
+
 <!-- ================= INSTELLINGEN ================= -->
 <div id="instellingen" class="tab">
     <div class="settings-heading">
@@ -611,6 +662,10 @@
     <button onclick="showTab('recepten')" id="navRecepten" data-section="food">
         <i data-lucide="chef-hat" aria-hidden="true"></i>
         <span>Recepten</span>
+    </button>
+    <button onclick="showTab('smaakprofiel')" id="navSmaakprofiel" data-section="food">
+        <i data-lucide="heart" aria-hidden="true"></i>
+        <span>Smaakprofiel</span>
     </button>
 </div>
 <script type="module" src="javascript.js"></script>
