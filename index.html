@@ -367,6 +367,13 @@
             <div class="recipe-ai-actions"><button class="primary" type="button" id="createRecipeDraft" disabled><i data-lucide="sparkles" aria-hidden="true"></i> Omzetten naar receptconcept</button><button class="secondary" type="button" id="clearRecipeTranscript"><i data-lucide="eraser" aria-hidden="true"></i> Tekst wissen</button></div>
             <div id="recipeDraftPanel" class="recipe-draft-panel" hidden aria-live="polite"></div>
         </section>
+        <section class="recipe-url-import-card" aria-labelledby="recipeUrlImportTitle">
+            <div><h4 id="recipeUrlImportTitle">Recept van een webpagina toevoegen</h4><p>Plak een link naar het recept. AI leest de pagina en maakt een concept dat je eerst kunt controleren.</p></div>
+            <label for="recipeSourceUrl">URL van het recept<input id="recipeSourceUrl" type="url" maxlength="1000" placeholder="https://voorbeeld.nl/recept"></label>
+            <button class="primary" type="button" id="importRecipeFromUrl"><i data-lucide="link" aria-hidden="true"></i> Receptpagina uitlezen</button>
+            <span id="recipeUrlImportStatus" role="status" aria-live="polite"></span>
+            <small>De pagina-inhoud gaat naar de AI. Als er een bruikbare receptfoto wordt gevonden, zie je die in het afbeeldingsvoorbeeld; de afbeelding wordt samen met het recept opgeslagen wanneer je op Recept opslaan klikt.</small>
+        </section>
         <form id="recipeForm">
             <input id="recipeId" type="hidden">
             <div class="recipe-form-top-grid">
