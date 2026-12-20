@@ -380,14 +380,14 @@ async function createRecipeDraftFromUrl() {
         console.error("Recept van URL uitlezen is mislukt:", error);
         const messages = {
             "functions/unauthenticated": "Log opnieuw in om een receptpagina uit te lezen.",
-            "functions/failed-precondition": "De AI-sleutel is niet goed ingesteld. Controleer de veilige Firebase-instelling.",
             "functions/not-found": "De receptpagina-uitleesfunctie staat nog niet op Firebase. Deploy de nieuwe functie eerst.",
             "functions/unavailable": "De pagina of AI-dienst is tijdelijk niet bereikbaar. Controleer de link en probeer later opnieuw."
         };
         const quotaMessage = error.code === "functions/resource-exhausted"
             ? (error.message || "Je AI-receptlimiet voor vandaag is bereikt.")
             : "";
-        const message = messages[error.code] || quotaMessage || error.message || "De receptpagina kon niet worden uitgelezen.";
+        const keepServerDetail = ["functions/failed-precondition", "functions/unavailable"].includes(error.code);
+        const message = (keepServerDetail && error.message) || messages[error.code] || quotaMessage || error.message || "De receptpagina kon niet worden uitgelezen.";
         setRecipeUrlImportStatus(message, true);
         setRecipeSpeechStatus(message, true);
     } finally {
