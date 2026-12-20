@@ -21,6 +21,9 @@ const CACHE_STORE_NAME = "productlijsten";
 const MACRO_KEYS = ["kcal", "carbs", "protein", "fat"];
 let activeUnsubscribers = [];
 let selectedCategory = "alle";
+const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner" };
+let recipeCategories = { ...defaultRecipeCategories };
+let recipeCategoriesCustomized = false;
 let selectedRecipeId = "";
 let editorExistingImages = [];
 let editorRemovedImages = [];
@@ -276,9 +279,12 @@ function renderRecipeDraft(draft) {
 function normalizeDraft(draft) {
     const allowedCategories = ["ontbijt", "lunch", "diner"];
     const allowedUnits = ["g", "ml", "stuk", "eetlepel", "theelepel"];
+    const suggestedCategory = allowedCategories.includes(draft?.category) && Object.hasOwn(recipeCategories, draft.category)
+        ? draft.category
+        : Object.keys(recipeCategories)[0] || "ontbijt";
     return {
         title: String(draft?.title || "").slice(0, 100),
-        category: allowedCategories.includes(draft?.category) ? draft.category : "ontbijt",
+        category: suggestedCategory,
         servings: Math.max(1, Math.min(30, Math.round(safeNumber(draft?.servings, 1)))),
         prepMinutes: Math.max(0, Math.min(1440, safeNumber(draft?.prepMinutes))),
         cookMinutes: Math.max(0, Math.min(1440, safeNumber(draft?.cookMinutes))),
@@ -384,12 +390,18 @@ function clearListeners() {
 export function stopRecipeData() {
     clearListeners();
     state.recipeData = [];
+    recipeCategories = { ...defaultRecipeCategories };
+    recipeCategoriesCustomized = false;
+    selectedCategory = "alle";
     state.nevoProducts = [];
     state.customFoods = [];
     state.nevoMeta = null;
     nevoLoadState = "idle";
     selectedRecipeId = "";
     updateRecipeDraftButton();
+    renderRecipeCategoryFilters();
+    renderRecipeCategorySelect();
+    renderRecipeCategoryManager();
     renderRecipeList();
     renderRecipeDetail();
     renderRecipeDayLog();
@@ -403,9 +415,17 @@ export function startRecipeData(userId) {
     activeUnsubscribers.push(onValue(dbRef(db, `recepten/${userId}`), snapshot => {
         if (state.currentUser?.uid !== userId) return;
         const values = snapshot.val() || {};
-        state.recipeData = Object.entries(values).map(([id, value]) => ({ ...value, id }));
+        recipeCategoriesCustomized = Boolean(values._categories && typeof values._categories === "object");
+        recipeCategories = recipeCategoriesCustomized
+            ? Object.fromEntries(Object.entries(values._categories).filter(([id, name]) => id && typeof name === "string" && name.trim()).map(([id, name]) => [id, name.trim()]))
+            : { ...defaultRecipeCategories };
+        if (selectedCategory !== "alle" && !Object.hasOwn(recipeCategories, selectedCategory)) selectedCategory = "alle";
+        state.recipeData = Object.entries(values).filter(([id, value]) => id !== "_categories" && value && typeof value === "object").map(([id, value]) => ({ ...value, id }));
         state.recipeData.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "nl"));
         if (!state.recipeData.some(recipe => recipe.id === selectedRecipeId)) selectedRecipeId = state.recipeData[0]?.id || "";
+        renderRecipeCategoryFilters();
+        renderRecipeCategorySelect();
+        renderRecipeCategoryManager();
         renderRecipeList();
         renderRecipeDetail();
         renderRecipeDayLog();
@@ -815,6 +835,105 @@ function productSearchList(query) {
     }).filter(item => item.score >= 1).sort((a, b) => b.score - a.score || String(a.product.name).localeCompare(String(b.product.name), "nl")).map(item => item.product);
 }
 
+function categoryName(category) {
+    return recipeCategories[category] || "Maaltijd";
+}
+
+function renderRecipeCategoryFilters() {
+    const container = document.getElementById("recipeCategoryFilters");
+    if (!container) return;
+    if (selectedCategory !== "alle" && !Object.hasOwn(recipeCategories, selectedCategory)) selectedCategory = "alle";
+    container.replaceChildren();
+    const options = [["alle", "Alle recepten"], ...Object.entries(recipeCategories)];
+    options.forEach(([id, name]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.recipeCategory = id;
+        button.textContent = name;
+        button.classList.toggle("active", selectedCategory === id);
+        button.addEventListener("click", () => { selectedCategory = id; renderRecipeCategoryFilters(); renderRecipeList(); });
+        container.append(button);
+    });
+}
+
+function renderRecipeCategorySelect() {
+    const select = document.getElementById("recipeCategory");
+    if (!select) return;
+    const current = select.value;
+    select.replaceChildren(...Object.entries(recipeCategories).map(([id, name]) => new Option(name, id)));
+    select.value = Object.hasOwn(recipeCategories, current) ? current : (Object.keys(recipeCategories)[0] || "");
+}
+
+async function saveRecipeCategories(categories) {
+    if (!state.currentUser) throw new Error("Log in om je categorieën te beheren.");
+    if (!Object.keys(categories).length) throw new Error("Laat minimaal één categorie bestaan.");
+    await set(dbRef(db, `recepten/${state.currentUser.uid}/_categories`), categories);
+    recipeCategories = { ...categories };
+    recipeCategoriesCustomized = true;
+    renderRecipeCategoryFilters();
+    renderRecipeCategorySelect();
+    renderRecipeCategoryManager();
+    renderRecipeList();
+}
+
+function setCategoryStatus(message, isError = false) {
+    const status = document.getElementById("recipeCategoryStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("is-error", isError);
+}
+
+function renderRecipeCategoryManager() {
+    const list = document.getElementById("recipeCategoryManagerList");
+    if (!list) return;
+    list.replaceChildren();
+    const entries = Object.entries(recipeCategories);
+    if (!entries.length) { list.append(textElement("p", "Voeg eerst een categorie toe.")); return; }
+    entries.forEach(([id, name]) => {
+        const count = state.recipeData.filter(recipe => recipe.category === id).length;
+        const row = textElement("div", "", "recipe-category-manager-row");
+        row.classList.toggle("has-recipes", count > 0);
+        const label = textElement("div", "", "recipe-category-manager-label");
+        label.append(textElement("strong", name), textElement("small", `${count} ${count === 1 ? "recept" : "recepten"}`));
+        const rename = document.createElement("button"); rename.type = "button"; rename.className = "secondary"; rename.textContent = "Naam wijzigen";
+        rename.addEventListener("click", async () => {
+            const nextName = window.prompt(`Nieuwe naam voor ‘${name}’:`, name)?.trim();
+            if (!nextName || nextName === name) return;
+            if (nextName.length > 40 || Object.entries(recipeCategories).some(([otherId, otherName]) => otherId !== id && otherName.toLocaleLowerCase("nl-NL") === nextName.toLocaleLowerCase("nl-NL"))) return setCategoryStatus("Gebruik een unieke categorienaam van maximaal 40 tekens.", true);
+            try { await saveRecipeCategories({ ...recipeCategories, [id]: nextName }); setCategoryStatus(`Categorie ‘${name}’ hernoemd naar ‘${nextName}’.`); }
+            catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden hernoemd.", true); }
+        });
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger-text"; remove.textContent = "Verwijderen";
+        if (count) {
+            const move = document.createElement("select"); move.setAttribute("aria-label", `Categorie voor de ${count} recepten uit ${name}`);
+            move.add(new Option("Verplaats recepten naar…", ""));
+            entries.filter(([otherId]) => otherId !== id).forEach(([otherId, otherName]) => move.add(new Option(otherName, otherId)));
+            row.append(label, move, rename, remove);
+            remove.addEventListener("click", async () => {
+                if (!move.value) return setCategoryStatus(`Kies eerst waar je de ${count} recepten uit ‘${name}’ naartoe wilt verplaatsen.`, true);
+                const destination = recipeCategories[move.value];
+                if (!window.confirm(`Verplaats ${count} ${count === 1 ? "recept" : "recepten"} naar ‘${destination}’ en verwijder categorie ‘${name}’?`)) return;
+                try {
+                    for (const recipe of state.recipeData.filter(item => item.category === id)) await set(dbRef(db, `recepten/${state.currentUser.uid}/${recipe.id}/category`), move.value);
+                    const next = { ...recipeCategories }; delete next[id];
+                    await saveRecipeCategories(next);
+                    setCategoryStatus(`Categorie ‘${name}’ verwijderd; recepten verplaatst naar ‘${destination}’.`);
+                } catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden verwijderd.", true); }
+            });
+        } else {
+            row.append(label, rename, remove);
+            remove.addEventListener("click", async () => {
+                if (Object.keys(recipeCategories).length <= 1) return setCategoryStatus("Laat minimaal één categorie bestaan.", true);
+                if (!window.confirm(`Categorie ‘${name}’ verwijderen?`)) return;
+                const next = { ...recipeCategories }; delete next[id];
+                try { await saveRecipeCategories(next); setCategoryStatus(`Categorie ‘${name}’ verwijderd.`); }
+                catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden verwijderd.", true); }
+            });
+        }
+        list.append(row);
+    });
+}
+
 function renderRecipeList() {
     const list = document.getElementById("recipeList");
     if (!list) return;
@@ -869,7 +988,7 @@ function renderRecipeList() {
 }
 
 function mealName(category) {
-    return ({ ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner" })[category] || "Maaltijd";
+    return categoryName(category);
 }
 
 function recipeTotalMinutes(recipe) {
@@ -1697,15 +1816,27 @@ export function initializeRecipesUI() {
     document.getElementById("recipeImages").addEventListener("change", renderImagePreview);
     document.getElementById("saveCustomFoodBtn").addEventListener("click", saveCustomFood);
     document.getElementById("recipeSearch").addEventListener("input", renderRecipeList);
-    document.querySelectorAll("[data-recipe-category]").forEach(button => button.addEventListener("click", () => {
-        selectedCategory = button.dataset.recipeCategory;
-        document.querySelectorAll("[data-recipe-category]").forEach(item => item.classList.toggle("active", item === button));
-        renderRecipeList();
-    }));
+    document.getElementById("recipeCategoryAddForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!state.currentUser) return setCategoryStatus("Log in om je categorieën te beheren.", true);
+        const input = document.getElementById("recipeCategoryNewName");
+        const name = input.value.trim();
+        if (!name || name.length > 40) return setCategoryStatus("Vul een categorienaam van maximaal 40 tekens in.", true);
+        if (Object.values(recipeCategories).some(existing => existing.toLocaleLowerCase("nl-NL") === name.toLocaleLowerCase("nl-NL"))) return setCategoryStatus("Deze categorie bestaat al.", true);
+        const id = push(dbRef(db, `recepten/${state.currentUser.uid}/_categories`)).key;
+        try {
+            await saveRecipeCategories({ ...recipeCategories, [id]: name });
+            input.value = "";
+            setCategoryStatus(`Categorie ‘${name}’ toegevoegd.`);
+        } catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden toegevoegd.", true); }
+    });
     const logDate = document.getElementById("recipeLogDate");
     logDate.value = todayString();
     logDate.addEventListener("change", renderRecipeDayLog);
     initializeNevoControls();
+    renderRecipeCategoryFilters();
+    renderRecipeCategorySelect();
+    renderRecipeCategoryManager();
     renderRecipeList();
     renderRecipeDetail();
     renderRecipeDayLog();

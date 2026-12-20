@@ -315,14 +315,17 @@
     </div>
 
     <section class="recipe-library-toolbar" aria-label="Recepten zoeken en filteren">
-        <div class="recipe-category-filters" role="group" aria-label="Filter op maaltijd">
-            <button type="button" class="active" data-recipe-category="alle">Alle recepten</button>
-            <button type="button" data-recipe-category="ontbijt">Ontbijt</button>
-            <button type="button" data-recipe-category="lunch">Lunch</button>
-            <button type="button" data-recipe-category="diner">Diner</button>
-        </div>
+        <div class="recipe-category-filters" id="recipeCategoryFilters" role="group" aria-label="Filter op categorie"></div>
         <label class="recipe-search"><i data-lucide="search" aria-hidden="true"></i><input id="recipeSearch" type="search" placeholder="Zoek een recept…" aria-label="Zoek recepten"></label>
     </section>
+
+    <details class="recipe-category-manager" id="recipeCategoryManager">
+        <summary>Categorieën beheren</summary>
+        <p>Voeg categorieën toe, hernoem ze of verplaats recepten voordat je een categorie verwijdert.</p>
+        <form id="recipeCategoryAddForm" class="recipe-category-add-form"><label for="recipeCategoryNewName">Nieuwe categorie<input id="recipeCategoryNewName" type="text" maxlength="40" placeholder="Bijvoorbeeld: Snacks" required></label><button class="secondary" type="submit">Categorie toevoegen</button></form>
+        <div id="recipeCategoryManagerList" class="recipe-category-manager-list"></div>
+        <p id="recipeCategoryStatus" class="recipe-category-status" role="status" aria-live="polite"></p>
+    </details>
 
     <section class="recipe-workspace" id="recipeBrowser">
         <div class="card recipe-list-card">
