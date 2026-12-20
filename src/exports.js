@@ -570,7 +570,7 @@ window.importExcel = async function(file){
                 const manualKcalIn = hasManualKcal
                     ? Number(entry.kcalHandmatig) || 0
                     : Math.max(0, (Number(entry.kcalIn) || 0) - recipeKcal);
-                const recipes = Object.values(foodEntries).filter(item => item.source === "recipe");
+                const recipes = Object.values(foodEntries);
                 const manualMacroValue = (column, field, fallback) => {
                     const hasImportedValue = entry[column] !== undefined && entry[column] !== null && entry[column] !== "";
                     return hasImportedValue ? Number(entry[column]) || 0 : (Number(fallback?.[field]) || 0);

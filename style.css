@@ -3225,3 +3225,30 @@ table.compact.daily-data-table tr:hover td {
     background: #f7faff;
     color: #155fc4;
 }
+.daily-voice-card { margin: 14px 0 12px; padding: 14px; border: 1px solid var(--border, #d6e0ed); border-radius: 12px; background: #f8fbff; }
+.daily-voice-heading { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; color: var(--primary, #2867c7); }
+.daily-voice-heading > i { flex: 0 0 auto; width: 20px; height: 20px; }
+.daily-voice-heading h4 { margin: 0 0 3px; font-size: 15px; }
+.daily-voice-heading p, .daily-voice-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+#dailyFoodTranscript { display: block; width: 100%; min-height: 72px; resize: vertical; box-sizing: border-box; }
+.daily-voice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.daily-voice-actions > span { flex: 1 1 180px; color: var(--muted); font-size: 12px; }
+.daily-voice-actions > span.is-error { color: var(--danger, #c62828); }
+#dailyFoodRecord.is-recording { color: var(--danger, #c62828); border-color: currentColor; }
+.daily-voice-note { margin-top: 8px; }
+.daily-food-draft { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border, #d6e0ed); }
+.daily-food-draft h5 { margin: 0 0 8px; font-size: 14px; }
+.daily-food-rows { display: grid; gap: 8px; }
+.daily-food-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(150px, 1.6fr) 90px 110px 36px; gap: 7px; align-items: center; padding: 8px; border: 1px solid #cfe0d8; border-radius: 9px; background: white; }
+.daily-food-row.is-unmatched { border-color: #dc5360; box-shadow: inset 3px 0 #dc5360; }
+.daily-food-row.is-online-proposal { border-color: #718bd3; background: #f7f9ff; }
+.daily-food-row > input, .daily-food-row > select { min-width: 0; width: 100%; }
+.daily-food-row-note, .daily-food-row-result { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.daily-food-row-result { color: var(--text, #20324b); font-weight: 600; }
+.daily-food-total { margin: 10px 0; font-weight: 700; font-size: 13px; }
+@media (max-width: 650px) {
+    .daily-food-row { grid-template-columns: minmax(0, 1fr) 36px; }
+    .daily-food-row > input:first-child, .daily-food-row > select, .daily-food-row-note, .daily-food-row-result { grid-column: 1 / -1; }
+    .daily-food-row > input[type="number"] { grid-column: 1; }
+    .daily-food-row > button { grid-column: 2; grid-row: 2; }
+}

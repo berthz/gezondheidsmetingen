@@ -506,20 +506,27 @@
 		<div class="goal-card-heading"><i data-lucide="calendar-plus" aria-hidden="true"></i><h3>Dagelijkse invoer</h3></div>
 		<div class="daily-entry-fields">
 			<label for="doelDatum">Datum<input type="date" id="doelDatum"></label>
-            <label for="kcalIn">Handmatige kcal-invoer<input type="number" id="kcalIn" inputmode="numeric"></label>
-			<label for="manualCarbsIn">Handmatige koolhydraten (g)<input type="number" id="manualCarbsIn" min="0" step="0.1" inputmode="decimal"></label>
-			<label for="manualProteinIn">Handmatige eiwitten (g)<input type="number" id="manualProteinIn" min="0" step="0.1" inputmode="decimal"></label>
-			<label for="manualFatIn">Handmatige vetten (g)<input type="number" id="manualFatIn" min="0" step="0.1" inputmode="decimal"></label>
+			<label for="kcalIn">Kcal-inname totaal<input type="number" id="kcalIn" min="0" inputmode="numeric"></label>
+			<label for="manualCarbsIn">Koolhydraten totaal (g)<input type="number" id="manualCarbsIn" min="0" step="0.1" inputmode="decimal"></label>
+			<label for="manualProteinIn">Eiwitten totaal (g)<input type="number" id="manualProteinIn" min="0" step="0.1" inputmode="decimal"></label>
+			<label for="manualFatIn">Vetten totaal (g)<input type="number" id="manualFatIn" min="0" step="0.1" inputmode="decimal"></label>
 			<label for="stappen">Stappen<input type="number" id="stappen" inputmode="numeric"></label>
 			<label class="checkbox-control" for="sport"><input type="checkbox" id="sport"><span id="sportLabel">Sport</span></label>
 		</div>
-		<p class="daily-entry-help">Receptmacro’s worden automatisch opgeteld. Vul bij handmatige kcal-invoer ook koolhydraten, eiwitten en vetten in.</p>
+		<section class="daily-voice-card" aria-labelledby="dailyVoiceTitle">
+			<div class="daily-voice-heading"><i data-lucide="mic" aria-hidden="true"></i><div><h4 id="dailyVoiceTitle">Eten van vandaag inspreken</h4><p>Spreek bijvoorbeeld: “twee boterhammen met kaas en een appel”.</p></div></div>
+			<textarea id="dailyFoodTranscript" rows="3" maxlength="12000" placeholder="Spreek in of typ wat je vandaag hebt gegeten…"></textarea>
+			<div class="daily-voice-actions"><button class="secondary" type="button" id="dailyFoodRecord"><i data-lucide="mic" aria-hidden="true"></i> Start inspreken</button><button class="primary" type="button" id="dailyFoodAnalyze"><i data-lucide="sparkles" aria-hidden="true"></i> Herken eten en hoeveelheden</button><span id="dailyFoodStatus" role="status" aria-live="polite"></span></div>
+			<div id="dailyFoodDraft" class="daily-food-draft" hidden></div>
+			<p class="daily-voice-note">Controleer producten en hoeveelheden vóór toevoegen. Voedingswaarden komen uit NEVO of je eigen producten. Chrome verwerkt de spraakherkenning; alleen de transcripttekst gaat naar de AI wanneer je op herkennen drukt.</p>
+		</section>
+		<p class="daily-entry-help">Vul de totalen voor de dag in, inclusief recepten en ingesproken eten. Bij opslaan telt de app geregistreerde voeding niet dubbel.</p>
 		<div class="daily-entry-footer">
 			<p class="activity-hint"><i data-lucide="activity" aria-hidden="true"></i>Actief verbruik gebruikt je ingestelde waarden voor stappen en sport.</p>
 			<button class="primary" onclick="slaDagOp()">Dag opslaan</button>
 		</div>
-		<p id="dailyKcalSummary" class="daily-kcal-summary" aria-live="polite">Handmatige kcal-invoer en recepten worden samen opgeteld.</p>
-		<p id="dailyMacroSummary" class="daily-macro-summary" aria-live="polite">Macro’s uit recepten en handmatige invoer worden samengeteld.</p>
+		<p id="dailyKcalSummary" class="daily-kcal-summary" aria-live="polite">Kcal-inname totaal voor deze dag.</p>
+		<p id="dailyMacroSummary" class="daily-macro-summary" aria-live="polite">Totale koolhydraten, eiwitten en vetten voor deze dag.</p>
 		<p id="dagResultaat"></p>
 	</div>
 

@@ -134,22 +134,22 @@ function renderDaySummary(){
     }
 
     const intake = Number(entry.kcalIn) || 0;
-    const recipeEntries = Object.values(entry.foodEntries || {}).filter(item => item.source === "recipe");
-    const recipeKcal = recipeEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-    const manualKcal = isValidNumber(entry.manualKcalIn) ? Number(entry.manualKcalIn) : Math.max(0, intake - recipeKcal);
+    const foodEntries = Object.values(entry.foodEntries || {});
+    const foodKcal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+    const manualKcal = isValidNumber(entry.manualKcalIn) ? Number(entry.manualKcalIn) : Math.max(0, intake - foodKcal);
     const macroTotals = {
-        carbs: (Number(entry.manualCarbsIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0),
-        protein: (Number(entry.manualProteinIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0),
-        fat: (Number(entry.manualFatIn) || 0) + recipeEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0)
+        carbs: (Number(entry.manualCarbsIn) || 0) + foodEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0),
+        protein: (Number(entry.manualProteinIn) || 0) + foodEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0),
+        fat: (Number(entry.manualFatIn) || 0) + foodEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0)
     };
     const manualMacroKeys = ["manualCarbsIn", "manualProteinIn", "manualFatIn"];
     const manualMacroEnteredKeys = ["manualCarbsEntered", "manualProteinEntered", "manualFatEntered"];
     const manualMacroDataPresent = manualMacroKeys.some(key => Number(entry[key]) > 0)
         || manualMacroEnteredKeys.some(key => entry[key] === true);
-    const macroInputPresent = manualKcal > 0 || recipeEntries.length > 0 || manualMacroDataPresent;
+    const macroInputPresent = manualKcal > 0 || foodEntries.length > 0 || manualMacroDataPresent;
     const gramFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
     const targets = getNutritionTargets();
-    const hasKcalIntake = intake > 0 || recipeEntries.length > 0;
+    const hasKcalIntake = intake > 0 || foodEntries.length > 0;
     const steps = Number(entry.stappen) || 0;
     const settings = getCalorieSettings();
     const need = isValidNumber(entry.behoefte)
@@ -182,13 +182,13 @@ function renderDaySummary(){
         const manualValueEntered = entry[enteredKey] === true
             || (entry[enteredKey] === undefined && entry.manualMacrosComplete === true);
         const manualComplete = manualKcal > 0 ? manualValueEntered : (!manualMacroDataPresent || manualValueEntered);
-        const recipeComplete = recipeEntries.every(item => item[recipeKey] !== undefined && item[recipeKey] !== null);
-        const complete = macroInputPresent && manualComplete && recipeComplete;
+        const foodComplete = foodEntries.every(item => item[recipeKey] !== undefined && item[recipeKey] !== null);
+        const complete = macroInputPresent && manualComplete && foodComplete;
         const status = !complete ? "unknown" : amount > target ? "over" : "good";
         const value = !macroInputPresent ? "Niet ingevoerd" : `${complete ? "" : "Bekend: "}${gramFormat.format(amount)} / ${gramFormat.format(target)} g`;
         const missingParts = [];
         if(manualKcal > 0 && !manualComplete) missingParts.push("handmatige macro-invoer ontbreekt");
-        if(!recipeComplete) missingParts.push("een recept mist deze voedingswaarde");
+        if(!foodComplete) missingParts.push("een voedingsregistratie mist deze voedingswaarde");
         setNutritionResult(id, value, status,
             !complete ? `${label}: ${missingParts.join("; ") || "geen invoer gevonden"}. Het getoonde aantal is alleen het bekende deel.` : `${label}: ${amount > target ? "dagrichtwaarde overschreden" : "binnen de dagrichtwaarde"}.`);
     };

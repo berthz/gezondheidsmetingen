@@ -9,6 +9,7 @@ import { updateDoelUI, toonDagTabel, updateInzichten, loadDagFormulier, updateDa
 import { updateInstellingenUI, updateGoogleHealthConnectionUI } from "./settings.js";
 import { updateDashboard, wisDashboard } from "./dashboard.js";
 import { initializeRecipesUI, startRecipeData, stopRecipeData } from "./recipes.js";
+import { initializeDailyFoodUI } from "./dailyFood.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -221,4 +222,5 @@ lucide.createIcons();
 window.addEventListener("load", () => {
     initializeUI();
     initializeRecipesUI();
+    initializeDailyFoodUI();
 }, { once: true });

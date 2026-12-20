@@ -54,19 +54,19 @@ window.slaDagOp = async function(){
             return;
         }
 
-        const manualKcalIn = parseFloat(document.getElementById("kcalIn").value) || 0;
+        const totalKcalInput = parseFloat(document.getElementById("kcalIn").value) || 0;
         const macroFields = [
             ["manualCarbsIn", "manualCarbsIn", "manualCarbsEntered"],
             ["manualProteinIn", "manualProteinIn", "manualProteinEntered"],
             ["manualFatIn", "manualFatIn", "manualFatEntered"]
         ];
-        const manualMacros = {};
+        const totalMacros = {};
         macroFields.forEach(([inputId, valueKey, enteredKey]) => {
             const input = document.getElementById(inputId);
-            manualMacros[valueKey] = parseFloat(input.value) || 0;
-            manualMacros[enteredKey] = input.value.trim() !== "";
+            totalMacros[valueKey] = parseFloat(input.value) || 0;
+            totalMacros[enteredKey] = input.value.trim() !== "";
         });
-        const manualMacrosComplete = manualKcalIn === 0 || macroFields.every(([inputId]) => document.getElementById(inputId).value.trim() !== "");
+        const manualMacrosComplete = totalKcalInput === 0 || macroFields.every(([inputId]) => document.getElementById(inputId).value.trim() !== "");
         const sport = document.getElementById("sport").checked;
         const stappen = parseInt(document.getElementById("stappen").value) || 0;
 
@@ -91,12 +91,21 @@ window.slaDagOp = async function(){
 		await runTransaction(dayRef, currentValue => {
 			const current = currentValue && typeof currentValue === "object" ? currentValue : {};
 			const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? current.foodEntries : {};
-			const recipes = Object.values(foodEntries).filter(item => item.source === "recipe");
-			const recipeKcal = recipes.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-			const recipeCarbs = recipes.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
-			const recipeProtein = recipes.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
-			const recipeFat = recipes.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
-			const kcalIn = manualKcalIn + recipeKcal;
+			const nutritionEntries = Object.values(foodEntries);
+			const foodKcal = nutritionEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+			const foodCarbs = nutritionEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
+			const foodProtein = nutritionEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
+			const foodFat = nutritionEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
+			const manualKcalIn = Math.max(0, totalKcalInput - foodKcal);
+			const manualMacros = {
+				manualCarbsIn: Math.max(0, totalMacros.manualCarbsIn - foodCarbs),
+				manualCarbsEntered: totalMacros.manualCarbsEntered,
+				manualProteinIn: Math.max(0, totalMacros.manualProteinIn - foodProtein),
+				manualProteinEntered: totalMacros.manualProteinEntered,
+				manualFatIn: Math.max(0, totalMacros.manualFatIn - foodFat),
+				manualFatEntered: totalMacros.manualFatEntered
+			};
+			const kcalIn = manualKcalIn + foodKcal;
 			verschil = kcalIn - totaalVerbruik;
 			return {
 				...current,
@@ -105,9 +114,9 @@ window.slaDagOp = async function(){
 				...manualMacros,
 				manualMacrosComplete,
 				kcalIn,
-				carbsIn: manualMacros.manualCarbsIn + recipeCarbs,
-				proteinIn: manualMacros.manualProteinIn + recipeProtein,
-				fatIn: manualMacros.manualFatIn + recipeFat,
+				carbsIn: manualMacros.manualCarbsIn + foodCarbs,
+				proteinIn: manualMacros.manualProteinIn + foodProtein,
+				fatIn: manualMacros.manualFatIn + foodFat,
 				stappen,
 				sport,
 				behoefte,
@@ -139,14 +148,31 @@ export function loadDagFormulier(datum){
 	];
 	const stepsInput = document.getElementById("stappen");
 	const sportInput = document.getElementById("sport");
-	if(document.activeElement !== kcalInput) kcalInput.value = day ? (day.manualKcalIn ?? day.kcalIn ?? "") : "";
+	const dailyInputs = getDailyInputValues(day);
+	if(document.activeElement !== kcalInput) kcalInput.value = day ? dailyInputs.kcal : "";
 	manualMacroInputs.forEach(([inputId, valueKey, enteredKey]) => {
 		const input = document.getElementById(inputId);
-		if(document.activeElement !== input) input.value = day?.[enteredKey] === false ? "" : (day?.[valueKey] ?? "");
+		if(document.activeElement !== input) input.value = day ? dailyInputs[valueKey] : "";
 	});
 	if(document.activeElement !== stepsInput) stepsInput.value = day?.stappen ?? "";
 	if(document.activeElement !== sportInput) sportInput.checked = Boolean(day?.sport);
 	updateDailyKcalSummary();
+}
+
+// Het formulier toont de volledige dagtotalen, inclusief geregistreerde voeding.
+function getDailyInputValues(day){
+	if(!day) return { kcal: "", manualCarbsIn: "", manualProteinIn: "", manualFatIn: "" };
+	const entries = Object.values(day.foodEntries || {});
+	const foodTotal = key => entries.reduce((sum, entry) => sum + (Number(entry[key]) || 0), 0);
+	const totalValue = (totalKey, manualKey, entryKey) => day[totalKey] !== undefined && day[totalKey] !== null
+		? day[totalKey]
+		: (Number(day[manualKey]) || 0) + foodTotal(entryKey);
+	return {
+		kcal: totalValue("kcalIn", "manualKcalIn", "kcal"),
+		manualCarbsIn: totalValue("carbsIn", "manualCarbsIn", "carbs"),
+		manualProteinIn: totalValue("proteinIn", "manualProteinIn", "protein"),
+		manualFatIn: totalValue("fatIn", "manualFatIn", "fat")
+	};
 }
 
 export function updateDailyKcalSummary(){
@@ -154,32 +180,26 @@ export function updateDailyKcalSummary(){
 	if(!element) return;
 	const date = document.getElementById("doelDatum")?.value;
 	const day = getDagData().find(item => item.datum === date);
-	const manualKcal = Number(document.getElementById("kcalIn")?.value) || 0;
-	const entries = Object.values(day?.foodEntries || {}).filter(item => item.source === "recipe");
-	const recipeKcal = entries.reduce((sum, entry) => sum + (Number(entry.kcal) || 0), 0);
-	const total = manualKcal + recipeKcal;
+	const totalKcal = Number(document.getElementById("kcalIn")?.value) || 0;
+	const entries = Object.values(day?.foodEntries || {});
+	const foodKcal = entries.reduce((sum, entry) => sum + (Number(entry.kcal) || 0), 0);
 	const number = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
-	element.textContent = `${number(manualKcal)} kcal handmatig + ${number(recipeKcal)} kcal uit recepten = ${number(total)} kcal voor deze dag.`;
+	element.textContent = `${number(totalKcal)} kcal totaal voor deze dag, inclusief ${number(foodKcal)} kcal uit recepten en ingesproken eten.`;
 	const macroSummary = document.getElementById("dailyMacroSummary");
 	if(macroSummary){
-		const manual = {
+		const totals = {
 			carbs: Number(document.getElementById("manualCarbsIn")?.value) || 0,
 			protein: Number(document.getElementById("manualProteinIn")?.value) || 0,
 			fat: Number(document.getElementById("manualFatIn")?.value) || 0
 		};
-		const recipe = {
-			carbs: entries.reduce((sum, entry) => sum + (Number(entry.carbs) || 0), 0),
-			protein: entries.reduce((sum, entry) => sum + (Number(entry.protein) || 0), 0),
-			fat: entries.reduce((sum, entry) => sum + (Number(entry.fat) || 0), 0)
-		};
-		const manualComplete = manualKcal === 0 || ["manualCarbsIn", "manualProteinIn", "manualFatIn"].every(id => document.getElementById(id)?.value.trim() !== "");
-		const recipeComplete = entries.every(entry => ["carbs", "protein", "fat"].every(key => entry[key] !== undefined && entry[key] !== null));
-		const complete = manualComplete && recipeComplete;
+		const manualComplete = totalKcal === 0 || ["manualCarbsIn", "manualProteinIn", "manualFatIn"].every(id => document.getElementById(id)?.value.trim() !== "");
+		const foodComplete = entries.every(entry => ["carbs", "protein", "fat"].every(key => entry[key] !== undefined && entry[key] !== null));
+		const complete = manualComplete && foodComplete;
 		const missing = [];
-		if(!manualComplete) missing.push("vul macro’s in voor handmatig ingevoerd eten");
-		if(!recipeComplete) missing.push("een oudere receptregistratie mist macrogegevens");
+		if(!manualComplete) missing.push("vul de macrototalen voor deze dag in");
+		if(!foodComplete) missing.push("een oudere voedingsregistratie mist macrogegevens");
 		const grams = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
-		macroSummary.textContent = `${complete ? "Totaal" : "Bekend deel"}: ${grams(manual.carbs + recipe.carbs)} g koolhydraten · ${grams(manual.protein + recipe.protein)} g eiwitten · ${grams(manual.fat + recipe.fat)} g vetten${missing.length ? ` — ${missing.join("; ")}.` : ""}`;
+		macroSummary.textContent = `${complete ? "Totaal" : "Bekend deel"}: ${grams(totals.carbs)} g koolhydraten · ${grams(totals.protein)} g eiwitten · ${grams(totals.fat)} g vetten${missing.length ? ` — ${missing.join("; ")}.` : ""}`;
 		macroSummary.classList.toggle("incomplete", !complete);
 	}
 }
@@ -334,15 +354,15 @@ export function toonDagTabel(){
 		addCell(row, formatDatum(d.datum));
 		const intakeCell = addCell(row, "");
 		intakeCell.append(document.createTextNode(formatKcal(Number(d.kcalIn) || 0)));
-		const foodEntries = Object.values(d.foodEntries || {}).filter(item => item.source === "recipe");
-		const recipeKcalTotal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-		const manualKcal = Number.isFinite(Number(d.manualKcalIn)) ? Number(d.manualKcalIn) : Math.max(0, (Number(d.kcalIn) || 0) - recipeKcalTotal);
-		const recipeCarbs = foodEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
-		const recipeProtein = foodEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
-		const recipeFat = foodEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
-		const totalCarbs = (Number(d.manualCarbsIn) || 0) + recipeCarbs;
-		const totalProtein = (Number(d.manualProteinIn) || 0) + recipeProtein;
-		const totalFat = (Number(d.manualFatIn) || 0) + recipeFat;
+		const foodEntries = Object.values(d.foodEntries || {});
+		const foodKcalTotal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+		const manualKcal = Number.isFinite(Number(d.manualKcalIn)) ? Number(d.manualKcalIn) : Math.max(0, (Number(d.kcalIn) || 0) - foodKcalTotal);
+		const foodCarbs = foodEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
+		const foodProtein = foodEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
+		const foodFat = foodEntries.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
+		const totalCarbs = (Number(d.manualCarbsIn) || 0) + foodCarbs;
+		const totalProtein = (Number(d.manualProteinIn) || 0) + foodProtein;
+		const totalFat = (Number(d.manualFatIn) || 0) + foodFat;
 		const manualMacroKeys = ["manualCarbsIn", "manualProteinIn", "manualFatIn"];
 		const manualMacroEnteredKeys = ["manualCarbsEntered", "manualProteinEntered", "manualFatEntered"];
 		const manualMacroDataPresent = manualMacroKeys.some(key => Number(d[key]) > 0)
@@ -353,7 +373,9 @@ export function toonDagTabel(){
 		if(foodEntries.length){
 			const breakdown = document.createElement("small");
 			const recipeKcal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-			breakdown.textContent = `${formatKcal(Number(d.manualKcalIn) || 0)} handmatig + ${foodEntries.length} ${foodEntries.length === 1 ? "recept" : "recepten"} (${formatKcal(recipeKcal)} kcal)`;
+			const recipeCount = foodEntries.filter(item => item.source === "recipe").length;
+			const spokenCount = foodEntries.filter(item => item.source === "spoken").length;
+			breakdown.textContent = `${formatKcal(Number(d.manualKcalIn) || 0)} handmatig + ${recipeCount} ${recipeCount === 1 ? "recept" : "recepten"} + ${spokenCount} ingesproken ${spokenCount === 1 ? "invoer" : "invoeren"} (${formatKcal(foodKcalTotal)} kcal)`;
 			breakdown.className = "daily-intake-breakdown";
 			intakeCell.append(document.createElement("br"), breakdown);
 		}
@@ -386,11 +408,11 @@ export function toonDagTabel(){
 				const manualValueEntered = d[item.enteredKey] === true
 					|| (d[item.enteredKey] === undefined && d.manualMacrosComplete === true);
 				const manualComplete = manualKcal > 0 ? manualValueEntered : (!manualMacroDataPresent || manualValueEntered);
-				const recipeComplete = foodEntries.every(entry => entry[item.recipeKey] !== undefined && entry[item.recipeKey] !== null);
-				const complete = macroInputPresent && manualComplete && recipeComplete;
+				const foodComplete = foodEntries.every(entry => entry[item.recipeKey] !== undefined && entry[item.recipeKey] !== null);
+				const complete = macroInputPresent && manualComplete && foodComplete;
 				const missingParts = [];
 				if(manualKcal > 0 && !manualComplete) missingParts.push("handmatige macro-invoer ontbreekt");
-				if(!recipeComplete) missingParts.push("een recept mist deze voedingswaarde");
+				if(!foodComplete) missingParts.push("een voedingsregistratie mist deze voedingswaarde");
 				return {
 					label: item.label,
 					value: !macroInputPresent ? "Niet ingevoerd" : `${complete ? "" : "Bekend: "}${grams(item.value)} / ${grams(item.target)} g`,
@@ -568,11 +590,12 @@ window.bewerkDag = function(datum){
 
     if(!d) return;
 
+    const dailyInputs = getDailyInputValues(d);
     document.getElementById("doelDatum").value = d.datum;
-    document.getElementById("kcalIn").value = d.manualKcalIn ?? d.kcalIn;
-	document.getElementById("manualCarbsIn").value = d.manualCarbsEntered === false ? "" : (d.manualCarbsIn ?? "");
-	document.getElementById("manualProteinIn").value = d.manualProteinEntered === false ? "" : (d.manualProteinIn ?? "");
-	document.getElementById("manualFatIn").value = d.manualFatEntered === false ? "" : (d.manualFatIn ?? "");
+    document.getElementById("kcalIn").value = dailyInputs.kcal;
+	document.getElementById("manualCarbsIn").value = dailyInputs.manualCarbsIn;
+	document.getElementById("manualProteinIn").value = dailyInputs.manualProteinIn;
+	document.getElementById("manualFatIn").value = dailyInputs.manualFatIn;
     document.getElementById("stappen").value = d.stappen;
     document.getElementById("sport").checked = d.sport;
     updateDailyKcalSummary();

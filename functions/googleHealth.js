@@ -51,9 +51,14 @@ function decryptRefreshToken(encryptedToken) {
 
 function allowedReturnUrl(value) {
     const url = new URL(value);
-    const isGitHubPages = url.origin === "https://berthz.github.io" && url.pathname.startsWith("/gezondheidsmetingen");
+    const isGitHubPages = url.origin === "https://berthz.github.io"
+        && (url.pathname === "/gezondheidsmetingen" || url.pathname.startsWith("/gezondheidsmetingen/"));
+    const isFirebaseHosting = [
+        "https://gezondheidsmetingen.web.app",
+        "https://gezondheidsmetingen.firebaseapp.com"
+    ].includes(url.origin);
     const isLocalPreview = ["http://localhost:5500", "http://127.0.0.1:5500"].includes(url.origin);
-    if (!isGitHubPages && !isLocalPreview) throw new Error("Deze terugkeerlocatie is niet toegestaan.");
+    if (!isGitHubPages && !isFirebaseHosting && !isLocalPreview) throw new Error("Deze terugkeerlocatie is niet toegestaan.");
     url.search = "";
     url.hash = "";
     return url.toString();
@@ -144,10 +149,10 @@ async function recalculateDayAfterStepSync(uid, date, steps) {
     const result = await dayRef.transaction(currentValue => {
         const current = currentValue && typeof currentValue === "object" ? currentValue : {};
         const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? current.foodEntries : {};
-        const recipes = Object.values(foodEntries).filter(item => item?.source === "recipe");
-        const recipeKcal = recipes.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-        const manualKcal = numberOrNull(current.manualKcalIn) ?? Math.max(0, (Number(current.kcalIn) || 0) - recipeKcal);
-        const kcalIn = manualKcal + recipeKcal;
+        const foodEntriesList = Object.values(foodEntries);
+        const foodKcal = foodEntriesList.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+        const manualKcal = numberOrNull(current.manualKcalIn) ?? Math.max(0, (Number(current.kcalIn) || 0) - foodKcal);
+        const kcalIn = manualKcal + foodKcal;
         const kcalPerStap = numberOrNull(current.kcalPerStap) ?? (settingsStepKcal !== null && settingsStepKcal >= 0 ? settingsStepKcal : 0.04);
         const sportKcalPerSessie = numberOrNull(current.sportKcalPerSessie) ?? (settingsSportKcal !== null && settingsSportKcal >= 0 ? settingsSportKcal : (oldSportKcal !== null && oldSportKcal >= 0 ? oldSportKcal : 0));
         const behoefte = (numberOrNull(current.behoefte) > 0 ? Number(current.behoefte) : defaultNeed);
@@ -264,12 +269,12 @@ exports.googleHealthOAuthCallback = onRequest({
     let stateData = null;
 
     if (stateRef) {
-        const claim = await stateRef.transaction(current => {
-            if (!current || current.claimed || Date.now() - Number(current.createdAt) > OAUTH_STATE_TTL_MS) return;
+        const snapshot = await stateRef.get();
+        const current = snapshot.val();
+        if (current && !current.claimed && Date.now() - Number(current.createdAt) <= OAUTH_STATE_TTL_MS) {
             stateData = current;
-            return { ...current, claimed: true };
-        }, undefined, false);
-        if (!claim.committed) stateData = null;
+            await stateRef.remove();
+        }
     }
 
     if (!stateData) {
@@ -278,7 +283,6 @@ exports.googleHealthOAuthCallback = onRequest({
     }
 
     const returnUrl = stateData.returnUrl;
-    await stateRef.remove().catch(() => {});
     if (request.query.error) {
         sendOAuthResult(response, returnUrl, "cancelled");
         return;

@@ -797,9 +797,17 @@ function matchDraftIngredientToProduct(name) {
 
 function productSearchList(query) {
     const source = [...(state.nevoProducts || []), ...(state.customFoods || [])];
-    const term = normalizeText(query).trim();
+    const normalizeSearch = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+    const term = normalizeSearch(query);
     if (!term) return [];
-    return source.filter(product => normalizeText(`${product.name} ${product.category || ""}`).includes(term)).slice(0, 12);
+    const tokens = term.split(" ").map(token => token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token);
+    return source.map(product => {
+        const name = normalizeSearch(`${product.name} ${product.category || ""}`);
+        const productTokens = name.split(" ");
+        const matched = tokens.filter(token => productTokens.some(candidate => candidate === token || candidate.startsWith(token) || token.startsWith(candidate) || (token.length >= 5 && candidate.includes(token))));
+        const score = matched.length / tokens.length + (name === term ? 2 : name.startsWith(term) ? 1 : 0);
+        return { product, score };
+    }).filter(item => item.score >= 1).sort((a, b) => b.score - a.score || String(a.product.name).localeCompare(String(b.product.name), "nl")).slice(0, 12).map(item => item.product);
 }
 
 function renderRecipeList() {
@@ -907,6 +915,10 @@ function ingredientNutritionValues(item) {
     const ratio = (amount * (item.gramsPerUnit ? safeNumber(item.gramsPerUnit) : 1)) / safeNumber(product.basisAmount, 100);
     return Object.fromEntries(MACRO_KEYS.map(key => [key, safeNumber(product[key]) * ratio]));
 }
+
+export function findFoodProductMatches(query) { return productSearchList(query); }
+export function convertFoodUnit(product, unit) { return estimateUnitConversion(product, unit); }
+export function calculateFoodNutrition(item) { return ingredientNutritionValues(item); }
 
 function createIngredientNutritionChips(values, className = "") {
     const chips = textElement("div", "", `ingredient-nutrition-chips ${className}`.trim());
@@ -1039,7 +1051,10 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const committed = await runTransaction(dayRef, currentValue => {
         const current = currentValue && typeof currentValue === "object" ? currentValue : {};
         const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? { ...current.foodEntries } : {};
-        const manualKcalIn = safeNumber(current.manualKcalIn, safeNumber(current.kcalIn));
+        const existingFoodKcal = Object.values(foodEntries).reduce((sum, item) => sum + safeNumber(item.kcal), 0);
+        const manualKcalIn = current.manualKcalIn !== undefined
+            ? safeNumber(current.manualKcalIn)
+            : Math.max(0, safeNumber(current.kcalIn) - existingFoodKcal);
         const manualCarbsIn = safeNumber(current.manualCarbsIn);
         const manualProteinIn = safeNumber(current.manualProteinIn);
         const manualFatIn = safeNumber(current.manualFatIn);
@@ -1057,12 +1072,12 @@ async function addRecipeToDay(recipe, date, servingsValue) {
             fat: safeNumber(consumedNutrition.fat),
             addedAt: Date.now()
         };
-        const recipesAfterAdd = Object.values(foodEntries).filter(item => item.source === "recipe");
-        const recipeKcal = recipesAfterAdd.reduce((sum, item) => sum + safeNumber(item.kcal), 0);
-        const recipeCarbs = recipesAfterAdd.reduce((sum, item) => sum + safeNumber(item.carbs), 0);
-        const recipeProtein = recipesAfterAdd.reduce((sum, item) => sum + safeNumber(item.protein), 0);
-        const recipeFat = recipesAfterAdd.reduce((sum, item) => sum + safeNumber(item.fat), 0);
-        const kcalIn = manualKcalIn + recipeKcal;
+        const allFoodEntries = Object.values(foodEntries);
+        const foodKcal = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.kcal), 0);
+        const foodCarbs = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.carbs), 0);
+        const foodProtein = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.protein), 0);
+        const foodFat = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.fat), 0);
+        const kcalIn = manualKcalIn + foodKcal;
         const steps = safeNumber(current.stappen);
         const sport = Boolean(current.sport);
         const behoefte = safeNumber(current.behoefte, getBehoefteVoorDatum(date));
@@ -1070,7 +1085,7 @@ async function addRecipeToDay(recipe, date, servingsValue) {
         const sportKcalPerSessie = safeNumber(current.sportKcalPerSessie, settings.sportKcalPerSessie);
         const totaalVerbruik = safeNumber(current.totaalVerbruik, behoefte + steps * kcalPerStap + (sport ? sportKcalPerSessie : 0));
         const manualMacrosComplete = manualKcalIn === 0 || current.manualMacrosComplete === true;
-        return { ...current, datum: date, manualKcalIn, manualCarbsIn, manualProteinIn, manualFatIn, manualMacrosComplete, foodEntries, kcalIn, carbsIn: manualCarbsIn + recipeCarbs, proteinIn: manualProteinIn + recipeProtein, fatIn: manualFatIn + recipeFat, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik, verschil: kcalIn - totaalVerbruik };
+        return { ...current, datum: date, manualKcalIn, manualCarbsIn, manualProteinIn, manualFatIn, manualMacrosComplete, foodEntries, kcalIn, carbsIn: manualCarbsIn + foodCarbs, proteinIn: manualProteinIn + foodProtein, fatIn: manualFatIn + foodFat, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik, verschil: kcalIn - totaalVerbruik };
     }, { applyLocally: true });
     if (!committed.committed) return;
     const dateFilter = document.getElementById("recipeLogDate"); if (dateFilter) dateFilter.value = date;
@@ -1093,10 +1108,9 @@ async function removeRecipeEntry(date, entryId) {
         const manualKcalIn = safeNumber(current.manualKcalIn, safeNumber(current.kcalIn) - entries.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0));
         current.manualKcalIn = Math.max(0, manualKcalIn);
         current.kcalIn = current.manualKcalIn + entries.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0);
-        const recipes = entries.filter(entry => entry.source === "recipe");
-        current.carbsIn = safeNumber(current.manualCarbsIn) + recipes.reduce((sum, entry) => sum + safeNumber(entry.carbs), 0);
-        current.proteinIn = safeNumber(current.manualProteinIn) + recipes.reduce((sum, entry) => sum + safeNumber(entry.protein), 0);
-        current.fatIn = safeNumber(current.manualFatIn) + recipes.reduce((sum, entry) => sum + safeNumber(entry.fat), 0);
+        current.carbsIn = safeNumber(current.manualCarbsIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.carbs), 0);
+        current.proteinIn = safeNumber(current.manualProteinIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.protein), 0);
+        current.fatIn = safeNumber(current.manualFatIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.fat), 0);
         current.manualMacrosComplete = current.manualKcalIn === 0 || current.manualMacrosComplete === true;
         current.verschil = current.kcalIn - safeNumber(current.totaalVerbruik);
         return current;
