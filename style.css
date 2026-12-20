@@ -2981,6 +2981,8 @@ canvas {
 .custom-product-grid input,.custom-product-grid select { min-height: 36px; font-size: 12px; }
 .custom-product-grid button { align-self: end; min-height: 36px; font-size: 11px; }
 .recipe-image-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.recipe-ai-image-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.recipe-ai-image-tools button { display: inline-flex; align-items: center; gap: 6px; }
 .recipe-preview-image { display: grid; width: 94px; gap: 4px; }
 .recipe-preview-image img { width: 94px; height: 72px; border-radius: 8px; object-fit: cover; }
 .recipe-preview-image button { min-height: 28px; padding: 4px 6px; font-size: 10px; }

@@ -397,7 +397,12 @@
                     <label for="recipeEquipment">Benodigde apparaten<input id="recipeEquipment" type="text" placeholder="Bijvoorbeeld: oven, steelpan"></label>
                     <label for="recipeSteps">Bereidingsstappen<textarea id="recipeSteps" rows="8" placeholder="Schrijf iedere stap op een aparte regel"></textarea></label>
                     <label for="recipeImages">Afbeeldingen toevoegen<input id="recipeImages" type="file" accept="image/*" multiple></label>
+                    <div class="recipe-ai-image-tools">
+                        <button class="secondary" id="generateRecipeImageBtn" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> AI-afbeelding maken</button>
+                        <span class="recipe-image-hint">Genereren gebruikt API-tegoed. De afbeelding wordt eerst als voorbeeld getoond.</span>
+                    </div>
                     <p class="recipe-image-hint">Afbeeldingen worden in de browser verkleind voordat ze worden opgeslagen.</p>
+                    <p id="recipeImageStatus" class="recipe-image-hint" role="status" aria-live="polite"></p>
                     <div id="recipeImagePreview" class="recipe-image-preview"></div>
                 </section>
             </div>

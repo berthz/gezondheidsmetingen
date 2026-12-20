@@ -228,6 +228,50 @@ exports.createRecipeDraft = onCall({
     }
 });
 
+exports.generateRecipeImage = onCall({
+    region: "europe-west1",
+    secrets: [OPENAI_API_KEY],
+    timeoutSeconds: 120,
+    memory: "512MiB",
+    maxInstances: 2
+}, async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Log in om een AI-receptfoto te maken.");
+    const recipePrompt = typeof request.data?.prompt === "string" ? request.data.prompt.trim() : "";
+    if (recipePrompt.length < 3 || recipePrompt.length > 1800) {
+        throw new HttpsError("invalid-argument", "Geef een receptbeschrijving van maximaal 1.800 tekens op.");
+    }
+    let response;
+    try {
+        response = await fetch("https://api.openai.com/v1/images/generations", {
+            method: "POST",
+            headers: { "Authorization": `Bearer ${OPENAI_API_KEY.value()}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+                model: "gpt-image-2.6-flare",
+                prompt: `Maak een aantrekkelijke, realistische foodfotografie voor dit recept. Toon één afgewerkt gerecht op een eenvoudige passende schaal, natuurlijk licht, smakelijke maar geloofwaardige presentatie. Geen tekst, logo's, verpakkingen, mensen of decoratieve ingrediënten die niet bij het gerecht passen. Recept: ${recipePrompt}`,
+                size: "1024x1024",
+                quality: "medium",
+                output_format: "webp",
+                output_compression: 82,
+                n: 1
+            })
+        });
+    } catch (error) {
+        console.error("AI-receptfoto kon niet worden gestart:", error.message);
+        throw new HttpsError("unavailable", "De AI-afbeeldingsdienst is tijdelijk niet bereikbaar.");
+    }
+    if (!response.ok) {
+        const errorBody = await response.text().catch(() => "");
+        console.error("OpenAI AI-receptfoto fout:", response.status, errorBody.slice(0, 500));
+        if (response.status === 401 || response.status === 403) throw new HttpsError("failed-precondition", "De AI-sleutel of toegang tot beeldgeneratie is niet goed ingesteld.");
+        if (response.status === 429) throw new HttpsError("resource-exhausted", "De AI-dienst heeft tijdelijk een gebruikslimiet bereikt.");
+        throw new HttpsError("unavailable", "De AI-afbeelding kon niet worden gemaakt. Probeer het later opnieuw.");
+    }
+    const result = await response.json();
+    const imageBase64 = result.data?.[0]?.b64_json;
+    if (!imageBase64) throw new HttpsError("internal", "De AI gaf geen afbeelding terug.");
+    return { imageBase64, mimeType: "image/webp" };
+});
+
 const googleHealthFunctions = require("./googleHealth");
 exports.startGoogleHealthConnection = googleHealthFunctions.startGoogleHealthConnection;
 exports.googleHealthOAuthCallback = googleHealthFunctions.googleHealthOAuthCallback;

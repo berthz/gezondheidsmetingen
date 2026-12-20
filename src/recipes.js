@@ -27,6 +27,7 @@ let recipeCategoriesCustomized = false;
 let selectedRecipeId = "";
 let editorExistingImages = [];
 let editorRemovedImages = [];
+let editorGeneratedImages = [];
 let previewObjectUrls = [];
 let recipeSpeechRecognition = null;
 let recipeSpeechRecognitionRestartTimer = null;
@@ -1552,7 +1553,10 @@ function resetEditor() {
     document.getElementById("recipeCookTime").value = "10";
     editorExistingImages = [];
     editorRemovedImages = [];
+    editorGeneratedImages = [];
     clearPreviewUrls();
+    document.getElementById("recipeImageStatus").textContent = "";
+    document.getElementById("recipeImageStatus").classList.remove("error-text");
     renderImagePreview();
     addIngredientRow();
     document.getElementById("recipeEditorTitle").textContent = "Nieuw recept";
@@ -1593,6 +1597,7 @@ function closeEditor() {
     document.getElementById("recipeEditor").hidden = true;
     document.getElementById("recipeBrowser").hidden = false;
     document.querySelector(".recipe-day-log-card").hidden = false;
+    editorGeneratedImages = [];
     clearPreviewUrls();
 }
 
@@ -1604,6 +1609,7 @@ function clearPreviewUrls() {
 function renderImagePreview() {
     const container = document.getElementById("recipeImagePreview");
     if (!container) return;
+    clearPreviewUrls();
     container.replaceChildren();
     const activeImages = editorExistingImages.filter(image => !editorRemovedImages.includes(image.path));
     activeImages.forEach(image => {
@@ -1612,13 +1618,55 @@ function renderImagePreview() {
         const removeButton = makeButton("Verwijder", "x", "danger", () => { editorRemovedImages.push(image.path); renderImagePreview(); });
         wrap.append(img, removeButton); container.append(wrap);
     });
-    for (const file of document.getElementById("recipeImages")?.files || []) {
-        if (activeImages.length + container.querySelectorAll(".new-image-preview").length >= 5) break;
-        const url = URL.createObjectURL(file); previewObjectUrls.push(url);
+    const newImages = [
+        ...[...(document.getElementById("recipeImages")?.files || [])].map(file => ({ file, label: file.name, generated: false })),
+        ...editorGeneratedImages.map(file => ({ file, label: "AI-afbeelding", generated: true }))
+    ];
+    for (const image of newImages.slice(0, Math.max(0, 5 - activeImages.length))) {
+        const url = URL.createObjectURL(image.file); previewObjectUrls.push(url);
         const wrap = textElement("div", "", "recipe-preview-image new-image-preview");
-        const img = document.createElement("img"); img.src = url; img.alt = `Nieuwe afbeelding: ${file.name}`;
-        wrap.append(img, textElement("span", file.name)); container.append(wrap);
+        const img = document.createElement("img"); img.src = url; img.alt = image.generated ? "AI-gegenereerde receptfoto" : `Nieuwe afbeelding: ${image.label}`;
+        wrap.append(img, textElement("span", image.label));
+        if (image.generated) wrap.append(makeButton("Verwijder", "x", "danger", () => { editorGeneratedImages = editorGeneratedImages.filter(file => file !== image.file); renderImagePreview(); }));
+        container.append(wrap);
     }
+}
+
+async function generateRecipeImage() {
+    const button = document.getElementById("generateRecipeImageBtn");
+    const status = document.getElementById("recipeImageStatus");
+    const title = document.getElementById("recipeTitle").value.trim();
+    const currentCount = editorExistingImages.filter(image => !editorRemovedImages.includes(image.path)).length
+        + (document.getElementById("recipeImages")?.files?.length || 0) + editorGeneratedImages.length;
+    if (!title) { status.textContent = "Vul eerst de receptnaam in."; status.classList.add("error-text"); return; }
+    if (currentCount >= 5) { status.textContent = "Je kunt maximaal vijf afbeeldingen per recept opslaan. Verwijder eerst een afbeelding."; status.classList.add("error-text"); return; }
+    const ingredientNames = [...document.querySelectorAll(".recipe-ingredient-row")]
+        .map(row => row._product?.name || row.querySelector(".ingredient-product-search")?.value.trim())
+        .filter(Boolean);
+    const prompt = [
+        `Recept: ${title}`,
+        document.getElementById("recipeDescription").value.trim(),
+        ingredientNames.length ? `Ingrediënten: ${ingredientNames.join(", ")}` : "",
+        document.getElementById("recipeSteps").value.trim()
+    ].filter(Boolean).join(". ").slice(0, 1750);
+    button.disabled = true;
+    status.classList.remove("error-text");
+    status.textContent = "AI-afbeelding wordt gemaakt… Dit kan even duren.";
+    try {
+        const generate = httpsCallable(functions, "generateRecipeImage", { timeout: 120000 });
+        const result = await generate({ prompt });
+        const { imageBase64, mimeType = "image/webp" } = result.data || {};
+        if (typeof imageBase64 !== "string" || !imageBase64) throw new Error("De AI gaf geen afbeelding terug.");
+        const bytes = Uint8Array.from(atob(imageBase64), character => character.charCodeAt(0));
+        const imageFile = new File([new Blob([bytes], { type: mimeType })], "AI-receptfoto.webp", { type: mimeType });
+        editorGeneratedImages.push(imageFile);
+        renderImagePreview();
+        status.textContent = "AI-afbeelding gemaakt. Controleer het voorbeeld en sla het recept op om de foto te bewaren.";
+    } catch (error) {
+        console.error("AI-receptfoto maken is mislukt:", error);
+        status.textContent = error.message || "AI-afbeelding maken is niet gelukt. Probeer het opnieuw.";
+        status.classList.add("error-text");
+    } finally { button.disabled = false; }
 }
 
 function selectedIngredientData() {
@@ -1698,7 +1746,10 @@ async function saveRecipe(event) {
     const macroValues = calculateRecipeNutrition(ingredients, servings);
     const keepImages = editorExistingImages.filter(image => !editorRemovedImages.includes(image.path));
     const uploadedImages = [];
-    const files = [...(document.getElementById("recipeImages").files || [])].slice(0, Math.max(0, 5 - keepImages.length));
+    const files = [
+        ...[...(document.getElementById("recipeImages").files || [])],
+        ...editorGeneratedImages
+    ].slice(0, Math.max(0, 5 - keepImages.length));
     const userId = state.currentUser.uid;
     try {
         for (const file of files) {
@@ -1814,6 +1865,7 @@ export function initializeRecipesUI() {
     document.getElementById("recipeServings").addEventListener("input", renderMacroPreview);
     document.getElementById("recipeImagePreview").addEventListener("change", renderImagePreview);
     document.getElementById("recipeImages").addEventListener("change", renderImagePreview);
+    document.getElementById("generateRecipeImageBtn").addEventListener("click", generateRecipeImage);
     document.getElementById("saveCustomFoodBtn").addEventListener("click", saveCustomFood);
     document.getElementById("recipeSearch").addEventListener("input", renderRecipeList);
     document.getElementById("recipeCategoryAddForm").addEventListener("submit", async event => {
