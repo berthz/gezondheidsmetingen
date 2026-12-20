@@ -3228,6 +3228,15 @@ table.compact.daily-data-table tr:hover td {
     color: #155fc4;
 }
 .day-food-manager { margin: 14px 0 12px; padding: 13px; border: 1px solid var(--border, #d6e0ed); border-radius: 12px; background: #fbfcff; }
+.day-food-ai-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.day-food-ai-row .checkbox-control { display: inline-flex; min-height: 34px; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
+.day-food-ai-row button { min-height: 34px; padding: 6px 10px; font-size: 12px; }
+#dayFoodAiStatus { flex: 1 1 180px; color: var(--muted); font-size: 11px; }
+.day-food-ai-proposal { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px; border: 1px solid #cbdcf5; border-radius: 9px; background: #f0f6ff; }
+.day-food-ai-proposal-details { display: grid; gap: 3px; min-width: 0; font-size: 12px; }
+.day-food-ai-proposal-details small { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.day-food-ai-proposal-details a { width: fit-content; font-size: 11px; }
+.day-food-ai-proposal button { flex: 0 0 auto; }
 .day-food-manager-heading h4 { margin: 0; font-size: 14px; }
 .day-food-manager-heading p { margin: 3px 0 10px; color: var(--muted); font-size: 11px; }
 .day-food-builder { display: grid; grid-template-columns: minmax(150px, 1fr) 90px 100px 130px auto; align-items: end; gap: 7px; }
@@ -3273,6 +3282,7 @@ table.compact.daily-data-table tr:hover td {
     .day-food-product-picker { grid-column: 1 / -1; }
     #dayFoodProductConversionWrap { grid-column: 1 / 3; }
     #dayFoodAddProduct { grid-column: 3; }
+    .day-food-ai-proposal { align-items: stretch; flex-direction: column; }
     .day-food-recipe-builder { grid-template-columns: minmax(0, 1fr) auto; }
     .day-food-recipe-builder label:first-child { grid-column: 1 / -1; }
     .day-food-item { grid-template-columns: minmax(0, 1fr) 75px 85px 32px; }
