@@ -904,13 +904,27 @@ function productSearchList(query) {
     const term = normalizeSearch(query);
     if (!term) return [];
     const tokens = term.split(" ").map(token => token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token);
-    return source.map(product => {
-        const name = normalizeSearch(`${product.name} ${product.category || ""}`);
-        const productTokens = name.split(" ");
-        const matched = tokens.filter(token => productTokens.some(candidate => candidate === token || candidate.startsWith(token) || token.startsWith(candidate) || (token.length >= 5 && candidate.includes(token))));
-        const score = matched.length / tokens.length + (name === term ? 2 : name.startsWith(term) ? 1 : 0);
-        return { product, score };
-    }).filter(item => item.score >= 1).sort((a, b) => b.score - a.score || String(a.product.name).localeCompare(String(b.product.name), "nl")).map(item => item.product);
+    const namedProducts = source.map(product => ({ product, name: normalizeSearch(product.name) }));
+
+    // Product categories used to count as name matches. For broad NEVO categories
+    // this could return hundreds of irrelevant foods for a specific query such as
+    // "mayonaise". First show only products whose actual name contains the query.
+    const directMatches = namedProducts.filter(item => item.name.includes(term));
+    if (directMatches.length) {
+        return directMatches
+            .sort((a, b) => {
+                const rank = item => item.name === term ? 0 : item.name.startsWith(term) ? 1 : 2;
+                return rank(a) - rank(b) || a.name.localeCompare(b.name, "nl");
+            })
+            .map(item => item.product);
+    }
+
+    // For multiword searches with reordered or separated terms, allow all words
+    // to match the product name. Category text is intentionally excluded here too.
+    return namedProducts
+        .filter(item => tokens.every(token => item.name.split(" ").some(candidate => candidate.includes(token))))
+        .sort((a, b) => a.name.localeCompare(b.name, "nl"))
+        .map(item => item.product);
 }
 
 function categoryName(category) {
