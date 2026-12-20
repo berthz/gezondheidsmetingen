@@ -1,5 +1,6 @@
 import { state } from "./state.js";
 import { db, functions } from "./firebase.js";
+import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
@@ -83,13 +84,6 @@ function autoMatchProduct(name, candidates) {
     const exact = candidates.filter(product => norm(product.name) === norm(name));
     if (exact.length === 1) return exact[0];
     return candidates.length === 1 ? candidates[0] : null;
-}
-
-function createOnlineProposal(item, result) {
-    let sourceUrl = "";
-    try { const url = new URL(String(result.sourceUrl || "")); if (url.protocol === "https:") sourceUrl = url.toString(); } catch { /* Skip invalid source links. */ }
-    const product = { id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: item.name, source: "AI online voorstel", basisUnit: "g", basisAmount: 100, kcal: Math.max(0, number(result.kcal)), carbs: Math.max(0, number(result.carbs)), protein: Math.max(0, number(result.protein)), fat: Math.max(0, number(result.fat)) };
-    return { onlineProduct: product, onlineProposal: { sourceName: result.sourceName || "Online bron", sourceUrl, confidence: result.confidence || "unknown", note: result.note || "", gramsPerPiece: Math.max(0, number(result.gramsPerPiece)), gramsPerMl: Math.max(0, number(result.gramsPerMl)) } };
 }
 
 async function waitForNevoList() {
@@ -185,7 +179,7 @@ async function saveDraft(button) {
             : usedOnlineUnitWeight
                 ? { nutritionWeightSource: item.onlineProposal.sourceName, nutritionWeightSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true }
                 : {};
-        return { name: item.product.name, product: { id: item.product.id || "", code: item.product.code || "", name: item.product.name, source: item.product.source || (item.product.custom ? "Eigen invoer" : "NEVO"), basisUnit: item.product.basisUnit || "g", basisAmount: number(item.product.basisAmount) || 100, kcal: number(item.product.kcal), carbs: number(item.product.carbs), protein: number(item.product.protein), fat: number(item.product.fat) }, amount: number(item.amount), unit: item.unit, gramsPerUnit: conversion?.value || 1, kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat), productSource: item.product.source || (item.product.custom ? "eigen" : "NEVO"), ...onlineDetails };
+        return { name: item.product.name, product: { id: item.product.id || "", code: item.product.code || "", name: item.product.name, source: item.product.source || (item.product.custom ? "Eigen invoer" : "NEVO"), basisUnit: item.product.basisUnit || "g", basisAmount: number(item.product.basisAmount) || 100, kcal: number(item.product.kcal), carbs: number(item.product.carbs), protein: number(item.product.protein), fat: number(item.product.fat), ...(item.product.onlineProposal ? { onlineProposal: item.product.onlineProposal } : {}) }, amount: number(item.amount), unit: item.unit, gramsPerUnit: conversion?.value || 1, kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat), productSource: item.product.source || (item.product.custom ? "eigen" : "NEVO"), ...(item.onlineProposal ? { nutritionSource: item.onlineProposal.sourceName, nutritionSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true } : {}), ...onlineDetails };
     });
     const totals = entryItems.reduce((sum, item) => { ["kcal", "carbs", "protein", "fat"].forEach(key => sum[key] += item[key]); return sum; }, { kcal: 0, carbs: 0, protein: 0, fat: 0 });
     button.disabled = true;
@@ -225,29 +219,34 @@ async function analyzeTranscript() {
         if (!draftItems.length) { setStatus("Ik vond geen gegeten producten in deze tekst.", true); renderDraft(); return; }
         draftItems.forEach(item => { const matches = optionsFor(item.name); item.localCandidates = matches; item.product = autoMatchProduct(item.name, matches); });
         const needsChoice = draftItems.filter(item => !item.product && item.localCandidates.length);
-        setStatus(`${nevoUnavailable ? "NEVO kon niet worden geladen" : "NEVO/eigen lijst doorzocht"}; AI zoekt online voedingswaarden en stukgewichten voor ${draftItems.length} producten…`);
-        try {
-            const lookup = httpsCallable(functions, "lookupDailyFoodNutrition", { timeout: 120000 });
-            for (let offset = 0; offset < draftItems.length; offset += 50) {
-                const batch = draftItems.slice(offset, offset + 50);
-                const online = await lookup({ items: batch.map(item => ({ name: item.name, amount: item.amount, unit: item.unit })) });
-                const onlineResults = online.data?.items || [];
-                batch.forEach((item, index) => {
-                    const result = onlineResults[index];
-                    if (result?.found) Object.assign(item, createOnlineProposal(item, result));
-                    else if (result?.note) item.note = [item.note, result.note].filter(Boolean).join(" · ");
-                });
+        const onlineOptIn = document.getElementById("dailyFoodAiLookupOptIn")?.checked;
+        const unmatched = draftItems.filter(item => !item.product);
+        if (onlineOptIn && unmatched.length) {
+            setStatus(`NEVO/eigen lijst doorzocht; AI zoekt online voedingswaarden voor ${unmatched.length} niet-gekoppelde producten…`);
+            try {
+                for (let offset = 0; offset < unmatched.length; offset += 50) {
+                    const batch = unmatched.slice(offset, offset + 50);
+                    const onlineResults = await lookupOnlineFoodNutrition(batch.map(item => ({ name: item.name, amount: item.amount, unit: item.unit })));
+                    batch.forEach((item, index) => {
+                        const result = onlineResults[index];
+                        const proposal = createOnlineFoodProposal(item, result);
+                        if (proposal) { item.onlineProduct = proposal.product; item.onlineProposal = proposal.onlineProposal; }
+                        else if (result?.note) item.note = [item.note, result.note].filter(Boolean).join(" · ");
+                    });
+                }
+            } catch (lookupError) {
+                console.warn("Online voedingswaarden zoeken mislukte:", lookupError);
+                setStatus("De transcriptie is verwerkt, maar online zoeken is mislukt. Je kunt alsnog zelf een NEVO-product kiezen.", true);
             }
-        } catch (lookupError) {
-            console.warn("Online voedingswaarden zoeken mislukte:", lookupError);
-            setStatus("De transcriptie is verwerkt, maar online voedingswaarden zoeken is mislukt. Je kunt alsnog zelf een NEVO-product kiezen.", true);
+        } else if (unmatched.length) {
+            setStatus("NEVO/eigen lijst doorzocht. Vink AI online zoeken aan als je voor niet-gekoppelde producten een online voorstel wilt.");
         }
         renderDraft();
         const notes = response.data?.parsed?.notes || [];
         if (!document.getElementById("dailyFoodStatus")?.classList.contains("is-error")) {
             const onlineCount = draftItems.filter(item => item.onlineProposal).length;
             const localCount = draftItems.filter(item => item.product && !item.selectedOnline).length;
-            const statusText = `${nevoUnavailable ? "Waarschuwing: NEVO-lijst is niet geladen. " : ""}${localCount} NEVO/eigen koppelingen · ${needsChoice.length} NEVO-keuze${needsChoice.length === 1 ? "" : "s"} · ${onlineCount} AI-online voorstel${onlineCount === 1 ? "" : "len"}. Controleer elke regel.${notes.length ? ` ${notes.join(" ")}` : ""}`;
+            const statusText = `${nevoUnavailable ? "Waarschuwing: NEVO-lijst is niet geladen. " : ""}${localCount} NEVO/eigen koppelingen · ${needsChoice.length} NEVO-keuze${needsChoice.length === 1 ? "" : "s"} · ${onlineCount} AI-online voorstel${onlineCount === 1 ? "" : "len"}. Controleer elke regel.${unmatched.length && !onlineOptIn ? " AI online zoeken staat uit." : ""}${notes.length ? ` ${notes.join(" ")}` : ""}`;
             setStatus(statusText);
         }
     } catch (error) { setStatus(error.message || "De invoer kon niet worden herkend.", true); }

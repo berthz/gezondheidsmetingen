@@ -1,10 +1,10 @@
 import { state } from "./state.js";
-import { db, functions } from "./firebase.js";
+import { db } from "./firebase.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
+import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 const keys = ["kcal", "carbs", "protein", "fat"];
 const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
@@ -34,14 +34,6 @@ function snapshotProduct(product) {
     };
 }
 
-function productConversion(product, unit) {
-    const proposal = product?.onlineProposal;
-    if (proposal && unit === "stuk" && n(proposal.gramsPerPiece) > 0) return { value: n(proposal.gramsPerPiece) };
-    if (proposal && unit === "ml" && n(proposal.gramsPerMl) > 0) return { value: n(proposal.gramsPerMl) };
-    if (proposal && ["stuk", "ml"].includes(unit)) return null;
-    return convertFoodUnit(product, unit);
-}
-
 function itemValues(item) {
     if (item.product) return calculateFoodNutrition({ product: item.product, amount: n(item.amount), gramsPerUnit: n(item.gramsPerUnit) || 1 });
     return Object.fromEntries(keys.map(key => [key, n(item[key])]));
@@ -50,7 +42,7 @@ function itemValues(item) {
 function updateItemNutrition(item) {
     const product = item.product;
     if (!product || n(item.amount) <= 0) return false;
-    const conversion = item.unit === (product.basisUnit || "g") ? 1 : (n(item.gramsPerUnit) || productConversion(product, item.unit)?.value);
+    const conversion = item.unit === (product.basisUnit || "g") ? 1 : (n(item.gramsPerUnit) || convertFoodUnit(product, item.unit)?.value);
     if (!conversion) return false;
     item.gramsPerUnit = conversion;
     const values = calculateFoodNutrition({ product, amount: n(item.amount), gramsPerUnit: conversion });
@@ -156,7 +148,7 @@ function setupBuilder() {
         const needs = unit.value !== basisUnit;
         conversionWrap.hidden = !needs;
         if (!needs) { conversion.value = ""; return; }
-        if (!builderUnitWasChosen) conversion.value = productConversion(builderProduct, unit.value)?.value || "";
+        if (!builderUnitWasChosen) conversion.value = convertFoodUnit(builderProduct, unit.value)?.value || "";
     };
     createSearchPicker(search, results, null, product => {
         builderProduct = product;
@@ -184,27 +176,20 @@ function setupBuilder() {
         aiStatus.textContent = "Online voedingswaarden zoeken…";
         aiProposal.hidden = true;
         try {
-            const lookup = httpsCallable(functions, "lookupDailyFoodNutrition", { timeout: 120000 });
-            const response = await lookup({ items: [{ name, amount: n(amount.value) || 100, unit: unit.value }] });
-            const result = response.data?.items?.[0];
+            const results = await lookupOnlineFoodNutrition([{ name, amount: n(amount.value) || 100, unit: unit.value }]);
+            const result = results[0];
             if (!result?.found) {
                 aiStatus.textContent = result?.note || "Geen betrouwbare online voedingswaarde gevonden.";
                 return;
             }
-            let sourceUrl = "";
-            try { const url = new URL(String(result.sourceUrl || "")); if (url.protocol === "https:") sourceUrl = url.toString(); } catch { /* Invalid source links are omitted. */ }
-            const proposal = {
-                sourceName: result.sourceName || "Online bron", sourceUrl,
-                confidence: result.confidence || "unknown", note: result.note || "",
-                gramsPerPiece: Math.max(0, n(result.gramsPerPiece)), gramsPerMl: Math.max(0, n(result.gramsPerMl))
-            };
-            const product = { id: `ai-${Date.now()}`, name, source: "AI online voorstel", basisUnit: "g", basisAmount: 100, kcal: Math.max(0, n(result.kcal)), carbs: Math.max(0, n(result.carbs)), protein: Math.max(0, n(result.protein)), fat: Math.max(0, n(result.fat)), onlineProposal: proposal };
+            const online = createOnlineFoodProposal({ name }, result);
+            const { product, onlineProposal: proposal } = online;
             aiProposal.replaceChildren();
             const details = node("div", "", "day-food-ai-proposal-details");
             details.append(node("strong", `${product.name} · AI online voorstel`), node("span", `${fmt(product.kcal)} kcal · ${fmt(product.carbs)} g KH · ${fmt(product.protein)} g eiwit · ${fmt(product.fat)} g vet per 100 g`));
             details.append(node("small", `${proposal.sourceName} · zekerheid: ${proposal.confidence}`));
             if (proposal.note) details.append(node("small", proposal.note));
-            if (sourceUrl) { const link = node("a", "Bron bekijken"); link.href = sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; details.append(link); }
+            if (proposal.sourceUrl) { const link = node("a", "Bron bekijken"); link.href = proposal.sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; details.append(link); }
             const use = document.createElement("button"); use.type = "button"; use.className = "secondary"; use.textContent = "Gebruik voorstel";
             use.addEventListener("click", () => {
                 builderProduct = product;
@@ -228,7 +213,7 @@ function setupBuilder() {
         const quantity = n(amount.value);
         if (!state.currentUser || !date) return alert("Log in en kies een datum voordat je een product toevoegt.");
         if (!builderProduct || quantity <= 0) return alert("Kies een product en vul een hoeveelheid in.");
-        const estimate = unit.value === (builderProduct.basisUnit || "g") ? 1 : (n(conversion.value) || productConversion(builderProduct, unit.value)?.value);
+        const estimate = unit.value === (builderProduct.basisUnit || "g") ? 1 : (n(conversion.value) || convertFoodUnit(builderProduct, unit.value)?.value);
         if (!estimate) return alert("Vul voor deze eenheid een geldige omrekening naar gram of milliliter in.");
         const item = { name: builderProduct.name, product: snapshotProduct(builderProduct), amount: quantity, unit: unit.value, gramsPerUnit: estimate, ...(builderProduct.onlineProposal ? { nutritionSource: builderProduct.onlineProposal.sourceName, nutritionSourceUrl: builderProduct.onlineProposal.sourceUrl, nutritionConfidence: builderProduct.onlineProposal.confidence, needsNutritionReview: true } : {}) };
         if (!updateItemNutrition(item)) return alert("De voedingswaarden konden niet worden berekend.");
@@ -295,7 +280,7 @@ function renderEntryItem(entryId, entry, item, itemIndex) {
         item.product = snapshotProduct(selected); item.name = selected.name;
         if (!item.unit || !units.includes(item.unit)) item.unit = selected.basisUnit || "g";
         if (item.unit === selected.basisUnit) item.gramsPerUnit = 1;
-        else item.gramsPerUnit = productConversion(selected, item.unit)?.value || n(item.gramsPerUnit);
+        else item.gramsPerUnit = convertFoodUnit(selected, item.unit)?.value || n(item.gramsPerUnit);
         conversion.hidden = item.unit === selected.basisUnit;
         conversion.value = conversion.hidden ? "" : (item.gramsPerUnit || "");
         updateItemNutrition(item); setDirty(); renderItemNutrition(row, item);
@@ -312,7 +297,7 @@ function renderEntryItem(entryId, entry, item, itemIndex) {
     const refresh = () => {
         const nextAmount = n(quantity.value);
         item.unit = unit.value;
-        const estimate = item.unit === (item.product?.basisUnit || "g") ? 1 : (n(conversion.value) || (item.product ? productConversion(item.product, item.unit)?.value : 0) || n(item.gramsPerUnit));
+        const estimate = item.unit === (item.product?.basisUnit || "g") ? 1 : (n(conversion.value) || (item.product ? convertFoodUnit(item.product, item.unit)?.value : 0) || n(item.gramsPerUnit));
         item.gramsPerUnit = estimate;
         const calculated = item.product && estimate ? calculateFoodNutrition({ product: item.product, amount: nextAmount, gramsPerUnit: estimate }) : null;
         if (calculated) Object.assign(item, calculated);
@@ -324,7 +309,7 @@ function renderEntryItem(entryId, entry, item, itemIndex) {
         setDirty();
     };
     quantity.addEventListener("input", refresh);
-    unit.addEventListener("change", () => { const estimate = item.product ? productConversion(item.product, unit.value) : null; conversion.hidden = Boolean(item.product && unit.value === (item.product.basisUnit || "g")); conversion.value = conversion.hidden ? "" : (estimate?.value || ""); refresh(); });
+    unit.addEventListener("change", () => { const estimate = item.product ? convertFoodUnit(item.product, unit.value) : null; conversion.hidden = Boolean(item.product && unit.value === (item.product.basisUnit || "g")); conversion.value = conversion.hidden ? "" : (estimate?.value || ""); refresh(); });
     conversion.addEventListener("input", refresh);
     remove.addEventListener("click", () => {
         entry.items.splice(itemIndex, 1);

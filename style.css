@@ -2925,6 +2925,15 @@ canvas {
 .recipe-ingredient-row.needs-conversion { grid-template-columns: minmax(0, 1fr) 86px 100px 110px 34px; }
 .recipe-ingredient-row > .ingredient-nutrition-editor { grid-column: 1 / -1; margin: -1px 0 2px; }
 .ingredient-search-wrap { position: relative; min-width: 0; }
+.ingredient-ai-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; margin-top: 5px; }
+.ingredient-ai-opt-in { display: inline-flex !important; grid-template-columns: none !important; align-items: center; gap: 5px !important; color: var(--muted); font-size: 10px !important; font-weight: 500 !important; }
+.ingredient-ai-opt-in input { width: auto !important; min-height: 0 !important; margin: 0; }
+.ingredient-ai-search { min-height: 28px; padding: 4px 8px; font-size: 10px; }
+.ingredient-ai-status { flex: 1 1 100%; color: var(--muted); font-size: 10px; }
+.ingredient-ai-proposal-card { display: grid; gap: 4px; padding: 8px; font-size: 11px; }
+.ingredient-ai-proposal-card small { color: var(--muted); }
+.ingredient-ai-proposal-card a { width: fit-content; }
+.ingredient-ai-proposal-card button { justify-self: start; }
 .recipe-ingredient-row.needs-product .ingredient-product-search { border-color: #dc5a5a; background: #fff8f8; box-shadow: 0 0 0 1px rgba(220,90,90,.16); }
 .recipe-ingredient-row.needs-product .ingredient-product-search:focus { border-color: #c93838; box-shadow: 0 0 0 3px rgba(220,90,90,.15); }
 .ingredient-product-search,.ingredient-amount,.ingredient-unit-select,.ingredient-conversion { min-height: 39px; padding: 7px; font-size: 12px; }
@@ -3267,6 +3276,8 @@ table.compact.daily-data-table tr:hover td {
 .daily-voice-actions > span.is-error { color: var(--danger, #c62828); }
 #dailyFoodRecord.is-recording { color: var(--danger, #c62828); border-color: currentColor; }
 .daily-voice-note { margin-top: 8px; }
+.daily-food-ai-opt-in { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.daily-food-ai-opt-in input { flex: 0 0 auto; margin: 2px 0 0; }
 .daily-food-draft { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--border, #d6e0ed); }
 .daily-food-draft h5 { margin: 0 0 8px; font-size: 14px; }
 .daily-food-rows { display: grid; gap: 8px; }

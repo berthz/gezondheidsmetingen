@@ -12,6 +12,7 @@ import {
     ref as storageRef, getBytes, uploadBytesResumable, getDownloadURL, deleteObject
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
 const NEVO_SOURCE = "NEVO-online, RIVM, Bilthoven";
@@ -734,6 +735,9 @@ function pieceWeight(product) {
 function estimateUnitConversion(product, unit) {
     const basisUnit = product?.basisUnit || "g";
     if (unit === basisUnit) return { value: 1, label: "Rechtstreeks omgerekend vanuit de producteenheid." };
+    if (product?.onlineProposal && unit === "stuk" && safeNumber(product.onlineProposal.gramsPerPiece) > 0) return { value: safeNumber(product.onlineProposal.gramsPerPiece), label: "Online voorstel: gewicht per stuk; controleer de bron." };
+    if (product?.onlineProposal && unit === "ml" && safeNumber(product.onlineProposal.gramsPerMl) > 0) return { value: safeNumber(product.onlineProposal.gramsPerMl), label: "Online voorstel: dichtheid; controleer de bron." };
+    if (product?.onlineProposal && ["stuk", "ml"].includes(unit)) return null;
     const density = productDensity(product);
     const teaspoon = unit === "theelepel";
     const tablespoon = unit === "eetlepel";
@@ -1227,6 +1231,15 @@ function addIngredientRow(initial = null) {
         if (event.target.closest("button")) event.preventDefault();
     });
     searchWrap.append(search, results);
+    const aiControls = textElement("div", "", "ingredient-ai-controls");
+    const aiLabel = document.createElement("label"); aiLabel.className = "ingredient-ai-opt-in";
+    const aiOptIn = document.createElement("input"); aiOptIn.type = "checkbox";
+    const aiLabelText = document.createElement("span"); aiLabelText.textContent = "AI online zoeken toestaan voor dit ingrediënt";
+    aiLabel.append(aiOptIn, aiLabelText);
+    const aiSearch = document.createElement("button"); aiSearch.type = "button"; aiSearch.className = "secondary ingredient-ai-search"; aiSearch.textContent = "AI voorstel zoeken"; aiSearch.disabled = true;
+    const aiStatus = textElement("small", "", "ingredient-ai-status");
+    aiControls.append(aiLabel, aiSearch, aiStatus);
+    searchWrap.append(aiControls);
     const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.1"; amount.step = "0.1"; amount.value = initial?.amount ?? ""; amount.className = "ingredient-amount"; amount.placeholder = "Hoeveelheid"; amount.setAttribute("aria-label", "Hoeveelheid van ingrediënt");
     const unit = document.createElement("select");
     unit.className = "ingredient-unit-select";
@@ -1297,10 +1310,51 @@ function addIngredientRow(initial = null) {
         updateConversionVisibility();
         results.hidden = true;
         renderMacroPreview();
+        updateAiSearchState();
     };
+    const updateAiSearchState = () => { aiSearch.disabled = !aiOptIn.checked || !search.value.trim() || Boolean(row._product); };
+    aiOptIn.addEventListener("change", () => {
+        aiStatus.textContent = aiOptIn.checked ? "Zoeken start pas na je klik op AI voorstel zoeken; dit gebruikt een AI-aanvraag." : "";
+        updateAiSearchState();
+    });
+    aiSearch.addEventListener("click", async () => {
+        const name = search.value.trim();
+        if (!aiOptIn.checked || !name || row._product) return;
+        aiSearch.disabled = true;
+        aiStatus.textContent = "Online voedingswaarden zoeken…";
+        try {
+            const onlineResults = await lookupOnlineFoodNutrition([{ name, amount: safeNumber(amount.value) || 100, unit: unit.value }]);
+            const proposal = createOnlineFoodProposal({ name }, onlineResults[0]);
+            if (!proposal) {
+                aiStatus.textContent = onlineResults[0]?.note || "Geen betrouwbare online voedingswaarde gevonden.";
+                return;
+            }
+            results.replaceChildren();
+            const result = textElement("div", "", "ingredient-ai-proposal-card");
+            result.append(textElement("strong", `${name} · AI online voorstel`));
+            result.append(textElement("span", `${formatNumber(proposal.product.kcal)} kcal · ${formatNumber(proposal.product.carbs, 1)} g KH · ${formatNumber(proposal.product.protein, 1)} g eiwit · ${formatNumber(proposal.product.fat, 1)} g vet per 100 g`));
+            result.append(textElement("small", `${proposal.onlineProposal.sourceName} · zekerheid: ${proposal.onlineProposal.confidence}`));
+            if (proposal.onlineProposal.note) result.append(textElement("small", proposal.onlineProposal.note));
+            if (proposal.onlineProposal.sourceUrl) {
+                const link = textElement("a", "Bron bekijken"); link.href = proposal.onlineProposal.sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; result.append(link);
+            }
+            const use = makeButton("Gebruik voorstel", "check", "secondary", () => {
+                row._selectProduct(proposal.product, unitWasExplicitlyChosen);
+                aiStatus.textContent = "Voorstel geselecteerd. Controleer hoeveelheid en omrekening vóór opslaan.";
+                updateAiSearchState();
+            });
+            result.append(use); results.append(result); results.hidden = false;
+            aiStatus.textContent = "Controleer de bron en voedingswaarden; het voorstel wordt niet automatisch opgeslagen.";
+        } catch (error) {
+            aiStatus.textContent = error.message || "Online zoeken is mislukt. Probeer het later opnieuw.";
+        } finally { updateAiSearchState(); }
+    });
     search.addEventListener("input", () => {
         row._product = null;
         row.classList.toggle("needs-product", Boolean(search.value.trim()));
+        results.replaceChildren();
+        aiStatus.textContent = "";
+        updateAiSearchState();
         updateConversionVisibility();
         renderMacroPreview();
         const matches = productSearchList(search.value);
@@ -1468,7 +1522,7 @@ function selectedIngredientData() {
         const unit = row.querySelector(".ingredient-unit-select")?.value || product?.basisUnit || "g";
         const gramsPerUnit = unit === product?.basisUnit ? null : safeNumber(row.querySelector(".ingredient-conversion")?.value, null);
         return product && amount > 0 && (unit === product.basisUnit || (Number.isFinite(gramsPerUnit) && gramsPerUnit > 0)) ? {
-            product: { id: product.id, code: product.code || "", name: product.name, source: product.source || "NEVO", version: product.version || state.nevoMeta?.version || "", basisUnit: product.basisUnit || "g", basisAmount: safeNumber(product.basisAmount, 100), kcal: product.kcal, carbs: product.carbs, protein: product.protein, fat: product.fat },
+            product: { id: product.id, code: product.code || "", name: product.name, source: product.source || "NEVO", version: product.version || state.nevoMeta?.version || "", basisUnit: product.basisUnit || "g", basisAmount: safeNumber(product.basisAmount, 100), kcal: product.kcal, carbs: product.carbs, protein: product.protein, fat: product.fat, ...(product.onlineProposal ? { onlineProposal: product.onlineProposal } : {}) },
             amount,
             unit,
             gramsPerUnit
