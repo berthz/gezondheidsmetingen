@@ -1501,6 +1501,14 @@ label {
 .food-profile-cuisine-info:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .food-profile-cuisine-info:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .food-profile-references { display: grid; gap: 12px; margin-top: 17px; padding-top: 14px; border-top: 1px solid var(--border); }
+.food-profile-ai-summary { display: grid; gap: 10px; margin-top: 17px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft, #f7faff); }
+.food-profile-ai-summary > div:first-child p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.food-profile-ai-summary h4 { margin: 0; font-size: 14px; }
+.food-profile-ai-summary-result { display: grid; gap: 8px; }
+.food-profile-ai-summary-result[hidden] { display: none; }
+.food-profile-ai-summary-result label { font-weight: 600; }
+.food-profile-ai-summary-result textarea { width: 100%; min-height: 150px; resize: vertical; }
+.food-profile-ai-summary-result button { justify-self: start; }
 .food-profile-references h4 { margin: 0 0 4px; font-size: 14px; }
 .food-profile-reference-form { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.3fr) minmax(120px, .7fr) auto; align-items: end; gap: 8px; }
 .food-profile-reference-form input,

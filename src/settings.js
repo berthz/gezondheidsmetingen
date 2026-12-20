@@ -90,35 +90,29 @@ function refreshFoodProfileIngredientPalette() {
         .flatMap(id => profileList(document.getElementById(id)?.value))
         .map(item => item.toLocaleLowerCase("nl-NL")));
     const query = document.getElementById("foodProfilePaletteSearch")?.value.trim().toLocaleLowerCase("nl-NL") || "";
-    const chips = [...list.querySelectorAll(".food-profile-ingredient-chip")];
-    const availableCount = chips.reduce((count, chip) => {
-        const alreadyAssigned = assigned.has(chip.dataset.ingredient.toLocaleLowerCase("nl-NL"));
-        const matchesSearch = !query || chip.textContent.toLocaleLowerCase("nl-NL").includes(query);
-        chip.hidden = alreadyAssigned || !matchesSearch;
-        chip.setAttribute("aria-hidden", String(chip.hidden));
-        return count + Number(!chip.hidden);
-    }, 0);
-    const count = document.getElementById("foodProfilePaletteCount");
-    if (count) count.textContent = query ? `${availableCount} gevonden` : `${availableCount} beschikbaar`;
-}
-
-function initializeFoodProfileIngredientPalette() {
-    const list = document.getElementById("foodProfileIngredientList");
-    const search = document.getElementById("foodProfilePaletteSearch");
-    if (!list || list.dataset.ready) return;
-    list.dataset.ready = "true";
-    const ingredients = Object.entries(ingredientSuggestionsByGroup)
-        .flatMap(([group, names]) => names.map(name => ({ name, group })))
+    const curated = Object.entries(ingredientSuggestionsByGroup)
+        .flatMap(([group, names]) => names.map(name => ({ name, group, source: "Voedingsgroep" })));
+    const searchCatalog = query.length >= 2
+        ? [
+            ...curated,
+            ...(state.nevoProducts || []).map(product => ({ name: product.name, group: product.category || "NEVO", source: "NEVO" })),
+            ...(state.customFoods || []).map(product => ({ name: product.name, group: product.category || "Eigen product", source: "Eigen product" }))
+        ]
+        : curated;
+    const unique = searchCatalog.filter(item => item.name && !assigned.has(item.name.toLocaleLowerCase("nl-NL")))
+        .filter(item => !query || `${item.name} ${item.group || ""}`.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(query.normalize("NFD").replace(/[\u0300-\u036f]/g, "")))
         .filter((item, index, all) => all.findIndex(candidate => candidate.name.toLocaleLowerCase("nl-NL") === item.name.toLocaleLowerCase("nl-NL")) === index)
         .sort((a, b) => a.name.localeCompare(b.name, "nl"));
-    ingredients.forEach(({ name, group }) => {
+    const visibleItems = unique.slice(0, 60);
+    list.replaceChildren();
+    visibleItems.forEach(({ name, group, source }) => {
         const chip = document.createElement("button");
         chip.type = "button";
         chip.className = "food-profile-ingredient-chip";
         chip.textContent = name;
         chip.draggable = true;
         chip.dataset.ingredient = name;
-        chip.title = `${group} — sleep naar een veld of tik na het kiezen van een veld`;
+        chip.title = `${source}${group ? ` · ${group}` : ""} — sleep naar een veld of tik na het kiezen van een veld`;
         chip.addEventListener("dragstart", event => {
             event.dataTransfer.setData("text/plain", name);
             event.dataTransfer.setData("application/x-food-profile-ingredient", name);
@@ -129,7 +123,30 @@ function initializeFoodProfileIngredientPalette() {
         chip.addEventListener("click", () => addPaletteIngredient(lastIngredientPreferenceInput, name));
         list.append(chip);
     });
-    search?.addEventListener("input", refreshFoodProfileIngredientPalette);
+    if (!visibleItems.length) {
+        const empty = document.createElement("p");
+        empty.className = "food-profile-palette-empty";
+        empty.textContent = query.length < 2
+            ? "Alle voorbeeldingrediënten zijn ingedeeld. Zoek hierboven in NEVO of je eigen producten voor meer."
+            : "Geen ongebruikte ingrediënten gevonden. Probeer een andere zoekterm.";
+        list.append(empty);
+    }
+    const count = document.getElementById("foodProfilePaletteCount");
+    if (count) count.textContent = query.length >= 2 && unique.length > visibleItems.length
+        ? `${visibleItems.length} van ${unique.length} gevonden`
+        : query.length >= 2 ? `${unique.length} gevonden` : `${unique.length} beschikbaar`;
+}
+
+function initializeFoodProfileIngredientPalette() {
+    const list = document.getElementById("foodProfileIngredientList");
+    const search = document.getElementById("foodProfilePaletteSearch");
+    if (!list || list.dataset.ready) return;
+    list.dataset.ready = "true";
+    if (search) {
+        search.placeholder = "Zoek vanaf 2 letters in ingrediënten, NEVO en eigen producten…";
+        search.addEventListener("input", refreshFoodProfileIngredientPalette);
+    }
+    window.addEventListener("voedingslijst-bijgewerkt", refreshFoodProfileIngredientPalette);
     refreshFoodProfileIngredientPalette();
 }
 
@@ -228,6 +245,30 @@ function updateFoodProfileGroupPickers(profile) {
 
 function profileList(value) {
     return [...new Set(String(value || "").split(/[\n,;]+/).map(item => item.trim()).filter(Boolean).map(item => item.slice(0, 120)))].slice(0, 500);
+}
+
+function makeFoodProfileSummary() {
+    const liked = profileList(document.getElementById("profileLikedIngredients")?.value);
+    const disliked = profileList(document.getElementById("profileDislikedIngredients")?.value);
+    const excluded = profileList(document.getElementById("profileExcludedIngredients")?.value);
+    const readGroups = type => [...document.querySelectorAll(`.food-profile-group-options[data-profile-groups="${type}"] input:checked`)].map(input => input.value);
+    const cuisines = [...document.querySelectorAll("#foodProfileCuisinePreferences .food-profile-cuisine-item")]
+        .map(row => ({ name: row.querySelector("select")?.name.replace("cuisinePreference-", ""), value: row.querySelector("select")?.value }))
+        .filter(item => item.name && item.value);
+    const cuisineLabels = { green: "geweldig", orange: "oké", red: "uitsluiten" };
+    const lines = [
+        "Gebruik dit smaakprofiel om recepten te zoeken en voor te stellen. Volg uitsluitingen strikt, geef voorkeur aan wat ik lekker vind en gebruik minder geliefde ingrediënten zo min mogelijk.",
+        "",
+        `Ingrediënten die ik lekker vind: ${liked.length ? liked.join(", ") : "geen opgegeven"}.`,
+        `Voedingsgroepen die ik graag eet: ${readGroups("liked").join(", ") || "geen opgegeven"}.`,
+        `Ingrediënten die ik liever minder zie: ${disliked.length ? disliked.join(", ") : "geen opgegeven"}.`,
+        `Voedingsgroepen die ik minder graag eet: ${readGroups("disliked").join(", ") || "geen opgegeven"}.`,
+        `Ingrediënten die ik wil uitsluiten: ${excluded.length ? excluded.join(", ") : "geen opgegeven"}.`,
+        `Voedingsgroepen die ik wil uitsluiten: ${readGroups("excluded").join(", ") || "geen opgegeven"}.`,
+        `Keukenvoorkeuren: ${cuisines.length ? cuisines.map(item => `${item.name} (${cuisineLabels[item.value]})`).join(", ") : "geen opgegeven"}.`,
+        `Recepten als inspiratie: ${foodProfileReferencesDraft.length ? foodProfileReferencesDraft.map(item => `${item.title}${item.rating ? ` (${item.rating}/5 sterren)` : ""}${item.url ? ` — ${item.url}` : ""}`).join("; ") : "geen opgegeven"}.`
+    ];
+    return lines.join("\n");
 }
 
 function setFoodProfileStatus(message, isError = false) {
@@ -338,6 +379,26 @@ export function initializeFoodProfileControls() {
     initializeFoodProfileGroupPickers();
     initializeFoodProfileCuisinePreferences();
     initializeFoodProfileIngredientPalette();
+    document.getElementById("makeFoodProfileSummary")?.addEventListener("click", () => {
+        const result = document.getElementById("foodProfileAiSummaryResult");
+        const output = document.getElementById("foodProfileAiSummaryText");
+        if (!result || !output) return;
+        output.value = makeFoodProfileSummary();
+        result.hidden = false;
+        setFoodProfileStatus("Je AI-profiel is samengesteld uit je huidige invoer. Je kunt het kopiëren en later aanpassen.");
+    });
+    document.getElementById("copyFoodProfileSummary")?.addEventListener("click", async () => {
+        const output = document.getElementById("foodProfileAiSummaryText");
+        if (!output) return;
+        try {
+            await navigator.clipboard.writeText(output.value);
+            setFoodProfileStatus("AI-profiel gekopieerd.");
+        } catch {
+            output.focus();
+            output.select();
+            setFoodProfileStatus("Selecteer de tekst en kopieer die naar je AI-zoekopdracht.");
+        }
+    });
     const preferenceInputIds = ["profileLikedIngredients", "profileDislikedIngredients", "profileExcludedIngredients"];
     form.addEventListener("focusin", event => {
         if (preferenceInputIds.includes(event.target.id)) lastIngredientPreferenceInput = event.target.id;

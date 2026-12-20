@@ -447,6 +447,18 @@
                     <div class="food-profile-cuisine-options" id="foodProfileCuisinePreferences"></div>
                 </fieldset>
             </div>
+            <section class="food-profile-ai-summary" aria-labelledby="foodProfileAiSummaryTitle">
+                <div>
+                    <h4 id="foodProfileAiSummaryTitle">Profiel voor AI-receptzoeken</h4>
+                    <p>Maak een duidelijke samenvatting van je ingevulde voorkeuren. Die kun je gebruiken als basis voor een AI-zoekopdracht of agent.</p>
+                </div>
+                <button class="secondary" id="makeFoodProfileSummary" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> Maak mijn profiel</button>
+                <div id="foodProfileAiSummaryResult" class="food-profile-ai-summary-result" hidden>
+                    <label for="foodProfileAiSummaryText">Jouw smaakprofiel voor AI</label>
+                    <textarea id="foodProfileAiSummaryText" rows="7" readonly></textarea>
+                    <button class="secondary" id="copyFoodProfileSummary" type="button">Profiel kopiëren</button>
+                </div>
+            </section>
             <div class="food-profile-references">
                 <div><h4>Recepten als inspiratie</h4><p>Voeg recepten toe die je lekker vindt. Een link is optioneel; recepten uit je eigen bibliotheek beoordeel je met sterren op de receptenpagina.</p></div>
                 <div id="foodProfileReferenceForm" class="food-profile-reference-form">

@@ -440,6 +440,7 @@ export function startRecipeData(userId) {
         if (state.currentUser?.uid !== userId) return;
         const values = snapshot.val() || {};
         state.customFoods = Object.entries(values).map(([id, value]) => ({ ...value, id, source: "Eigen invoer" }));
+        window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
         renderRecipeDetail();
     }, error => console.error("Eigen voedingsmiddelen konden niet worden geladen:", error)));
 
@@ -512,6 +513,7 @@ async function loadActiveNevoList(userId, metadata) {
         if (state.currentUser?.uid !== userId || state.nevoMeta?.versionKey !== metadata.versionKey) return;
         state.nevoProducts = products;
         nevoLoadState = "ready";
+        window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
         renderNevoStatus();
         renderRecipeDetail();
         refreshFocusedIngredientSearch();
@@ -696,6 +698,7 @@ async function installNevoArchive(file) {
     state.nevoMeta = metadata;
     state.nevoProducts = products;
     nevoLoadState = "ready";
+    window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     renderNevoStatus();
     renderRecipeDetail();
     setStatus(`NEVO ${version} is geïnstalleerd. ${formatNumber(products.length)} producten zijn doorzoekbaar.`);
