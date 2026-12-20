@@ -408,6 +408,7 @@ export function startRecipeData(userId) {
         renderRecipeList();
         renderRecipeDetail();
         renderRecipeDayLog();
+        window.renderDailyFoodEditor?.(document.getElementById("doelDatum")?.value);
     }, error => {
         console.error("Recepten konden niet worden geladen:", error);
         setRecipeStatus("Je recepten konden niet worden geladen. Controleer de Firebase-toegang.", true);
@@ -807,7 +808,7 @@ function productSearchList(query) {
         const matched = tokens.filter(token => productTokens.some(candidate => candidate === token || candidate.startsWith(token) || token.startsWith(candidate) || (token.length >= 5 && candidate.includes(token))));
         const score = matched.length / tokens.length + (name === term ? 2 : name.startsWith(term) ? 1 : 0);
         return { product, score };
-    }).filter(item => item.score >= 1).sort((a, b) => b.score - a.score || String(a.product.name).localeCompare(String(b.product.name), "nl")).slice(0, 12).map(item => item.product);
+    }).filter(item => item.score >= 1).sort((a, b) => b.score - a.score || String(a.product.name).localeCompare(String(b.product.name), "nl")).map(item => item.product);
 }
 
 function renderRecipeList() {
@@ -1046,6 +1047,12 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const foodRef = push(dbRef(db, `dagData/${userId}/${date}/foodEntries`));
     const entryId = foodRef.key;
     const recipeServings = recipePortionCount(recipe);
+    const recipeMultiplier = portions / recipeServings;
+    const recipeItems = (recipe.ingredients || []).map(ingredient => {
+        const item = { ...ingredient, name: ingredient.product?.name || ingredient.name || "Ingrediënt", amount: safeNumber(ingredient.amount) * recipeMultiplier };
+        const nutrition = ingredientNutritionValues(item);
+        return nutrition ? { ...item, ...nutrition } : null;
+    }).filter(Boolean);
     const consumedNutrition = recipeNutritionForPortions(recipe, portions);
     const settings = getCalorieSettings();
     const committed = await runTransaction(dayRef, currentValue => {
@@ -1065,7 +1072,8 @@ async function addRecipeToDay(recipe, date, servingsValue) {
             title: recipe.title,
             portions,
             recipeServings,
-            recipeMultiplier: portions / recipeServings,
+            recipeMultiplier,
+            items: recipeItems,
             kcal: safeNumber(consumedNutrition.kcal),
             carbs: safeNumber(consumedNutrition.carbs),
             protein: safeNumber(consumedNutrition.protein),
@@ -1213,6 +1221,11 @@ function addIngredientRow(initial = null) {
     const searchWrap = textElement("div", "", "ingredient-search-wrap");
     const search = document.createElement("input"); search.type = "search"; search.className = "ingredient-product-search"; search.placeholder = "Zoek bijvoorbeeld havermout"; search.autocomplete = "off"; search.setAttribute("aria-label", "Zoek een voedingsmiddel");
     const results = textElement("div", "", "ingredient-search-results"); results.hidden = true;
+    // Keep focus on the search field while a result is pressed. Otherwise blur
+    // can hide this popover before the option's click handler gets to run.
+    results.addEventListener("pointerdown", event => {
+        if (event.target.closest("button")) event.preventDefault();
+    });
     searchWrap.append(search, results);
     const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.1"; amount.step = "0.1"; amount.value = initial?.amount ?? ""; amount.className = "ingredient-amount"; amount.placeholder = "Hoeveelheid"; amount.setAttribute("aria-label", "Hoeveelheid van ingrediënt");
     const unit = document.createElement("select");
@@ -1311,6 +1324,8 @@ function addIngredientRow(initial = null) {
             }
             return;
         }
+        const resultCount = textElement("p", `${matches.length} ${matches.length === 1 ? "resultaat" : "resultaten"}${matches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count");
+        results.append(resultCount);
         matches.forEach(product => {
             const option = document.createElement("button"); option.type = "button"; option.className = "ingredient-search-option";
             const name = textElement("strong", product.name);
@@ -1323,6 +1338,10 @@ function addIngredientRow(initial = null) {
         addOwnProduct.classList.add("ingredient-custom-product-option");
         results.append(addOwnProduct);
         results.hidden = false;
+        const bounds = results.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - bounds.top;
+        const spaceAbove = bounds.top;
+        results.classList.toggle("opens-up", spaceBelow < 260 && spaceAbove > spaceBelow);
     });
     search.addEventListener("blur", () => setTimeout(() => { results.hidden = true; }, 120));
     amount.addEventListener("input", () => { updateConversionVisibility(); renderMacroPreview(); });

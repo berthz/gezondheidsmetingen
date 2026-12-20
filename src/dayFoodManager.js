@@ -1,0 +1,348 @@
+import { state } from "./state.js";
+import { db } from "./firebase.js";
+import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
+import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } from "./daily.js";
+import { updateDashboard } from "./dashboard.js";
+import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+
+const keys = ["kcal", "carbs", "protein", "fat"];
+const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
+const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value) || 0);
+const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+let builderProduct = null;
+let builderUnitWasChosen = false;
+let editingEntries = null;
+let editorDate = "";
+let dirty = false;
+
+function node(tag, text = "", className = "") {
+    const element = document.createElement(tag);
+    if (text !== undefined && text !== null) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+}
+
+function snapshotProduct(product) {
+    return {
+        id: product.id || "", code: product.code || "", name: product.name,
+        source: product.source || (product.custom ? "Eigen invoer" : "NEVO"),
+        category: product.category || "", basisUnit: product.basisUnit || "g",
+        basisAmount: n(product.basisAmount) || 100,
+        kcal: n(product.kcal), carbs: n(product.carbs), protein: n(product.protein), fat: n(product.fat)
+    };
+}
+
+function itemValues(item) {
+    if (item.product) return calculateFoodNutrition({ product: item.product, amount: n(item.amount), gramsPerUnit: n(item.gramsPerUnit) || 1 });
+    return Object.fromEntries(keys.map(key => [key, n(item[key])]));
+}
+
+function updateItemNutrition(item) {
+    const product = item.product;
+    if (!product || n(item.amount) <= 0) return false;
+    const conversion = item.unit === (product.basisUnit || "g") ? 1 : (n(item.gramsPerUnit) || convertFoodUnit(product, item.unit)?.value);
+    if (!conversion) return false;
+    item.gramsPerUnit = conversion;
+    const values = calculateFoodNutrition({ product, amount: n(item.amount), gramsPerUnit: conversion });
+    if (!values) return false;
+    Object.assign(item, values);
+    item.name = product.name;
+    item.productSource = product.source || "NEVO";
+    return true;
+}
+
+function entryTotals(items) {
+    return Object.fromEntries(keys.map(key => [key, items.reduce((sum, item) => sum + n(item[key]), 0)]));
+}
+
+function dailyDate() { return document.getElementById("doelDatum")?.value || ""; }
+function currentDay(date = dailyDate()) { return (state.dagDataFirebase || []).find(day => day.datum === date); }
+
+async function commitEntries(date, transform) {
+    if (!state.currentUser || !date) throw new Error("Log in en kies een datum.");
+    const dayRef = ref(db, `dagData/${state.currentUser.uid}/${date}`);
+    const result = await runTransaction(dayRef, currentValue => {
+        const current = currentValue && typeof currentValue === "object" ? currentValue : {};
+        const previous = current.foodEntries && typeof current.foodEntries === "object" ? current.foodEntries : {};
+        const next = transform({ ...previous });
+        if (next === null) return;
+        const entries = Object.values(next);
+        const sums = entryTotals(entries);
+        const previousSums = entryTotals(Object.values(previous));
+        const manualKcal = current.manualKcalIn !== undefined
+            ? n(current.manualKcalIn)
+            : Math.max(0, n(current.kcalIn) - previousSums.kcal);
+        const manualCarbs = current.manualCarbsIn !== undefined
+            ? n(current.manualCarbsIn)
+            : Math.max(0, n(current.carbsIn) - previousSums.carbs);
+        const manualProtein = current.manualProteinIn !== undefined
+            ? n(current.manualProteinIn)
+            : Math.max(0, n(current.proteinIn) - previousSums.protein);
+        const manualFat = current.manualFatIn !== undefined
+            ? n(current.manualFatIn)
+            : Math.max(0, n(current.fatIn) - previousSums.fat);
+        const kcalIn = manualKcal + sums.kcal;
+        return { ...current, datum: date, foodEntries: next, manualKcalIn: manualKcal, manualCarbsIn: manualCarbs, manualProteinIn: manualProtein, manualFatIn: manualFat, kcalIn, carbsIn: manualCarbs + sums.carbs, proteinIn: manualProtein + sums.protein, fatIn: manualFat + sums.fat, verschil: kcalIn - n(current.totaalVerbruik) };
+    }, { applyLocally: true });
+    if (!result.committed) throw new Error("De voedingslijst kon niet worden opgeslagen.");
+    loadDagFormulier(date);
+    updateDailyKcalSummary();
+    updateDoelUI(); toonDagTabel(); updateDashboard();
+    renderDailyFoodEditor(date, true);
+}
+
+function setDirty(value = true) {
+    dirty = value;
+    const button = document.getElementById("dayFoodSaveChanges");
+    if (button) button.hidden = !dirty;
+}
+
+function createSearchPicker(input, results, initialProduct, onSelect, placeholder) {
+    input.type = "search";
+    input.autocomplete = "off";
+    input.placeholder = placeholder;
+    if (initialProduct?.name) input.value = initialProduct.name;
+    results.className = "ingredient-search-results";
+    results.hidden = true;
+    results.addEventListener("pointerdown", event => {
+        if (event.target.closest("button")) event.preventDefault();
+    });
+    const show = () => {
+        const matches = findFoodProductMatches(input.value);
+        results.replaceChildren();
+        if (!matches.length) { results.hidden = true; return; }
+        results.append(node("p", `${matches.length} ${matches.length === 1 ? "resultaat" : "resultaten"}${matches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count"));
+        matches.forEach(product => {
+            const option = node("button", "", "ingredient-search-option"); option.type = "button";
+            option.append(node("strong", product.name), node("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : "Eigen product"} · ${fmt(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`));
+            option.addEventListener("click", () => { input.value = product.name; results.hidden = true; onSelect(product); });
+            results.append(option);
+        });
+        results.hidden = false;
+        const bounds = results.getBoundingClientRect();
+        results.classList.toggle("opens-up", window.innerHeight - bounds.top < 260 && bounds.top > window.innerHeight - bounds.top);
+    };
+    input.addEventListener("input", show);
+    input.addEventListener("focus", () => { if (input.value.trim()) show(); });
+    input.addEventListener("blur", () => setTimeout(() => { if (!results.matches(":hover")) results.hidden = true; }, 180));
+    return { show };
+}
+
+function setupBuilder() {
+    const search = document.getElementById("dayFoodProductSearch");
+    const results = document.getElementById("dayFoodProductResults");
+    const amount = document.getElementById("dayFoodProductAmount");
+    const unit = document.getElementById("dayFoodProductUnit");
+    const conversion = document.getElementById("dayFoodProductConversion");
+    const conversionWrap = document.getElementById("dayFoodProductConversionWrap");
+    const updateConversion = () => {
+        if (!builderProduct) { conversionWrap.hidden = true; return; }
+        const basisUnit = builderProduct.basisUnit || "g";
+        const needs = unit.value !== basisUnit;
+        conversionWrap.hidden = !needs;
+        if (!needs) { conversion.value = ""; return; }
+        if (!builderUnitWasChosen) conversion.value = convertFoodUnit(builderProduct, unit.value)?.value || "";
+    };
+    createSearchPicker(search, results, null, product => {
+        builderProduct = product;
+        if (!builderUnitWasChosen) unit.value = product.basisUnit || "g";
+        updateConversion();
+    }, "Zoek een NEVO- of eigen product");
+    unit.addEventListener("change", () => { builderUnitWasChosen = true; updateConversion(); });
+    document.getElementById("dayFoodAddProduct").addEventListener("click", async () => {
+        const date = dailyDate();
+        const quantity = n(amount.value);
+        if (!state.currentUser || !date) return alert("Log in en kies een datum voordat je een product toevoegt.");
+        if (!builderProduct || quantity <= 0) return alert("Kies een product en vul een hoeveelheid in.");
+        const estimate = unit.value === (builderProduct.basisUnit || "g") ? 1 : (n(conversion.value) || convertFoodUnit(builderProduct, unit.value)?.value);
+        if (!estimate) return alert("Vul voor deze eenheid een geldige omrekening naar gram of milliliter in.");
+        const item = { name: builderProduct.name, product: snapshotProduct(builderProduct), amount: quantity, unit: unit.value, gramsPerUnit: estimate };
+        if (!updateItemNutrition(item)) return alert("De voedingswaarden konden niet worden berekend.");
+        const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${date}/foodEntries`));
+        const id = pushed.key;
+        try {
+            await commitEntries(date, entries => {
+                const items = [item];
+                entries[id] = { id, source: "product", title: item.name, items, ...entryTotals(items), addedAt: Date.now() };
+                return entries;
+            });
+            search.value = ""; amount.value = ""; conversion.value = ""; builderProduct = null; builderUnitWasChosen = false; unit.value = "g"; conversionWrap.hidden = true;
+        } catch (error) { alert(error.message || "Product toevoegen is mislukt."); }
+    });
+}
+
+function recipeItems(recipe, portions) {
+    const servings = Math.max(1, n(recipe.servings) || 1);
+    const multiplier = portions / servings;
+    return (recipe.ingredients || []).map(ingredient => {
+        if (!ingredient.product) return null;
+        const item = { ...ingredient, product: snapshotProduct(ingredient.product), name: ingredient.product.name, amount: n(ingredient.amount) * multiplier, unit: ingredient.unit || ingredient.product.basisUnit || "g", gramsPerUnit: n(ingredient.gramsPerUnit) || 1 };
+        return updateItemNutrition(item) ? item : null;
+    }).filter(Boolean);
+}
+
+function setupRecipeBuilder() {
+    const select = document.getElementById("dayFoodRecipeSelect");
+    const amount = document.getElementById("dayFoodRecipePortions");
+    document.getElementById("dayFoodAddRecipe").addEventListener("click", async () => {
+        const recipe = (state.recipeData || []).find(item => item.id === select.value);
+        const portions = n(amount.value);
+        if (!state.currentUser || !dailyDate()) return alert("Log in en kies een datum voordat je een recept toevoegt.");
+        if (!recipe || portions <= 0) return alert("Kies een recept en vul het aantal porties in.");
+        const items = recipeItems(recipe, portions);
+        if (!items.length) return alert("Dit recept bevat geen ingrediënten met opgeslagen voedingswaarden.");
+        const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${dailyDate()}/foodEntries`));
+        const id = pushed.key;
+        try {
+            await commitEntries(dailyDate(), entries => {
+                entries[id] = { id, source: "recipe", recipeId: recipe.id, title: recipe.title, portions, recipeServings: Math.max(1, n(recipe.servings) || 1), recipeMultiplier: portions / Math.max(1, n(recipe.servings) || 1), items, ...entryTotals(items), addedAt: Date.now() };
+                return entries;
+            });
+        } catch (error) { alert(error.message || "Recept toevoegen is mislukt."); }
+    });
+}
+
+function legacyRecipeItems(entry) {
+    const recipe = (state.recipeData || []).find(item => item.id === entry.recipeId);
+    if (!recipe?.ingredients?.length) return [];
+    const multiplier = n(entry.recipeMultiplier) || n(entry.portions) / Math.max(1, n(entry.recipeServings) || n(recipe.servings) || 1);
+    return recipeItems(recipe, Math.max(0.01, multiplier * Math.max(1, n(recipe.servings) || 1)));
+}
+
+function renderEntryItem(entryId, entry, item, itemIndex) {
+    const row = node("div", "", "day-food-item");
+    const searchWrap = node("div", "", "day-food-item-search");
+    const search = document.createElement("input"); search.setAttribute("aria-label", `Productnaam ${item.name || ""}`);
+    const results = node("div");
+    searchWrap.append(search, results);
+    const product = item.product || null;
+    if (!product) search.value = item.name || "";
+    createSearchPicker(search, results, product, selected => {
+        item.product = snapshotProduct(selected); item.name = selected.name;
+        if (!item.unit || !units.includes(item.unit)) item.unit = selected.basisUnit || "g";
+        if (item.unit === selected.basisUnit) item.gramsPerUnit = 1;
+        else item.gramsPerUnit = convertFoodUnit(selected, item.unit)?.value || n(item.gramsPerUnit);
+        conversion.hidden = item.unit === selected.basisUnit;
+        conversion.value = conversion.hidden ? "" : (item.gramsPerUnit || "");
+        updateItemNutrition(item); setDirty(); renderItemNutrition(row, item);
+        renderEntryTotal(row.closest(".day-food-entry"), entry);
+    }, "Zoek of wijzig product");
+    const quantity = document.createElement("input"); quantity.type = "number"; quantity.min = "0.1"; quantity.step = "0.1"; quantity.value = item.amount ?? ""; quantity.setAttribute("aria-label", `Hoeveelheid ${item.name || ""}`);
+    const unit = document.createElement("select"); unit.setAttribute("aria-label", `Eenheid ${item.name || ""}`);
+    units.forEach(value => unit.add(new Option(value, value)));
+    unit.value = units.includes(item.unit) ? item.unit : "g";
+    const conversion = document.createElement("input"); conversion.type = "number"; conversion.min = "0.001"; conversion.step = "0.1"; conversion.placeholder = "g/ml per eenheid"; conversion.setAttribute("aria-label", `Omrekening van ${item.name || ""}`); conversion.value = item.gramsPerUnit && item.unit !== (product?.basisUnit || "g") ? item.gramsPerUnit : ""; conversion.hidden = Boolean(product && item.unit === (product.basisUnit || "g"));
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary day-food-item-remove"; remove.textContent = "×"; remove.setAttribute("aria-label", `Verwijder ${item.name || "product"}`);
+    const nutrition = node("small", "", "day-food-item-nutrition");
+    let previousAmount = n(item.amount);
+    const refresh = () => {
+        const nextAmount = n(quantity.value);
+        item.unit = unit.value;
+        const estimate = item.unit === (item.product?.basisUnit || "g") ? 1 : (n(conversion.value) || (item.product ? convertFoodUnit(item.product, item.unit)?.value : 0) || n(item.gramsPerUnit));
+        item.gramsPerUnit = estimate;
+        const calculated = item.product && estimate ? calculateFoodNutrition({ product: item.product, amount: nextAmount, gramsPerUnit: estimate }) : null;
+        if (calculated) Object.assign(item, calculated);
+        else if (previousAmount > 0) keys.forEach(key => { item[key] = n(item[key]) * nextAmount / previousAmount; });
+        item.amount = nextAmount;
+        previousAmount = nextAmount;
+        renderItemNutrition(row, item);
+        renderEntryTotal(row.closest(".day-food-entry"), entry);
+        setDirty();
+    };
+    quantity.addEventListener("input", refresh);
+    unit.addEventListener("change", () => { const estimate = item.product ? convertFoodUnit(item.product, unit.value) : null; conversion.hidden = Boolean(item.product && unit.value === (item.product.basisUnit || "g")); conversion.value = conversion.hidden ? "" : (estimate?.value || ""); refresh(); });
+    conversion.addEventListener("input", refresh);
+    remove.addEventListener("click", () => {
+        entry.items.splice(itemIndex, 1);
+        if (!entry.items.length) delete editingEntries[entryId];
+        else Object.assign(entry, entryTotals(entry.items));
+        setDirty(); renderDailyFoodEditor(editorDate, false);
+    });
+    row.append(searchWrap, quantity, unit, conversion, remove, nutrition);
+    renderItemNutrition(row, item);
+    return row;
+}
+
+function renderItemNutrition(row, item) {
+    const element = row.querySelector(".day-food-item-nutrition");
+    const values = itemValues(item);
+    element.textContent = `${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g KH · ${fmt(values.protein)} g eiwit · ${fmt(values.fat)} g vet`;
+}
+
+function renderDailyFoodEditor(date = dailyDate(), force = false) {
+    const container = document.getElementById("dayFoodEntries");
+    if (!container) return;
+    if (!force && date === editorDate && dirty) return;
+    editorDate = date;
+    const day = currentDay(date);
+    const source = day?.foodEntries || {};
+    editingEntries = JSON.parse(JSON.stringify(source));
+    Object.values(editingEntries).forEach(entry => {
+        if (entry.source === "recipe" && (!Array.isArray(entry.items) || !entry.items.length)) {
+            const recoveredItems = legacyRecipeItems(entry);
+            if (recoveredItems.length) entry.items = recoveredItems;
+            else delete entry.items;
+        }
+    });
+    setDirty(false);
+    container.replaceChildren();
+    const recipes = document.getElementById("dayFoodRecipeSelect");
+    if (recipes) {
+        const selected = recipes.value;
+        recipes.replaceChildren(new Option("Kies een opgeslagen recept", ""));
+        (state.recipeData || []).forEach(recipe => recipes.add(new Option(`${recipe.title} · ${n(recipe.servings) || 1} porties in recept`, recipe.id)));
+        if ([...recipes.options].some(option => option.value === selected)) recipes.value = selected;
+    }
+    const groups = Object.entries(editingEntries);
+    if (!groups.length) { container.append(node("p", "Nog geen losse producten, recepten of ingesproken eten aan deze dag toegevoegd.", "day-food-empty")); return; }
+    groups.forEach(([entryId, entry]) => {
+        const group = node("section", "", "day-food-entry");
+        const heading = node("div", "", "day-food-entry-heading");
+        const text = node("div");
+        const sourceName = entry.source === "recipe" ? `Recept · ${entry.portions || 1} portie(s)` : entry.source === "spoken" ? "Ingesproken eten" : "Los product";
+        text.append(node("strong", entry.title || entry.items?.[0]?.name || sourceName), node("small", sourceName));
+        const removeGroup = document.createElement("button"); removeGroup.type = "button"; removeGroup.className = "secondary"; removeGroup.textContent = "Verwijder alles";
+        removeGroup.addEventListener("click", () => { delete editingEntries[entryId]; setDirty(); renderDailyFoodEditor(editorDate, false); });
+        heading.append(text, removeGroup); group.append(heading);
+        (entry.items || []).forEach((item, index) => group.append(renderEntryItem(entryId, entry, item, index)));
+        if (!Array.isArray(entry.items)) group.append(node("p", "De ingrediënten zijn niet opgeslagen en het oorspronkelijke recept is niet meer beschikbaar. Verwijder deze registratie of laat haar staan.", "day-food-item-nutrition"));
+        else Object.assign(entry, entryTotals(entry.items));
+        const total = node("p", "", "day-food-entry-total");
+        group.append(total);
+        renderEntryTotal(group, entry);
+        container.append(group);
+    });
+}
+
+function renderEntryTotal(group, entry) {
+    if (!group || !Array.isArray(entry.items)) return;
+    Object.assign(entry, entryTotals(entry.items));
+    const total = group.querySelector(".day-food-entry-total");
+    if (total) total.textContent = `Totaal: ${fmt(entry.kcal)} kcal · ${fmt(entry.carbs)} g KH · ${fmt(entry.protein)} g eiwit · ${fmt(entry.fat)} g vet`;
+}
+
+export function initializeDayFoodManager() {
+    if (!document.getElementById("dayFoodManagerTitle") || document.body.dataset.dayFoodManagerBound) return;
+    document.body.dataset.dayFoodManagerBound = "true";
+    setupBuilder();
+    setupRecipeBuilder();
+    document.getElementById("doelDatum")?.addEventListener("change", event => renderDailyFoodEditor(event.target.value, true));
+    document.getElementById("dayFoodSaveChanges")?.addEventListener("click", async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            for (const entry of Object.values(editingEntries || {})) {
+                if (!Array.isArray(entry.items)) continue;
+                entry.items = entry.items.filter(item => item.amount > 0);
+                entry.items.forEach(item => { if (item.product) updateItemNutrition(item); });
+                Object.assign(entry, entryTotals(entry.items));
+            }
+            const nextEntries = Object.fromEntries(Object.entries(editingEntries || {}).filter(([, entry]) => !Array.isArray(entry.items) || entry.items.length));
+            await commitEntries(editorDate, () => nextEntries);
+            setDirty(false);
+        } catch (error) { alert(error.message || "Opslaan van de daglijst is mislukt."); }
+        finally { button.disabled = false; }
+    });
+    renderDailyFoodEditor(dailyDate(), true);
+    window.renderDailyFoodEditor = (date, force = false) => renderDailyFoodEditor(date || dailyDate(), force);
+}

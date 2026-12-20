@@ -10,6 +10,7 @@ import { updateInstellingenUI, updateGoogleHealthConnectionUI } from "./settings
 import { updateDashboard, wisDashboard } from "./dashboard.js";
 import { initializeRecipesUI, startRecipeData, stopRecipeData } from "./recipes.js";
 import { initializeDailyFoodUI } from "./dailyFood.js";
+import { initializeDayFoodManager } from "./dayFoodManager.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -112,6 +113,7 @@ onAuthStateChanged(auth, (user) => {
 			const dailyDate = document.getElementById("doelDatum")?.value;
 			const activeDailyInputs = ["kcalIn", "manualCarbsIn", "manualProteinIn", "manualFatIn", "stappen", "sport"];
 			if (dailyDate && !activeDailyInputs.includes(document.activeElement?.id)) loadDagFormulier(dailyDate);
+			window.renderDailyFoodEditor?.(dailyDate);
         }, (error) => {
             if (state.currentUser?.uid !== user.uid) return;
             console.error("Daggegevens konden niet worden geladen:", error);
@@ -223,4 +225,5 @@ window.addEventListener("load", () => {
     initializeUI();
     initializeRecipesUI();
     initializeDailyFoodUI();
+    initializeDayFoodManager();
 }, { once: true });

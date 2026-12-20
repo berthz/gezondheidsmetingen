@@ -599,6 +599,7 @@ window.bewerkDag = function(datum){
     document.getElementById("stappen").value = d.stappen;
     document.getElementById("sport").checked = d.sport;
     updateDailyKcalSummary();
+	window.renderDailyFoodEditor?.(d.datum, true);
 }
 
 window.verwijderDag = async function(datum){

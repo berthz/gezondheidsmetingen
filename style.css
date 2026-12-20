@@ -2936,8 +2936,10 @@ canvas {
 .ingredient-remove { display: inline-flex; align-items: center; justify-content: center; width: 34px; min-width: 34px; min-height: 34px; padding: 5px; border-color: #d7e0eb; background: #fff; color: #53657c; }
 .ingredient-remove:hover { border-color: #efb8b5; background: var(--danger-soft); color: var(--danger); }
 .ingredient-remove svg { width: 16px; height: 16px; }
-.ingredient-search-results { position: absolute; z-index: 45; top: calc(100% + 3px); left: 0; display: grid; width: min(520px, 88vw); max-height: 270px; overflow-y: auto; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 8px 25px rgba(27,47,76,.14); }
+.ingredient-search-results { position: absolute; z-index: 45; top: calc(100% + 3px); left: 0; display: grid; width: min(520px, 88vw); max-height: min(360px, calc(100vh - 24px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 8px 25px rgba(27,47,76,.14); }
+.ingredient-search-results.opens-up { top: auto; bottom: calc(100% + 3px); }
 .ingredient-search-results > p { margin: 8px; color: var(--muted); font-size: 11px; }
+.ingredient-search-results > .ingredient-search-results-count { position: sticky; top: -5px; z-index: 1; margin: -5px -5px 3px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: #fff; color: var(--muted); }
 .ingredient-custom-product-option { justify-content: flex-start; width: 100%; margin-top: 4px; padding: 8px; border-color: #bfd2f3; color: var(--primary-dark); text-align: left; }
 .ingredient-search-option { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; justify-items: start; width: 100%; gap: 2px; min-height: 48px; padding: 7px 9px; border: 0; background: #fff; color: var(--text); text-align: left; }
 .ingredient-search-option:hover { background: var(--primary-soft); color: var(--text); }
@@ -3225,6 +3227,26 @@ table.compact.daily-data-table tr:hover td {
     background: #f7faff;
     color: #155fc4;
 }
+.day-food-manager { margin: 14px 0 12px; padding: 13px; border: 1px solid var(--border, #d6e0ed); border-radius: 12px; background: #fbfcff; }
+.day-food-manager-heading h4 { margin: 0; font-size: 14px; }
+.day-food-manager-heading p { margin: 3px 0 10px; color: var(--muted); font-size: 11px; }
+.day-food-builder { display: grid; grid-template-columns: minmax(150px, 1fr) 90px 100px 130px auto; align-items: end; gap: 7px; }
+.day-food-builder label, .day-food-recipe-builder label { display: grid; gap: 4px; color: var(--text); font-size: 11px; font-weight: 600; }
+.day-food-builder input, .day-food-builder select, .day-food-recipe-builder input, .day-food-recipe-builder select { min-width: 0; min-height: 36px; width: 100%; padding: 6px 8px; font-size: 12px; }
+.day-food-product-search-wrap { position: relative; min-width: 0; }
+.day-food-recipe-builder { display: grid; grid-template-columns: minmax(0, 1fr) 130px auto; align-items: end; gap: 7px; margin-top: 9px; }
+.day-food-entries { display: grid; gap: 8px; margin-top: 11px; }
+.day-food-entry { padding: 9px; border: 1px solid var(--border, #d6e0ed); border-radius: 9px; background: #fff; }
+.day-food-entry-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+.day-food-entry-heading strong { font-size: 12px; }
+.day-food-entry-heading small { display: block; color: var(--muted); font-size: 10px; }
+.day-food-item { display: grid; grid-template-columns: minmax(120px, 1fr) 80px 90px 100px 34px; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid #e8edf4; }
+.day-food-item input, .day-food-item select { min-width: 0; min-height: 34px; width: 100%; padding: 5px 7px; font-size: 11px; }
+.day-food-item-nutrition { grid-column: 1 / -1; color: var(--muted); font-size: 10px; }
+.day-food-item-search { position: relative; min-width: 0; }
+.day-food-item-remove { min-width: 32px; min-height: 32px; padding: 4px; }
+.day-food-entry-total { margin: 5px 0 0; color: var(--muted); font-size: 10px; text-align: right; }
+#dayFoodSaveChanges { margin-top: 10px; }
 .daily-voice-card { margin: 14px 0 12px; padding: 14px; border: 1px solid var(--border, #d6e0ed); border-radius: 12px; background: #f8fbff; }
 .daily-voice-heading { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; color: var(--primary, #2867c7); }
 .daily-voice-heading > i { flex: 0 0 auto; width: 20px; height: 20px; }
@@ -3247,6 +3269,15 @@ table.compact.daily-data-table tr:hover td {
 .daily-food-row-result { color: var(--text, #20324b); font-weight: 600; }
 .daily-food-total { margin: 10px 0; font-weight: 700; font-size: 13px; }
 @media (max-width: 650px) {
+    .day-food-builder { grid-template-columns: minmax(0, 1fr) minmax(70px, .4fr) minmax(78px, .5fr); }
+    .day-food-product-picker { grid-column: 1 / -1; }
+    #dayFoodProductConversionWrap { grid-column: 1 / 3; }
+    #dayFoodAddProduct { grid-column: 3; }
+    .day-food-recipe-builder { grid-template-columns: minmax(0, 1fr) auto; }
+    .day-food-recipe-builder label:first-child { grid-column: 1 / -1; }
+    .day-food-item { grid-template-columns: minmax(0, 1fr) 75px 85px 32px; }
+    .day-food-item-search { grid-column: 1 / -1; }
+    .day-food-item-remove { grid-column: 4; grid-row: 2; }
     .daily-food-row { grid-template-columns: minmax(0, 1fr) 36px; }
     .daily-food-row > input:first-child, .daily-food-row > select, .daily-food-row-note, .daily-food-row-result { grid-column: 1 / -1; }
     .daily-food-row > input[type="number"] { grid-column: 1; }
