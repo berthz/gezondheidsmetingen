@@ -1057,6 +1057,31 @@ function createIngredientNutritionChips(values, className = "") {
     return chips;
 }
 
+function openRecipeImage(recipe, index = 0) {
+    const image = recipe.images?.[index];
+    const dialog = document.getElementById("recipeImageDialog");
+    const dialogImage = document.getElementById("recipeImageDialogImage");
+    if (!image?.url || !dialog || !dialogImage) return;
+    dialogImage.src = image.url;
+    dialogImage.alt = `${recipe.title} — volledige receptafbeelding`;
+    document.getElementById("recipeImageCaption").textContent = `${recipe.title} · afbeelding ${index + 1} van ${recipe.images.length}`;
+    if (!dialog.open) dialog.showModal();
+}
+
+function createRecipeImageButton(recipe, index, className) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("aria-label", `Bekijk volledige afbeelding van ${recipe.title}`);
+    const image = document.createElement("img");
+    image.src = recipe.images[index].url;
+    image.alt = "";
+    image.loading = "lazy";
+    button.append(image);
+    button.addEventListener("click", () => openRecipeImage(recipe, index));
+    return button;
+}
+
 function renderRecipeDetail() {
     const container = document.getElementById("recipeDetail");
     if (!container) return;
@@ -1082,11 +1107,13 @@ function renderRecipeDetail() {
     container.append(heading);
 
     if (recipe.images?.[0]?.url) {
-        const hero = document.createElement("img"); hero.className = "recipe-detail-image"; hero.src = recipe.images[0].url; hero.alt = recipe.title; hero.loading = "lazy";
+        const hero = createRecipeImageButton(recipe, 0, "recipe-detail-image-button");
         container.append(hero);
         if (recipe.images.length > 1) {
             const gallery = textElement("div", "", "recipe-detail-gallery");
-            recipe.images.slice(1).forEach(item => { const image = document.createElement("img"); image.src = item.url; image.alt = recipe.title; image.loading = "lazy"; gallery.append(image); });
+            recipe.images.slice(1).forEach((item, index) => {
+                if (item?.url) gallery.append(createRecipeImageButton(recipe, index + 1, "recipe-detail-gallery-button"));
+            });
             container.append(gallery);
         }
     }
@@ -1866,6 +1893,10 @@ export function initializeRecipesUI() {
     document.getElementById("recipeImagePreview").addEventListener("change", renderImagePreview);
     document.getElementById("recipeImages").addEventListener("change", renderImagePreview);
     document.getElementById("generateRecipeImageBtn").addEventListener("click", generateRecipeImage);
+    document.getElementById("closeRecipeImageDialog").addEventListener("click", () => document.getElementById("recipeImageDialog").close());
+    document.getElementById("recipeImageDialog").addEventListener("click", event => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+    });
     document.getElementById("saveCustomFoodBtn").addEventListener("click", saveCustomFood);
     document.getElementById("recipeSearch").addEventListener("input", renderRecipeList);
     document.getElementById("recipeCategoryAddForm").addEventListener("submit", async event => {
