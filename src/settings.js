@@ -7,6 +7,7 @@ import { ref, get, set, push, remove } from "https://www.gstatic.com/firebasejs/
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues } from "./nutrition.js";
 import { buildDayFoodRecord, writeDayFoodBatch } from "./dayFoodStorage.js";
+import { findDuplicateOwnProduct, normalizeProductName, sameProductName } from "./productSearch.js";
 
 let successMessageTimeout = null;
 let googleHealthControlsInitialized = false;
@@ -92,8 +93,8 @@ function refreshFoodProfileIngredientPalette() {
     if (!list) return;
     const assigned = new Set(["profileLikedIngredients", "profileDislikedIngredients", "profileExcludedIngredients"]
         .flatMap(id => profileList(document.getElementById(id)?.value))
-        .map(item => item.toLocaleLowerCase("nl-NL")));
-    const query = document.getElementById("foodProfilePaletteSearch")?.value.trim().toLocaleLowerCase("nl-NL") || "";
+        .map(normalizeProductName));
+    const query = normalizeProductName(document.getElementById("foodProfilePaletteSearch")?.value || "");
     const curated = Object.entries(ingredientSuggestionsByGroup)
         .flatMap(([group, names]) => names.map(name => ({ name, group, source: "Voedingsgroep" })));
     const searchCatalog = query.length >= 2
@@ -103,9 +104,9 @@ function refreshFoodProfileIngredientPalette() {
             ...(state.customFoods || []).map(product => ({ name: product.name, group: product.category || "Eigen product", source: "Eigen product" }))
         ]
         : curated;
-    const unique = searchCatalog.filter(item => item.name && !assigned.has(item.name.toLocaleLowerCase("nl-NL")))
-        .filter(item => !query || `${item.name} ${item.group || ""}`.toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(query.normalize("NFD").replace(/[\u0300-\u036f]/g, "")))
-        .filter((item, index, all) => all.findIndex(candidate => candidate.name.toLocaleLowerCase("nl-NL") === item.name.toLocaleLowerCase("nl-NL")) === index)
+    const unique = searchCatalog.filter(item => item.name && !assigned.has(normalizeProductName(item.name)))
+        .filter(item => !query || normalizeProductName(`${item.name} ${item.group || ""}`).includes(query))
+        .filter((item, index, all) => all.findIndex(candidate => normalizeProductName(candidate.name) === normalizeProductName(item.name)) === index)
         .sort((a, b) => a.name.localeCompare(b.name, "nl"));
     const visibleItems = unique.slice(0, 60);
     list.replaceChildren();
@@ -709,7 +710,7 @@ export function updateInstellingenUI(){
     }
 }
 
-const customProductNameKey = value => String(value || "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+const customProductNameKey = normalizeProductName;
 const customProductNumber = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 
 function productLinkMatches(reference, product) {
@@ -717,7 +718,7 @@ function productLinkMatches(reference, product) {
     if (!snapshot) return false;
     if (snapshot.id) return String(snapshot.id) === String(product.id);
     const source = String(snapshot.source || reference?.productSource || "").toLocaleLowerCase("nl-NL");
-    const sameName = customProductNameKey(snapshot.name || reference?.name) === customProductNameKey(product.name);
+    const sameName = sameProductName(snapshot.name || reference?.name, product.name);
     return sameName && !source.includes("nevo");
 }
 
@@ -925,7 +926,7 @@ export function initializeCustomProductManager() {
         const basisUnit = document.getElementById("customProductBasis").value;
         const values = Object.fromEntries([["kcal", "customProductKcal"], ["carbs", "customProductCarbs"], ["protein", "customProductProtein"], ["fat", "customProductFat"]].map(([key, field]) => [key, Number(document.getElementById(field).value)]));
         if (!name || Object.values(values).some(value => !Number.isFinite(value) || value < 0)) return setCustomProductManagerStatus("Vul een productnaam en geldige voedingswaarden in.", true);
-        const duplicate = (state.customFoods || []).find(product => product.id !== id && customProductNameKey(product.name) === customProductNameKey(name) && (product.basisUnit || "g") === basisUnit);
+        const duplicate = findDuplicateOwnProduct(state.customFoods || [], { id, name, basisUnit });
         if (duplicate) return setCustomProductManagerStatus(`${name} staat al in je eigen lijst. Bewerk het bestaande product om dubbele regels te voorkomen.`, true);
         const previous = (state.customFoods || []).find(product => product.id === id);
         if (previous && (previous.basisUnit || "g") !== basisUnit && getCustomProductReferences(previous).length) {

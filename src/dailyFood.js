@@ -7,6 +7,7 @@ import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
 import { sumNutritionValues } from "./nutrition.js";
 import { addDayFoodEntry } from "./dayFoodStorage.js";
+import { findExactProductMatches, findDuplicateOwnProduct, normalizeProductName } from "./productSearch.js";
 import { ref, push, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
@@ -19,7 +20,6 @@ let speechSessionText = "";
 let speechSegmentText = "";
 let draftItems = [];
 
-const norm = value => String(value || "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
 const confidenceLabel = value => ({ high: "hoog", medium: "gemiddeld", low: "laag", unknown: "onbekend" })[value] || "onbekend";
@@ -77,7 +77,7 @@ function initializeSpeech() {
 
 function optionsFor(query) {
     const matches = findFoodProductMatches(query);
-    const exact = matches.find(product => norm(product.name) === norm(query));
+    const exact = matches.find(product => normalizeProductName(product.name) === normalizeProductName(query));
     if (exact) return [exact, ...matches.filter(product => product !== exact)];
     return matches;
 }
@@ -105,13 +105,11 @@ function compressMealImage(file) {
 }
 
 function exactFoodProduct(name) {
-    const isPerGram = product => !product.basisUnit || product.basisUnit === "g";
     const products = [...(state.nevoProducts || []), ...(state.customFoods || [])];
-    const exact = products
-        .filter(product => norm(product.name) === norm(name) && isPerGram(product))
+    const exact = findExactProductMatches(name, products, { basisUnit: "g" })
         .sort((a, b) => Number(b.source === "NEVO") - Number(a.source === "NEVO"))[0] || null;
     if (exact) return exact;
-    const candidates = findFoodProductMatches(name).filter(isPerGram);
+    const candidates = findFoodProductMatches(name).filter(product => !product.basisUnit || product.basisUnit === "g");
     return candidates.length === 1 ? candidates[0] : null;
 }
 
@@ -123,7 +121,7 @@ async function getOrCreatePhotoProduct(item, nutrition, provenance) {
     const userId = state.currentUser?.uid;
     if (!userId) throw new Error("Log in om deze maaltijd op te slaan.");
     const collection = ref(db, `eigenVoedingsmiddelen/${userId}`);
-    const duplicate = (state.customFoods || []).find(product => norm(product.name) === norm(name) && (!product.basisUnit || product.basisUnit === "g"));
+    const duplicate = findDuplicateOwnProduct(state.customFoods || [], { name, basisUnit: "g" });
     if (duplicate) return duplicate;
     const id = push(collection).key;
     const nutritionSource = provenance?.sourceName || "AI-foto-inschatting";
@@ -254,7 +252,7 @@ function parseChatGPTMealResult(raw) {
 }
 
 function autoMatchProduct(name, candidates) {
-    const exact = candidates.filter(product => norm(product.name) === norm(name));
+    const exact = findExactProductMatches(name, candidates);
     if (exact.length === 1) return exact[0];
     return candidates.length === 1 ? candidates[0] : null;
 }
@@ -286,7 +284,7 @@ function renderDraft() {
         if (!candidates.length) { const noMatch = document.createElement("option"); noMatch.disabled = true; noMatch.textContent = "Geen match — probeer een kortere zoekterm"; select.append(noMatch); }
         let matched = item.product && !item.selectedOnline
             ? candidates.findIndex(product => product.name === item.product.name)
-            : candidates.findIndex(product => norm(product.name) === norm(item.name));
+            : candidates.findIndex(product => normalizeProductName(product.name) === normalizeProductName(item.name));
         if (item.onlineProposal && item.onlineProduct) {
             const onlineOption = document.createElement("option"); onlineOption.value = "online"; onlineOption.textContent = `AI online voorstel · ${confidenceLabel(item.onlineProposal.confidence)} zekerheid`;
             select.append(onlineOption);

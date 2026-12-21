@@ -14,6 +14,7 @@ import {
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
+import { findFoodProductMatches as searchFoodProducts, findExactProductMatches, findDuplicateOwnProduct } from "./productSearch.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
@@ -890,50 +891,16 @@ function estimateUnitConversion(product, unit) {
 }
 
 function matchDraftIngredientToProduct(name) {
-    const normalizeProductName = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
-    const term = normalizeProductName(name);
-    if (!term) return null;
-
     // Alleen een exacte naamkoppeling met NEVO wordt automatisch overgenomen.
     // Variaties en eigen producten blijven rood ter controle en zijn via de zoeklijst te kiezen.
-    const matches = (state.nevoProducts || []).filter(product => normalizeProductName(product.name) === term);
+    const matches = findExactProductMatches(name, state.nevoProducts || [], { source: "NEVO" });
     return matches.length === 1 ? matches[0] : null;
 }
 
 function productSearchList(query) {
-    const allProducts = [...(state.nevoProducts || []), ...(state.customFoods || [])];
-    const normalizeSearch = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
-    const term = normalizeSearch(query);
-    if (!term) return [];
-    const seenProducts = new Set();
-    const source = allProducts.filter(product => {
-        const key = `${normalizeSearch(product.name)}|${product.basisUnit || "g"}`;
-        if (seenProducts.has(key)) return false;
-        seenProducts.add(key);
-        return true;
-    });
-    const tokens = term.split(" ").map(token => token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token);
-    const namedProducts = source.map(product => ({ product, name: normalizeSearch(product.name) }));
-
-    // Product categories used to count as name matches. For broad NEVO categories
-    // this could return hundreds of irrelevant foods for a specific query such as
-    // "mayonaise". First show only products whose actual name contains the query.
-    const directMatches = namedProducts.filter(item => item.name.includes(term));
-    if (directMatches.length) {
-        return directMatches
-            .sort((a, b) => {
-                const rank = item => item.name === term ? 0 : item.name.startsWith(term) ? 1 : 2;
-                return rank(a) - rank(b) || a.name.localeCompare(b.name, "nl");
-            })
-            .map(item => item.product);
-    }
-
-    // For multiword searches with reordered or separated terms, allow all words
-    // to match the product name. Category text is intentionally excluded here too.
-    return namedProducts
-        .filter(item => tokens.every(token => item.name.split(" ").some(candidate => candidate.includes(token))))
-        .sort((a, b) => a.name.localeCompare(b.name, "nl"))
-        .map(item => item.product);
+    // Product categories are intentionally excluded: broad NEVO categories can
+    // otherwise swamp specific searches such as "mayonaise".
+    return searchFoodProducts(query, [...(state.nevoProducts || []), ...(state.customFoods || [])]);
 }
 
 function categoryName(category) {
@@ -1987,8 +1954,7 @@ async function saveCustomFood() {
     const fat = document.getElementById("customFoodFat").value;
     if (!name || [kcal, carbs, protein, fat].some(value => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0)) return alert("Vul de productnaam en alle niet-negatieve voedingswaarden per 100 g of 100 ml in.");
     const basisUnit = document.getElementById("customFoodBasis").value;
-    const normalizeName = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
-    const duplicate = (state.customFoods || []).find(product => normalizeName(product.name) === normalizeName(name) && (product.basisUnit || "g") === basisUnit);
+    const duplicate = findDuplicateOwnProduct(state.customFoods || [], { name, basisUnit });
     if (duplicate) {
         if (pendingCustomFoodRow?.isConnected) {
             pendingCustomFoodRow._selectProduct(duplicate, true);
