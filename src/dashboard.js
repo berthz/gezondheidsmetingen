@@ -133,10 +133,11 @@ function renderDaySummary(){
         return;
     }
 
-    const intake = Number(entry.kcalIn) || 0;
+    const savedIntake = Number(entry.kcalIn) || 0;
     const foodEntries = Object.values(entry.foodEntries || {});
     const foodKcal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
-    const manualKcal = isValidNumber(entry.manualKcalIn) ? Number(entry.manualKcalIn) : Math.max(0, intake - foodKcal);
+    const manualKcal = isValidNumber(entry.manualKcalIn) ? Number(entry.manualKcalIn) : Math.max(0, savedIntake - foodKcal);
+    const intake = manualKcal + foodKcal;
     const macroTotals = {
         carbs: (Number(entry.manualCarbsIn) || 0) + foodEntries.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0),
         protein: (Number(entry.manualProteinIn) || 0) + foodEntries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0),
@@ -168,9 +169,7 @@ function renderDaySummary(){
     const activity = isValidNumber(entry.totaalVerbruik)
         ? Math.max(totalBurned - need, 0)
         : estimatedActivity;
-    const balance = isValidNumber(entry.verschil)
-        ? Number(entry.verschil)
-        : intake - totalBurned;
+    const balance = intake - totalBurned;
 
     setNutritionResult(
         "dashboardKcalResult",

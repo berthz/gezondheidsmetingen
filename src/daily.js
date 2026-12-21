@@ -164,9 +164,13 @@ function getDailyInputValues(day){
 	if(!day) return { kcal: "", manualCarbsIn: "", manualProteinIn: "", manualFatIn: "" };
 	const entries = Object.values(day.foodEntries || {});
 	const foodTotal = key => entries.reduce((sum, entry) => sum + (Number(entry[key]) || 0), 0);
-	const totalValue = (totalKey, manualKey, entryKey) => day[totalKey] !== undefined && day[totalKey] !== null
-		? day[totalKey]
-		: (Number(day[manualKey]) || 0) + foodTotal(entryKey);
+	const totalValue = (totalKey, manualKey, entryKey) => {
+		const registeredFood = foodTotal(entryKey);
+		if(day[manualKey] !== undefined && day[manualKey] !== null) return (Number(day[manualKey]) || 0) + registeredFood;
+		const savedTotal = day[totalKey] !== undefined && day[totalKey] !== null ? Number(day[totalKey]) || 0 : 0;
+		// Older records may hold only the manual part or a stale total while entries exist.
+		return registeredFood > savedTotal ? registeredFood + savedTotal : savedTotal;
+	};
 	return {
 		kcal: totalValue("kcalIn", "manualKcalIn", "kcal"),
 		manualCarbsIn: totalValue("carbsIn", "manualCarbsIn", "carbs"),
@@ -327,6 +331,7 @@ export function toonDagTabel(){
 
     const formatKcal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 }).format(value);
     subset.forEach(d => {
+	const displayedKcalIn = Number(getDailyInputValues(d).kcal) || 0;
 	const opgeslagenStapWaarde = Number(d.kcalPerStap);
 	const kcalPerStap = Number.isFinite(opgeslagenStapWaarde) && opgeslagenStapWaarde >= 0
 		? opgeslagenStapWaarde
@@ -349,13 +354,11 @@ export function toonDagTabel(){
 	const totaalVerbruik = Number.isFinite(Number(d.totaalVerbruik))
 		? Number(d.totaalVerbruik)
 		: berekendTotaal;
-	const verschil = Number.isFinite(Number(d.verschil))
-		? Number(d.verschil)
-		: (Number(d.kcalIn) || 0) - totaalVerbruik;
+	const verschil = displayedKcalIn - totaalVerbruik;
 		const row = document.createElement("tr");
 		addCell(row, formatDatum(d.datum));
 		const intakeCell = addCell(row, "");
-		intakeCell.append(document.createTextNode(formatKcal(Number(d.kcalIn) || 0)));
+		intakeCell.append(document.createTextNode(formatKcal(displayedKcalIn)));
 		const foodEntries = Object.values(d.foodEntries || {});
 		const foodKcalTotal = foodEntries.reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
 		const manualKcal = Number.isFinite(Number(d.manualKcalIn)) ? Number(d.manualKcalIn) : Math.max(0, (Number(d.kcalIn) || 0) - foodKcalTotal);
