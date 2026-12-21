@@ -6,14 +6,15 @@ import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
 import {
-    onValue, ref as dbRef, set, remove, push, runTransaction
+    onValue, ref as dbRef, set, remove, push
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import {
     ref as storageRef, getBytes, uploadBytesResumable, getDownloadURL, deleteObject
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
-import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getManualDayNutrition, dayNutritionFields, getDayNutritionTotals } from "./nutrition.js";
+import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
+import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
 const NEVO_SOURCE = "NEVO-online, RIVM, Bilthoven";
@@ -1357,9 +1358,6 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const portions = Number(servingsValue);
     if (!date || !Number.isFinite(portions) || portions <= 0) return alert("Kies een datum en een geldig aantal porties.");
     const userId = state.currentUser.uid;
-    const dayRef = dbRef(db, `dagData/${userId}/${date}`);
-    const foodRef = push(dbRef(db, `dagData/${userId}/${date}/foodEntries`));
-    const entryId = foodRef.key;
     const recipeServings = recipePortionCount(recipe);
     const recipeMultiplier = portions / recipeServings;
     const recipeItems = (recipe.ingredients || []).map(ingredient => {
@@ -1369,27 +1367,20 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     }).filter(Boolean);
     const consumedNutrition = recipeNutritionForPortions(recipe, portions);
     const settings = getCalorieSettings();
-    const committed = await runTransaction(dayRef, currentValue => {
-        const current = currentValue && typeof currentValue === "object" ? currentValue : {};
-        const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? { ...current.foodEntries } : {};
-        const manualNutrition = getManualDayNutrition(current);
-        foodEntries[entryId] = {
-            id: entryId,
-            source: "recipe",
-            recipeId: recipe.id,
-            title: recipe.title,
-            portions,
-            recipeServings,
-            recipeMultiplier,
-            items: recipeItems,
-            kcal: safeNumber(consumedNutrition.kcal),
-            carbs: safeNumber(consumedNutrition.carbs),
-            protein: safeNumber(consumedNutrition.protein),
-            fat: safeNumber(consumedNutrition.fat),
-            addedAt: Date.now()
-        };
-        const allFoodEntries = Object.values(foodEntries);
-        const totals = dayNutritionFields(manualNutrition, allFoodEntries);
+    const { result: committed } = await addDayFoodEntry(userId, date, {
+        source: "recipe",
+        recipeId: recipe.id,
+        title: recipe.title,
+        portions,
+        recipeServings,
+        recipeMultiplier,
+        items: recipeItems,
+        kcal: safeNumber(consumedNutrition.kcal),
+        carbs: safeNumber(consumedNutrition.carbs),
+        protein: safeNumber(consumedNutrition.protein),
+        fat: safeNumber(consumedNutrition.fat),
+        addedAt: Date.now()
+    }, (current, totals) => {
         const steps = safeNumber(current.stappen);
         const sport = Boolean(current.sport);
         const behoefte = safeNumber(current.behoefte, getBehoefteVoorDatum(date));
@@ -1397,8 +1388,8 @@ async function addRecipeToDay(recipe, date, servingsValue) {
         const sportKcalPerSessie = safeNumber(current.sportKcalPerSessie, settings.sportKcalPerSessie);
         const totaalVerbruik = safeNumber(current.totaalVerbruik, behoefte + steps * kcalPerStap + (sport ? sportKcalPerSessie : 0));
         const manualMacrosComplete = totals.manualKcalIn === 0 || current.manualMacrosComplete === true;
-        return { ...current, datum: date, ...totals, manualMacrosComplete, foodEntries, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik, verschil: totals.kcalIn - totaalVerbruik };
-    }, { applyLocally: true });
+        return { manualMacrosComplete, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik };
+    });
     if (!committed.committed) return;
     const dateFilter = document.getElementById("recipeLogDate"); if (dateFilter) dateFilter.value = date;
     const addDate = document.getElementById("recipeAddDate"); if (addDate) addDate.value = date;
@@ -1411,19 +1402,9 @@ async function addRecipeToDay(recipe, date, servingsValue) {
 
 async function removeRecipeEntry(date, entryId) {
     if (!state.currentUser || !confirm("Deze receptregistratie van de dag verwijderen?")) return;
-    const dayRef = dbRef(db, `dagData/${state.currentUser.uid}/${date}`);
-    const result = await runTransaction(dayRef, currentValue => {
-        if (!currentValue || !currentValue.foodEntries?.[entryId]) return;
-        const manualNutrition = getManualDayNutrition(currentValue);
-        const current = { ...currentValue, foodEntries: { ...currentValue.foodEntries } };
-        delete current.foodEntries[entryId];
-        const entries = Object.values(current.foodEntries);
-        const totals = dayNutritionFields(manualNutrition, entries);
-        Object.assign(current, totals);
-        current.manualMacrosComplete = current.manualKcalIn === 0 || current.manualMacrosComplete === true;
-        current.verschil = totals.kcalIn - safeNumber(current.totaalVerbruik);
-        return current;
-    }, { applyLocally: true });
+    const result = await removeDayFoodEntry(state.currentUser.uid, date, entryId, (current, totals) => ({
+        manualMacrosComplete: totals.manualKcalIn === 0 || current.manualMacrosComplete === true
+    }));
     if (result.committed) {
         renderRecipeDayLog();
         updateDoelUI(); toonDagTabel(); updateDashboard();

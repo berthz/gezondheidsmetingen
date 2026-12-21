@@ -5,8 +5,9 @@ import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from 
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
-import { sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
-import { ref, push, set, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { sumNutritionValues } from "./nutrition.js";
+import { addDayFoodEntry } from "./dayFoodStorage.js";
+import { ref, push, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 let recognition = null;
@@ -355,18 +356,8 @@ async function saveDraft(button, { source = "spoken", title = "Ingesproken eten"
     });
     const totals = sumNutritionValues(entryItems);
     button.disabled = true;
-    const dayRef = ref(db, `dagData/${state.currentUser.uid}/${date}`);
-    const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${date}/foodEntries`));
     try {
-        const result = await runTransaction(dayRef, currentValue => {
-            const current = currentValue && typeof currentValue === "object" ? currentValue : {};
-            const entries = { ...(current.foodEntries || {}) };
-            entries[pushed.key] = { id: pushed.key, source, title, items: entryItems, ...totals, addedAt: Date.now() };
-            const all = Object.values(entries);
-            const dayTotals = dayNutritionFields(getManualDayNutrition(current), all);
-            const totalBurned = number(current.totaalVerbruik);
-            return { ...current, datum: date, foodEntries: entries, ...dayTotals, verschil: dayTotals.kcalIn - totalBurned };
-        }, { applyLocally: true });
+        const { result } = await addDayFoodEntry(state.currentUser.uid, date, { source, title, items: entryItems, ...totals, addedAt: Date.now() });
         if (!result.committed) throw new Error("De invoer kon niet aan deze dag worden toegevoegd.");
         draftItems = []; document.getElementById("dailyFoodDraft").hidden = true; document.getElementById("dailyFoodTranscript").value = "";
         setStatus(`${entryItems.length} ${entryItems.length === 1 ? "product" : "producten"} toegevoegd aan ${date}.`);

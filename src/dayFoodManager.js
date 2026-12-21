@@ -1,12 +1,11 @@
 import { state } from "./state.js";
-import { db } from "./firebase.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
 import { getCustomProductReferences, removeUnusedCustomProduct } from "./settings.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
-import { NUTRITION_KEYS as keys, sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
-import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { NUTRITION_KEYS as keys, sumNutritionValues } from "./nutrition.js";
+import { createDayFoodEntryId, updateDayFoodEntries } from "./dayFoodStorage.js";
 
 const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
 const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value) || 0);
@@ -64,16 +63,7 @@ function currentDay(date = dailyDate()) { return (state.dagDataFirebase || []).f
 
 async function commitEntries(date, transform) {
     if (!state.currentUser || !date) throw new Error("Log in en kies een datum.");
-    const dayRef = ref(db, `dagData/${state.currentUser.uid}/${date}`);
-    const result = await runTransaction(dayRef, currentValue => {
-        const current = currentValue && typeof currentValue === "object" ? currentValue : {};
-        const previous = current.foodEntries && typeof current.foodEntries === "object" ? current.foodEntries : {};
-        const next = transform({ ...previous });
-        if (next === null) return;
-        const entries = Object.values(next);
-        const totals = dayNutritionFields(getManualDayNutrition(current), entries);
-        return { ...current, datum: date, foodEntries: next, ...totals, verschil: totals.kcalIn - n(current.totaalVerbruik) };
-    }, { applyLocally: true });
+    const result = await updateDayFoodEntries(state.currentUser.uid, date, transform);
     if (!result.committed) throw new Error("De voedingslijst kon niet worden opgeslagen.");
     loadDagFormulier(date);
     updateDailyKcalSummary();
@@ -218,8 +208,7 @@ function setupBuilder() {
         if (!estimate) return alert("Vul voor deze eenheid een geldige omrekening naar gram of milliliter in.");
         const item = { name: builderProduct.name, product: snapshotProduct(builderProduct), amount: quantity, unit: unit.value, gramsPerUnit: estimate, ...(builderProduct.onlineProposal ? { nutritionSource: builderProduct.onlineProposal.sourceName, nutritionSourceUrl: builderProduct.onlineProposal.sourceUrl, nutritionConfidence: builderProduct.onlineProposal.confidence, needsNutritionReview: true } : {}) };
         if (!updateItemNutrition(item)) return alert("De voedingswaarden konden niet worden berekend.");
-        const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${date}/foodEntries`));
-        const id = pushed.key;
+        const id = createDayFoodEntryId(state.currentUser.uid, date);
         try {
             await commitEntries(date, entries => {
                 const items = [item];
@@ -251,8 +240,7 @@ function setupRecipeBuilder() {
         if (!recipe || portions <= 0) return alert("Kies een recept en vul het aantal porties in.");
         const items = recipeItems(recipe, portions);
         if (!items.length) return alert("Dit recept bevat geen ingrediënten met opgeslagen voedingswaarden.");
-        const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${dailyDate()}/foodEntries`));
-        const id = pushed.key;
+        const id = createDayFoodEntryId(state.currentUser.uid, dailyDate());
         try {
             await commitEntries(dailyDate(), entries => {
                 entries[id] = { id, source: "recipe", recipeId: recipe.id, title: recipe.title, portions, recipeServings: Math.max(1, n(recipe.servings) || 1), recipeMultiplier: portions / Math.max(1, n(recipe.servings) || 1), items, ...entryTotals(items), addedAt: Date.now() };
