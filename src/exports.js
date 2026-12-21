@@ -1,11 +1,11 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
 import { velden, labels, formatDatum, getWaarde, genereerBestandsnaam } from "./domain.js";
-import { getData, getBehoefteVoorDatum } from "./measurements.js";
+import { getData } from "./measurements.js";
 import { getDagData } from "./daily.js";
-import { getCalorieSettings } from "./settings.js";
 import { meldOpslagfout } from "./errors.js";
-import { getDayNutritionTotals, dayNutritionFields, sumNutritionValues } from "./nutrition.js";
+import { getDayNutritionTotals, sumNutritionValues } from "./nutrition.js";
+import { writeDayFoodBatch } from "./dayFoodStorage.js";
 import { ref, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 const pdfColors = {
@@ -486,26 +486,13 @@ window.exportExcel = function(){
 
     // 📊 Sheet 2: Dagdata
 	let dagFormatted = dagData.map(d => {
-        const totals = getDayNutritionTotals(d);
+        const totals = getDayNutritionTotals(d).total;
         return {
-	        datum: d.datum,
-	        kcalIn: totals.total.kcal,
-	        kcalHandmatig: totals.manual.kcal,
-	        koolhydratenIn: totals.total.carbs,
-	        eiwittenIn: totals.total.protein,
-	        vettenIn: totals.total.fat,
-	        koolhydratenHandmatig: totals.manual.carbs,
-	        eiwittenHandmatig: totals.manual.protein,
-	        vettenHandmatig: totals.manual.fat,
-	        koolhydratenHandmatigIngevuld: d.manualCarbsEntered,
-	        eiwittenHandmatigIngevuld: d.manualProteinEntered,
-	        vettenHandmatigIngevuld: d.manualFatEntered,
-	        macrosHandmatigCompleet: d.manualMacrosComplete,
-	        receptRegistraties: JSON.stringify(d.foodEntries || {}),
-	        stappen: d.stappen,
-	        sport: d.sport,
-	        kcalPerStap: d.kcalPerStap,
-	        sportKcalPerSessie: d.sportKcalPerSessie
+	            datum: d.datum,
+	            kcalIn: totals.kcal,
+	            koolhydratenIn: totals.carbs,
+	            eiwittenIn: totals.protein,
+	            vettenIn: totals.fat
 	        };
 	});
 
@@ -523,6 +510,7 @@ window.importExcel = async function(file){
         const data = new Uint8Array(await file.arrayBuffer());
         const workbook = XLSX.read(data, { type: "array" });
         const updates = {};
+        let dayRecords = [];
 
         // ===== METINGEN =====
         const metingenSheet = workbook.Sheets["Metingen"];
@@ -554,100 +542,165 @@ window.importExcel = async function(file){
         if(dagSheet){
             const dagData = XLSX.utils.sheet_to_json(dagSheet);
             const bestaande = getDagData();
-            const nieuweDatums = dagData.map(d => d.datum);
+            const existingByDate = new Map(bestaande.map(day => [day.datum, day]));
+            const seenDates = new Set();
+            const readNutritionValue = (entry, field, date) => {
+                const raw = entry[field];
+                const value = raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "") ? NaN : Number(raw);
+                if (!Number.isFinite(value) || value < 0) throw new Error(`Ongeldige waarde voor ${field} op ${date}. Vul alle vier voedingswaarden in als niet-negatieve getallen.`);
+                return value;
+            };
 
             dagData.forEach(entry => {
-                if(!entry.datum) return;
+                const date = String(entry.datum || "").trim();
+                if (!date) throw new Error("Een rij in het tabblad Dagdata mist een datum. Er zijn geen wijzigingen opgeslagen.");
+                if (seenDates.has(date)) throw new Error(`De datum ${date} staat meerdere keren in het tabblad Dagdata. Er zijn geen wijzigingen opgeslagen.`);
+                seenDates.add(date);
 
-                const bestaand = bestaande.find(day => day.datum === entry.datum);
-                let foodEntries = bestaand?.foodEntries || {};
-                if(typeof entry.receptRegistraties === "string" && entry.receptRegistraties.trim()){
-                    try {
-                        const parsedEntries = JSON.parse(entry.receptRegistraties);
-                        if(parsedEntries && typeof parsedEntries === "object" && !Array.isArray(parsedEntries)) foodEntries = parsedEntries;
-                    } catch {
-                        throw new Error(`De receptregistraties van ${entry.datum} bevatten ongeldige JSON.`);
-                    }
-                }
-                const recipeKcal = sumNutritionValues(Object.values(foodEntries)).kcal;
-                const hasManualKcal = entry.kcalHandmatig !== undefined && entry.kcalHandmatig !== null && entry.kcalHandmatig !== "";
-                const manualKcalIn = hasManualKcal
-                    ? Number(entry.kcalHandmatig) || 0
-                    : Math.max(0, (Number(entry.kcalIn) || 0) - recipeKcal);
-                const recipes = Object.values(foodEntries);
-                const manualMacroValue = (column, field, fallback) => {
-                    const hasImportedValue = entry[column] !== undefined && entry[column] !== null && entry[column] !== "";
-                    return hasImportedValue ? Number(entry[column]) || 0 : (Number(fallback?.[field]) || 0);
+                const totals = {
+                    kcal: readNutritionValue(entry, "kcalIn", date),
+                    carbs: readNutritionValue(entry, "koolhydratenIn", date),
+                    protein: readNutritionValue(entry, "eiwittenIn", date),
+                    fat: readNutritionValue(entry, "vettenIn", date)
                 };
-                const manualCarbsIn = manualMacroValue("koolhydratenHandmatig", "manualCarbsIn", bestaand);
-                const manualProteinIn = manualMacroValue("eiwittenHandmatig", "manualProteinIn", bestaand);
-                const manualFatIn = manualMacroValue("vettenHandmatig", "manualFatIn", bestaand);
-                const importedComplete = entry.macrosHandmatigCompleet === true || entry.macrosHandmatigCompleet === "TRUE" || entry.macrosHandmatigCompleet === 1;
-                const manualMacrosComplete = entry.macrosHandmatigCompleet !== undefined
-                    ? importedComplete
-                    : (bestaand?.manualMacrosComplete ?? (manualKcalIn === 0));
-                const importedFlag = (value, fallback) => value !== undefined
-                    ? value === true || value === "TRUE" || value === 1
-                    : Boolean(fallback);
-                entry.manualKcalIn = manualKcalIn;
-                entry.manualCarbsIn = manualCarbsIn;
-                entry.manualProteinIn = manualProteinIn;
-                entry.manualFatIn = manualFatIn;
-                entry.manualCarbsEntered = importedFlag(entry.koolhydratenHandmatigIngevuld, bestaand?.manualCarbsEntered);
-                entry.manualProteinEntered = importedFlag(entry.eiwittenHandmatigIngevuld, bestaand?.manualProteinEntered);
-                entry.manualFatEntered = importedFlag(entry.vettenHandmatigIngevuld, bestaand?.manualFatEntered);
-                entry.manualMacrosComplete = manualMacrosComplete;
-                entry.foodEntries = foodEntries;
-                Object.assign(entry, dayNutritionFields({ kcal: manualKcalIn, carbs: manualCarbsIn, protein: manualProteinIn, fat: manualFatIn }, recipes));
-                delete entry.kcalHandmatig;
-                delete entry.koolhydratenIn;
-                delete entry.eiwittenIn;
-                delete entry.vettenIn;
-                delete entry.koolhydratenHandmatig;
-                delete entry.eiwittenHandmatig;
-                delete entry.vettenHandmatig;
-                delete entry.koolhydratenHandmatigIngevuld;
-                delete entry.eiwittenHandmatigIngevuld;
-                delete entry.vettenHandmatigIngevuld;
-                delete entry.macrosHandmatigCompleet;
-                delete entry.receptRegistraties;
-
-                const behoefte = getBehoefteVoorDatum(entry.datum);
-                const instellingen = getCalorieSettings();
-                const hasStepSetting = entry.kcalPerStap !== undefined && entry.kcalPerStap !== null && entry.kcalPerStap !== "";
-                const hasSportSetting = entry.sportKcalPerSessie !== undefined && entry.sportKcalPerSessie !== null && entry.sportKcalPerSessie !== "";
-                const kcalPerStap = hasStepSetting && Number.isFinite(Number(entry.kcalPerStap))
-                    ? Number(entry.kcalPerStap)
-                    : instellingen.kcalPerStap;
-                const sportKcalPerSessie = hasSportSetting && Number.isFinite(Number(entry.sportKcalPerSessie))
-                    ? Number(entry.sportKcalPerSessie)
-                    : instellingen.sportKcalPerSessie;
-                const sportKcalWaarde = sportKcalPerSessie;
-                const sportKcal = entry.sport ? sportKcalWaarde : 0;
-                const stappenKcal = (entry.stappen || 0) * kcalPerStap;
-                const totaalVerbruik = behoefte + sportKcal + stappenKcal;
-                const verschil = (entry.kcalIn || 0) - totaalVerbruik;
-
-                entry.behoefte = behoefte;
-                entry.kcalPerStap = kcalPerStap;
-                entry.sportKcalPerSessie = sportKcalPerSessie;
-                entry.totaalVerbruik = totaalVerbruik;
-                entry.verschil = verschil;
-                updates[`dagData/${userId}/${entry.datum}`] = entry;
-            });
-
-            bestaande.forEach(d => {
-                if(!nieuweDatums.includes(d.datum)){
-                    updates[`dagData/${userId}/${d.datum}`] = null;
+                const existing = existingByDate.get(date) || { datum: date, foodEntries: {} };
+                const foodEntries = existing.foodEntries && typeof existing.foodEntries === "object" && !Array.isArray(existing.foodEntries)
+                    ? existing.foodEntries
+                    : {};
+                const registered = sumNutritionValues(Object.values(foodEntries));
+                const manual = {};
+                for (const [key, label] of [["kcal", "kcalIn"], ["carbs", "koolhydratenIn"], ["protein", "eiwittenIn"], ["fat", "vettenIn"]]) {
+                    if (totals[key] + 0.001 < registered[key]) {
+                        throw new Error(`${date}: ${label} (${totals[key]}) is lager dan de voeding die al geregistreerd staat (${registered[key]}). Pas eerst de product- of receptregistraties aan. Er zijn geen wijzigingen opgeslagen.`);
+                    }
+                    manual[key] = Math.max(0, totals[key] - registered[key]);
                 }
+                dayRecords.push({
+                    ...existing,
+                    datum: date,
+                    foodEntries,
+                    manualKcalIn: manual.kcal,
+                    manualCarbsIn: manual.carbs,
+                    manualProteinIn: manual.protein,
+                    manualFatIn: manual.fat,
+                    manualCarbsEntered: true,
+                    manualProteinEntered: true,
+                    manualFatEntered: true,
+                    manualMacrosComplete: true
+                });
             });
         }
 
-        if (Object.keys(updates).length > 0) {
+        if (dagSheet) {
+            await writeDayFoodBatch(userId, dayRecords, [], updates);
+        } else if (Object.keys(updates).length > 0) {
             await update(ref(db), updates);
         }
         alert("Import voltooid (sync met Excel)");
     } catch (error) {
         meldOpslagfout("Het Excel-bestand kon niet worden geïmporteerd.", error);
+    }
+}
+
+window.restoreLegacyDayFoodFromExcel = async function(file){
+    if (!state.currentUser || !file) return;
+    try {
+        const workbook = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: "array" });
+        const sheet = workbook.Sheets["Dagdata"];
+        if (!sheet) throw new Error("Het Excel-bestand bevat geen tabblad Dagdata.");
+        const rows = XLSX.utils.sheet_to_json(sheet);
+        const currentByDate = new Map((getDagData() || []).map(day => [day.datum, day]));
+        const recoveredDays = [];
+        const seenDates = new Set();
+        let recoveredEntryCount = 0;
+        let raisedTotalCount = 0;
+        const readBackupManual = (row, column) => {
+            const raw = row[column];
+            if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+            const value = Number(raw);
+            if (!Number.isFinite(value) || value < 0) throw new Error(`Ongeldige back-upwaarde in kolom ${column}.`);
+            return value;
+        };
+        const readBackupFlag = value => value === true || value === 1 || String(value).toUpperCase() === "TRUE";
+
+        rows.forEach(row => {
+            const date = String(row.datum || "").trim();
+            if (!date) return;
+            const rawEntries = row.receptRegistraties;
+            if (seenDates.has(date)) throw new Error(`Datum ${date} staat meerdere keren in het tabblad Dagdata.`);
+            seenDates.add(date);
+
+            let backupEntries = {};
+            if (rawEntries !== undefined && rawEntries !== null && String(rawEntries).trim() !== "") {
+                try { backupEntries = JSON.parse(String(rawEntries)); }
+                catch { throw new Error(`De detailregistraties voor ${date} in de oude export zijn niet leesbaar.`); }
+                if (!backupEntries || typeof backupEntries !== "object" || Array.isArray(backupEntries)) {
+                    throw new Error(`De detailregistraties voor ${date} hebben een ongeldig formaat.`);
+                }
+            }
+            const backupIds = Object.keys(backupEntries);
+            if (backupIds.some(id => !backupEntries[id] || typeof backupEntries[id] !== "object" || Array.isArray(backupEntries[id]))) {
+                throw new Error(`De detailregistraties voor ${date} bevatten een ongeldige invoer.`);
+            }
+
+            const current = currentByDate.get(date) || { datum: date, foodEntries: {} };
+            const currentEntries = current.foodEntries && typeof current.foodEntries === "object" && !Array.isArray(current.foodEntries)
+                ? current.foodEntries
+                : {};
+            // Preserve any entries already in Firebase; the backup fills missing IDs only.
+            const foodEntries = { ...backupEntries, ...currentEntries };
+            recoveredEntryCount += backupIds.filter(id => !Object.hasOwn(currentEntries, id)).length;
+            const backupTotals = {
+                kcal: readBackupManual(row, "kcalIn"),
+                carbs: readBackupManual(row, "koolhydratenIn"),
+                protein: readBackupManual(row, "eiwittenIn"),
+                fat: readBackupManual(row, "vettenIn")
+            };
+            const currentTotals = getDayNutritionTotals(current).total;
+            const registered = sumNutritionValues(Object.values(foodEntries));
+            const target = {};
+            for (const key of ["kcal", "carbs", "protein", "fat"]) {
+                const backupValue = backupTotals[key];
+                const currentValue = Number(currentTotals[key]) || 0;
+                target[key] = Math.max(currentValue, backupValue ?? 0, Number(registered[key]) || 0);
+                if (target[key] > currentValue + 0.001) raisedTotalCount++;
+            }
+            const manual = {
+                kcal: target.kcal - registered.kcal,
+                carbs: target.carbs - registered.carbs,
+                protein: target.protein - registered.protein,
+                fat: target.fat - registered.fat
+            };
+            const rowHasMacroFlags = ["koolhydratenHandmatigIngevuld", "eiwittenHandmatigIngevuld", "vettenHandmatigIngevuld"].some(key => row[key] !== undefined);
+            recoveredDays.push({
+                ...current,
+                datum: date,
+                foodEntries,
+                manualKcalIn: manual.kcal,
+                manualCarbsIn: manual.carbs,
+                manualProteinIn: manual.protein,
+                manualFatIn: manual.fat,
+                manualCarbsEntered: current.manualCarbsEntered ?? (rowHasMacroFlags && readBackupFlag(row.koolhydratenHandmatigIngevuld)),
+                manualProteinEntered: current.manualProteinEntered ?? (rowHasMacroFlags && readBackupFlag(row.eiwittenHandmatigIngevuld)),
+                manualFatEntered: current.manualFatEntered ?? (rowHasMacroFlags && readBackupFlag(row.vettenHandmatigIngevuld)),
+                manualMacrosComplete: current.manualMacrosComplete ?? (row.macrosHandmatigCompleet === undefined ? true : readBackupFlag(row.macrosHandmatigCompleet))
+            });
+        });
+
+        if (!recoveredDays.length) throw new Error("Er zijn geen dagregistraties gevonden in de oude export. Er is niets aangepast.");
+        const sortedDates = recoveredDays.map(day => day.datum).sort();
+        const details = `${recoveredDays.length} dagen in bestand (${sortedDates[0]} t/m ${sortedDates.at(-1)})\n${recoveredEntryCount} ontbrekende product-/receptregistraties worden aangevuld\nVoedingswaarden worden alleen verhoogd waar deze back-up hoger is dan de huidige waarde (${raisedTotalCount} voedingswaarden)`;
+        const confirmed = confirm(
+            `Herstel ontbrekende daggegevens uit ${file.name}\n\n${details}\n\nRegistraties die nu al in Firebase staan blijven behouden; alleen ontbrekende registraties uit het bestand worden aangevuld. Voedingswaarden worden per onderdeel nooit verlaagd. Dagen die niet in dit bestand staan en alle overige gegevens blijven ongemoeid.\n\nDoorgaan?`
+        );
+        if (!confirmed) return;
+
+        await writeDayFoodBatch(state.currentUser.uid, recoveredDays);
+        alert(`Herstel afgerond: ${recoveredEntryCount} ontbrekende product-/receptregistraties aangevuld. Voedingswaarden zijn op ${raisedTotalCount} onderdelen aangevuld zonder bestaande hogere waarden te verlagen. Controleer het dagoverzicht.`);
+    } catch (error) {
+        meldOpslagfout("De oude dagregistraties konden niet worden hersteld.", error);
+    } finally {
+        const input = document.getElementById("restoreLegacyDayFoodFile");
+        if (input) input.value = "";
     }
 }

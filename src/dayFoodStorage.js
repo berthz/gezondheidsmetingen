@@ -1,6 +1,6 @@
 import { db } from "./firebase.js";
 import { getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
-import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, push, runTransaction, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 function dayFoodPath(userId, date) {
     if (!userId || !date) throw new Error("Log in en kies een datum.");
@@ -9,6 +9,21 @@ function dayFoodPath(userId, date) {
 
 export function createDayFoodEntryId(userId, date) {
     return push(ref(db, `${dayFoodPath(userId, date)}/foodEntries`)).key;
+}
+
+export function buildDayFoodRecord(currentValue, date, foodEntries, decorateDay) {
+    const current = currentValue && typeof currentValue === "object" ? currentValue : {};
+    const entries = foodEntries && typeof foodEntries === "object" && !Array.isArray(foodEntries) ? foodEntries : {};
+    const totals = dayNutritionFields(getManualDayNutrition(current), Object.values(entries));
+    const extraFields = typeof decorateDay === "function" ? decorateDay(current, totals) || {} : {};
+    return {
+        ...current,
+        ...extraFields,
+        datum: date,
+        foodEntries: entries,
+        ...totals,
+        verschil: totals.kcalIn - (Number(extraFields.totaalVerbruik ?? current.totaalVerbruik) || 0)
+    };
 }
 
 // Every food-entry write goes through this transaction so concurrent changes
@@ -22,18 +37,7 @@ export function updateDayFoodEntries(userId, date, transformEntries, decorateDay
             : {};
         const nextEntries = transformEntries({ ...existingEntries }, current);
         if (!nextEntries || typeof nextEntries !== "object" || Array.isArray(nextEntries)) return;
-
-        const entryValues = Object.values(nextEntries);
-        const totals = dayNutritionFields(getManualDayNutrition(current), entryValues);
-        const extraFields = typeof decorateDay === "function" ? decorateDay(current, totals) || {} : {};
-        return {
-            ...current,
-            ...extraFields,
-            datum: date,
-            foodEntries: nextEntries,
-            ...totals,
-            verschil: totals.kcalIn - (Number(extraFields.totaalVerbruik ?? current.totaalVerbruik) || 0)
-        };
+        return buildDayFoodRecord(current, date, nextEntries, decorateDay);
     }, { applyLocally: true });
 }
 
@@ -52,4 +56,17 @@ export function removeDayFoodEntry(userId, date, entryId, decorateDay) {
         delete entries[entryId];
         return entries;
     }, decorateDay);
+}
+
+// Used by bulk maintenance flows (product edits and spreadsheet imports). It
+// keeps their root-level atomic update while applying the same day-record rules.
+export function writeDayFoodBatch(userId, dayRecords = [], deletedDates = [], relatedWrites = {}) {
+    if (!userId) throw new Error("Log in om dagvoeding op te slaan.");
+    const writes = { ...relatedWrites };
+    dayRecords.forEach(day => {
+        if (!day?.datum) throw new Error("Een dagregistratie mist een datum.");
+        writes[dayFoodPath(userId, day.datum)] = buildDayFoodRecord(day, day.datum, day.foodEntries || {});
+    });
+    deletedDates.filter(Boolean).forEach(date => { writes[dayFoodPath(userId, date)] = null; });
+    return Object.keys(writes).length ? update(ref(db), writes) : Promise.resolve();
 }

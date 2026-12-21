@@ -3,9 +3,10 @@ import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
 import { formatDatum } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, get, set, push, remove, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, get, set, push, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
-import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
+import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues } from "./nutrition.js";
+import { buildDayFoodRecord, writeDayFoodBatch } from "./dayFoodStorage.js";
 
 let successMessageTimeout = null;
 let googleHealthControlsInitialized = false;
@@ -805,8 +806,7 @@ function updateDayProductReferences(day, product) {
         return [entryId, { ...entry, items, ...totals }];
     }));
     if (!changed) return day;
-    const totals = dayNutritionFields(getManualDayNutrition(day), Object.values(foodEntries));
-    return { ...day, foodEntries, ...totals, verschil: totals.kcalIn - customProductNumber(day.totaalVerbruik) };
+    return buildDayFoodRecord(day, day.datum, foodEntries);
 }
 
 function setCustomProductManagerStatus(message, isError = false) {
@@ -892,20 +892,19 @@ function renderCustomProductList() {
 }
 
 function recalculateEditedProductReferences(product) {
-    const writes = {};
+    const relatedWrites = {};
+    const updatedDays = [];
     const recipes = (state.recipeData || []).map(recipe => {
         const updated = updateRecipeProductReferences(recipe, product);
-        if (updated !== recipe) writes[`recepten/${state.currentUser.uid}/${recipe.id}`] = updated;
+        if (updated !== recipe) relatedWrites[`recepten/${state.currentUser.uid}/${recipe.id}`] = updated;
         return updated;
     });
     const days = (state.dagDataFirebase || []).map(day => {
         const updated = updateDayProductReferences(day, product);
-        if (updated !== day) writes[`dagData/${state.currentUser.uid}/${day.datum}`] = updated;
+        if (updated !== day) updatedDays.push(updated);
         return updated;
     });
-    state.recipeData = recipes;
-    state.dagDataFirebase = days;
-    return writes;
+    return { relatedWrites, updatedDays, recipes, days };
 }
 
 export function initializeCustomProductManager() {
@@ -935,9 +934,14 @@ export function initializeCustomProductManager() {
         const product = { ...(previous || {}), id: id || push(ref(db, `eigenVoedingsmiddelen/${userId}`)).key, name, source: "Eigen invoer", basisUnit, basisAmount: 100, ...values, ...(previous?.createdAt ? {} : { createdAt: Date.now() }), updatedAt: Date.now() };
         const button = document.getElementById("customProductSave"); button.disabled = true;
         try {
-            const writes = id ? recalculateEditedProductReferences(product) : {};
-            writes[`eigenVoedingsmiddelen/${userId}/${product.id}`] = product;
-            await update(ref(db), writes);
+            const referenceChanges = id
+                ? recalculateEditedProductReferences(product)
+                : { relatedWrites: {}, updatedDays: [], recipes: state.recipeData || [], days: state.dagDataFirebase || [] };
+            const { relatedWrites, updatedDays, recipes, days } = referenceChanges;
+            relatedWrites[`eigenVoedingsmiddelen/${userId}/${product.id}`] = product;
+            await writeDayFoodBatch(userId, updatedDays, [], relatedWrites);
+            state.recipeData = recipes;
+            state.dagDataFirebase = days;
             const index = (state.customFoods || []).findIndex(item => item.id === product.id);
             state.customFoods = index < 0 ? [...(state.customFoods || []), product] : state.customFoods.map(item => item.id === product.id ? product : item);
             resetCustomProductForm();
