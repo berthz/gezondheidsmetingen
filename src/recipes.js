@@ -13,12 +13,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
+import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getManualDayNutrition, dayNutritionFields, getDayNutritionTotals } from "./nutrition.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
 const NEVO_SOURCE = "NEVO-online, RIVM, Bilthoven";
 const CACHE_DB_NAME = "gezondheidsmetingen-nevo-cache";
 const CACHE_STORE_NAME = "productlijsten";
-const MACRO_KEYS = ["kcal", "carbs", "protein", "fat"];
 let activeUnsubscribers = [];
 let selectedCategory = "alle";
 const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner" };
@@ -1102,34 +1102,6 @@ function recipeTotalMinutes(recipe) {
     return safeNumber(recipe.prepMinutes) + safeNumber(recipe.cookMinutes);
 }
 
-function recipePortionCount(recipe) {
-    return Math.max(1, safeNumber(recipe?.servings, 1));
-}
-
-function recipeNutritionPerServing(recipe) {
-    const storedPerServing = recipe?.nutritionPerServing || {};
-    const total = recipe?.nutritionTotal || {};
-    const servings = recipePortionCount(recipe);
-    return Object.fromEntries(MACRO_KEYS.map(key => [
-        key,
-        total[key] !== undefined && total[key] !== null
-            ? safeNumber(total[key]) / servings
-            : safeNumber(storedPerServing[key])
-    ]));
-}
-
-function recipeNutritionForPortions(recipe, portions) {
-    const recipeServings = recipePortionCount(recipe);
-    const total = recipe?.nutritionTotal || {};
-    const hasWholeRecipeTotals = MACRO_KEYS.some(key => total[key] !== undefined && total[key] !== null);
-    if (hasWholeRecipeTotals) {
-        const recipeMultiplier = portions / recipeServings;
-        return Object.fromEntries(MACRO_KEYS.map(key => [key, safeNumber(total[key]) * recipeMultiplier]));
-    }
-    const perServing = recipeNutritionPerServing(recipe);
-    return Object.fromEntries(MACRO_KEYS.map(key => [key, safeNumber(perServing[key]) * portions]));
-}
-
 function eatenPortionsLabel(entry) {
     const eaten = formatNumber(entry.portions, 2);
     const portionWord = entry.portions === 1 ? "portie" : "porties";
@@ -1138,18 +1110,9 @@ function eatenPortionsLabel(entry) {
     return `${eaten} ${portionWord} · ${formatNumber(safeNumber(entry.portions) / recipeServings, 2)}× recept`;
 }
 
-function ingredientNutritionValues(item) {
-    const product = item?.product;
-    if (!product || !MACRO_KEYS.every(key => product[key] !== undefined && product[key] !== null)) return null;
-    const amount = safeNumber(item.amount);
-    if (amount <= 0) return null;
-    const ratio = (amount * (item.gramsPerUnit ? safeNumber(item.gramsPerUnit) : 1)) / safeNumber(product.basisAmount, 100);
-    return Object.fromEntries(MACRO_KEYS.map(key => [key, safeNumber(product[key]) * ratio]));
-}
-
 export function findFoodProductMatches(query) { return productSearchList(query); }
 export function convertFoodUnit(product, unit) { return estimateUnitConversion(product, unit); }
-export function calculateFoodNutrition(item) { return ingredientNutritionValues(item); }
+export { calculateFoodNutrition };
 
 function createIngredientNutritionChips(values, className = "") {
     const chips = textElement("div", "", `ingredient-nutrition-chips ${className}`.trim());
@@ -1331,7 +1294,7 @@ function renderRecipeDetail() {
         const line = document.createElement("li");
         const product = item.product || {};
         line.append(textElement("span", product.name || "Onbekend product", "recipe-ingredient-name"));
-        line.append(createIngredientNutritionChips(ingredientNutritionValues(item)));
+        line.append(createIngredientNutritionChips(calculateFoodNutrition(item)));
         line.append(textElement("strong", `${formatNumber(item.amount, 1)} ${item.unit || product.basisUnit || "g"}`));
         ingredientList.append(line);
     });
@@ -1401,7 +1364,7 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const recipeMultiplier = portions / recipeServings;
     const recipeItems = (recipe.ingredients || []).map(ingredient => {
         const item = { ...ingredient, name: ingredient.product?.name || ingredient.name || "Ingrediënt", amount: safeNumber(ingredient.amount) * recipeMultiplier };
-        const nutrition = ingredientNutritionValues(item);
+        const nutrition = calculateFoodNutrition(item);
         return nutrition ? { ...item, ...nutrition } : null;
     }).filter(Boolean);
     const consumedNutrition = recipeNutritionForPortions(recipe, portions);
@@ -1409,13 +1372,7 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const committed = await runTransaction(dayRef, currentValue => {
         const current = currentValue && typeof currentValue === "object" ? currentValue : {};
         const foodEntries = current.foodEntries && typeof current.foodEntries === "object" ? { ...current.foodEntries } : {};
-        const existingFoodKcal = Object.values(foodEntries).reduce((sum, item) => sum + safeNumber(item.kcal), 0);
-        const manualKcalIn = current.manualKcalIn !== undefined
-            ? safeNumber(current.manualKcalIn)
-            : Math.max(0, safeNumber(current.kcalIn) - existingFoodKcal);
-        const manualCarbsIn = safeNumber(current.manualCarbsIn);
-        const manualProteinIn = safeNumber(current.manualProteinIn);
-        const manualFatIn = safeNumber(current.manualFatIn);
+        const manualNutrition = getManualDayNutrition(current);
         foodEntries[entryId] = {
             id: entryId,
             source: "recipe",
@@ -1432,19 +1389,15 @@ async function addRecipeToDay(recipe, date, servingsValue) {
             addedAt: Date.now()
         };
         const allFoodEntries = Object.values(foodEntries);
-        const foodKcal = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.kcal), 0);
-        const foodCarbs = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.carbs), 0);
-        const foodProtein = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.protein), 0);
-        const foodFat = allFoodEntries.reduce((sum, item) => sum + safeNumber(item.fat), 0);
-        const kcalIn = manualKcalIn + foodKcal;
+        const totals = dayNutritionFields(manualNutrition, allFoodEntries);
         const steps = safeNumber(current.stappen);
         const sport = Boolean(current.sport);
         const behoefte = safeNumber(current.behoefte, getBehoefteVoorDatum(date));
         const kcalPerStap = safeNumber(current.kcalPerStap, settings.kcalPerStap);
         const sportKcalPerSessie = safeNumber(current.sportKcalPerSessie, settings.sportKcalPerSessie);
         const totaalVerbruik = safeNumber(current.totaalVerbruik, behoefte + steps * kcalPerStap + (sport ? sportKcalPerSessie : 0));
-        const manualMacrosComplete = manualKcalIn === 0 || current.manualMacrosComplete === true;
-        return { ...current, datum: date, manualKcalIn, manualCarbsIn, manualProteinIn, manualFatIn, manualMacrosComplete, foodEntries, kcalIn, carbsIn: manualCarbsIn + foodCarbs, proteinIn: manualProteinIn + foodProtein, fatIn: manualFatIn + foodFat, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik, verschil: kcalIn - totaalVerbruik };
+        const manualMacrosComplete = totals.manualKcalIn === 0 || current.manualMacrosComplete === true;
+        return { ...current, datum: date, ...totals, manualMacrosComplete, foodEntries, stappen: steps, sport, behoefte, kcalPerStap, sportKcalPerSessie, totaalVerbruik, verschil: totals.kcalIn - totaalVerbruik };
     }, { applyLocally: true });
     if (!committed.committed) return;
     const dateFilter = document.getElementById("recipeLogDate"); if (dateFilter) dateFilter.value = date;
@@ -1461,17 +1414,14 @@ async function removeRecipeEntry(date, entryId) {
     const dayRef = dbRef(db, `dagData/${state.currentUser.uid}/${date}`);
     const result = await runTransaction(dayRef, currentValue => {
         if (!currentValue || !currentValue.foodEntries?.[entryId]) return;
+        const manualNutrition = getManualDayNutrition(currentValue);
         const current = { ...currentValue, foodEntries: { ...currentValue.foodEntries } };
         delete current.foodEntries[entryId];
         const entries = Object.values(current.foodEntries);
-        const manualKcalIn = safeNumber(current.manualKcalIn, safeNumber(current.kcalIn) - entries.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0));
-        current.manualKcalIn = Math.max(0, manualKcalIn);
-        current.kcalIn = current.manualKcalIn + entries.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0);
-        current.carbsIn = safeNumber(current.manualCarbsIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.carbs), 0);
-        current.proteinIn = safeNumber(current.manualProteinIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.protein), 0);
-        current.fatIn = safeNumber(current.manualFatIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.fat), 0);
+        const totals = dayNutritionFields(manualNutrition, entries);
+        Object.assign(current, totals);
         current.manualMacrosComplete = current.manualKcalIn === 0 || current.manualMacrosComplete === true;
-        current.verschil = current.kcalIn - safeNumber(current.totaalVerbruik);
+        current.verschil = totals.kcalIn - safeNumber(current.totaalVerbruik);
         return current;
     }, { applyLocally: true });
     if (result.committed) {
@@ -1509,24 +1459,20 @@ function updateRecipeDaySummary() {
     const date = document.getElementById("recipeLogDate")?.value || todayString();
     const day = (state.dagDataFirebase || []).find(item => item.datum === date);
     const recipeEntriesForDay = Object.values(day?.foodEntries || {}).filter(item => item.source === "recipe");
-    const recipeKcalForDay = recipeEntriesForDay.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0);
-    const manual = safeNumber(day?.manualKcalIn, Math.max(0, safeNumber(day?.kcalIn) - recipeKcalForDay));
-    const entries = recipeEntriesForDay;
-    const recipeKcal = entries.reduce((sum, entry) => sum + safeNumber(entry.kcal), 0);
-    const total = manual + recipeKcal;
-    const macroTotals = {
-        carbs: safeNumber(day?.manualCarbsIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.carbs), 0),
-        protein: safeNumber(day?.manualProteinIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.protein), 0),
-        fat: safeNumber(day?.manualFatIn) + entries.reduce((sum, entry) => sum + safeNumber(entry.fat), 0)
-    };
+    const nutritionTotals = getDayNutritionTotals(day || {});
+    const manual = nutritionTotals.manual.kcal;
+    const registeredFood = nutritionTotals.registered.kcal;
+    const total = nutritionTotals.total.kcal;
+    const macroTotals = nutritionTotals.total;
+    const allFoodEntries = Object.values(day?.foodEntries || {});
     const macroFormat = value => formatNumber(value, 1);
     const macrosComplete = (manual === 0 || day?.manualMacrosComplete === true)
-        && entries.every(entry => ["carbs", "protein", "fat"].every(key => entry[key] !== undefined && entry[key] !== null));
+        && allFoodEntries.every(entry => ["carbs", "protein", "fat"].every(key => entry[key] !== undefined && entry[key] !== null));
     const card = document.querySelector(".recipe-day-log-card");
     if (!card) return;
     let summary = card.querySelector(".recipe-day-total");
     if (!summary) { summary = textElement("p", "", "recipe-day-total"); card.append(summary); }
-    summary.textContent = `${formatNumber(manual)} kcal handmatig + ${formatNumber(recipeKcal)} kcal uit ${entries.length} ${entries.length === 1 ? "receptregistratie" : "receptregistraties"} = ${formatNumber(total)} kcal totaal · ${macrosComplete ? "totaal" : "bekend deel"} ${macroFormat(macroTotals.carbs)} g KH / ${macroFormat(macroTotals.protein)} g eiwit / ${macroFormat(macroTotals.fat)} g vet`;
+    summary.textContent = `${formatNumber(manual)} kcal handmatig + ${formatNumber(registeredFood)} kcal uit ${allFoodEntries.length} ${allFoodEntries.length === 1 ? "voedingsregistratie" : "voedingsregistraties"} = ${formatNumber(total)} kcal totaal · ${macrosComplete ? "totaal" : "bekend deel"} ${macroFormat(macroTotals.carbs)} g KH / ${macroFormat(macroTotals.protein)} g eiwit / ${macroFormat(macroTotals.fat)} g vet`;
 }
 
 function showToast(message) {
@@ -1547,17 +1493,16 @@ function renderMacroPreview() {
         const amount = safeNumber(row.querySelector(".ingredient-amount")?.value);
         const unit = row.querySelector(".ingredient-unit-select")?.value || product?.basisUnit || "g";
         const conversion = unit === product?.basisUnit ? 1 : safeNumber(row.querySelector(".ingredient-conversion")?.value);
-        const basisAmount = safeNumber(product?.basisAmount, 100);
-        return { product, amount, ratio: basisAmount ? (amount * conversion) / basisAmount : 0 };
+        return { product, amount, gramsPerUnit: conversion };
     });
     rows.forEach((row, index) => {
         const entry = ingredients[index];
         const preview = row.querySelector(".ingredient-nutrition-chips");
-        if (preview) preview.replaceWith(createIngredientNutritionChips(entry.product && entry.amount > 0 ? Object.fromEntries(MACRO_KEYS.map(key => [key, safeNumber(entry.product[key]) * entry.ratio])) : null, "ingredient-nutrition-editor"));
+        if (preview) preview.replaceWith(createIngredientNutritionChips(calculateFoodNutrition(entry), "ingredient-nutrition-editor"));
     });
-    const completeIngredients = ingredients.filter(item => item.product && item.amount > 0);
-    const totals = Object.fromEntries(MACRO_KEYS.map(key => [key, completeIngredients.reduce((sum, item) => sum + safeNumber(item.product[key]) * item.ratio, 0)]));
+    const completeIngredients = ingredients.filter(item => calculateFoodNutrition(item));
     const servings = Math.max(1, safeNumber(document.getElementById("recipeServings")?.value, 1));
+    const totals = calculateRecipeNutritionCore(completeIngredients, servings).total;
     const title = textElement("strong", "Voedingswaarden per portie");
     const values = textElement("div", "", "recipe-macro-inline");
     [["kcal", "kcal", 0], ["carbs", "g koolhydraten", 1], ["protein", "g eiwitten", 1], ["fat", "g vetten", 1]].forEach(([key, suffix, digits]) => values.append(textElement("span", `${formatNumber(totals[key] / servings, digits)} ${suffix}`)));
@@ -1942,15 +1887,6 @@ function selectedIngredientData() {
     }).filter(Boolean);
 }
 
-function calculateRecipeNutrition(ingredients, servings) {
-    const total = Object.fromEntries(MACRO_KEYS.map(key => [key, 0]));
-    ingredients.forEach(item => {
-        const ratio = (item.amount * (item.gramsPerUnit || 1)) / safeNumber(item.product.basisAmount, 100);
-        MACRO_KEYS.forEach(key => { total[key] += safeNumber(item.product[key]) * ratio; });
-    });
-    return { total, perServing: Object.fromEntries(MACRO_KEYS.map(key => [key, total[key] / servings])) };
-}
-
 function compressImage(file) {
     return new Promise((resolve, reject) => {
         const image = new Image();
@@ -1999,7 +1935,7 @@ async function saveRecipe(event) {
     if (!ingredients.length) return setRecipeStatus("Voeg minimaal één product met een hoeveelheid toe.", true);
     if (ingredients.some(item => MACRO_KEYS.some(key => item.product[key] === null || item.product[key] === undefined))) return setRecipeStatus("Een product mist voedingswaarden. Controleer het product voordat je opslaat.", true);
     const recipeId = document.getElementById("recipeId").value || push(dbRef(db, `recepten/${state.currentUser.uid}`)).key;
-    const macroValues = calculateRecipeNutrition(ingredients, servings);
+    const macroValues = calculateRecipeNutritionCore(ingredients, servings);
     const keepImages = editorExistingImages.filter(image => !editorRemovedImages.includes(image.path || image.url));
     const uploadedImages = [];
     const files = [

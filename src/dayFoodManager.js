@@ -5,9 +5,9 @@ import { getCustomProductReferences, removeUnusedCustomProduct } from "./setting
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
+import { NUTRITION_KEYS as keys, sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
 import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
-const keys = ["kcal", "carbs", "protein", "fat"];
 const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
 const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value) || 0);
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -56,7 +56,7 @@ function updateItemNutrition(item) {
 }
 
 function entryTotals(items) {
-    return Object.fromEntries(keys.map(key => [key, items.reduce((sum, item) => sum + n(item[key]), 0)]));
+    return sumNutritionValues(items);
 }
 
 function dailyDate() { return document.getElementById("doelDatum")?.value || ""; }
@@ -71,22 +71,8 @@ async function commitEntries(date, transform) {
         const next = transform({ ...previous });
         if (next === null) return;
         const entries = Object.values(next);
-        const sums = entryTotals(entries);
-        const previousSums = entryTotals(Object.values(previous));
-        const manualKcal = current.manualKcalIn !== undefined
-            ? n(current.manualKcalIn)
-            : Math.max(0, n(current.kcalIn) - previousSums.kcal);
-        const manualCarbs = current.manualCarbsIn !== undefined
-            ? n(current.manualCarbsIn)
-            : Math.max(0, n(current.carbsIn) - previousSums.carbs);
-        const manualProtein = current.manualProteinIn !== undefined
-            ? n(current.manualProteinIn)
-            : Math.max(0, n(current.proteinIn) - previousSums.protein);
-        const manualFat = current.manualFatIn !== undefined
-            ? n(current.manualFatIn)
-            : Math.max(0, n(current.fatIn) - previousSums.fat);
-        const kcalIn = manualKcal + sums.kcal;
-        return { ...current, datum: date, foodEntries: next, manualKcalIn: manualKcal, manualCarbsIn: manualCarbs, manualProteinIn: manualProtein, manualFatIn: manualFat, kcalIn, carbsIn: manualCarbs + sums.carbs, proteinIn: manualProtein + sums.protein, fatIn: manualFat + sums.fat, verschil: kcalIn - n(current.totaalVerbruik) };
+        const totals = dayNutritionFields(getManualDayNutrition(current), entries);
+        return { ...current, datum: date, foodEntries: next, ...totals, verschil: totals.kcalIn - n(current.totaalVerbruik) };
     }, { applyLocally: true });
     if (!result.committed) throw new Error("De voedingslijst kon niet worden opgeslagen.");
     loadDagFormulier(date);

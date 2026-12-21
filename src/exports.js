@@ -5,6 +5,7 @@ import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { getDagData } from "./daily.js";
 import { getCalorieSettings } from "./settings.js";
 import { meldOpslagfout } from "./errors.js";
+import { getDayNutritionTotals, dayNutritionFields, sumNutritionValues } from "./nutrition.js";
 import { ref, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 const pdfColors = {
@@ -383,7 +384,7 @@ window.exportPDF = async function(){
                 datasets: [
                     {
                         label: "Kcal ingenomen",
-                        data: values.map(day => day ? Number(day.kcalIn) : null),
+                        data: values.map(day => day ? getDayNutritionTotals(day).total.kcal : null),
                         backgroundColor: "rgba(40, 103, 199, 0.78)",
                         borderRadius: 5,
                         maxBarThickness: 54
@@ -484,26 +485,29 @@ window.exportExcel = function(){
     XLSX.utils.book_append_sheet(wb, ws1, "Metingen");
 
     // 📊 Sheet 2: Dagdata
-    let dagFormatted = dagData.map(d => ({
-    datum: d.datum,
-    kcalIn: d.kcalIn,
-    kcalHandmatig: d.manualKcalIn ?? d.kcalIn,
-    koolhydratenIn: d.carbsIn,
-    eiwittenIn: d.proteinIn,
-    vettenIn: d.fatIn,
-    koolhydratenHandmatig: d.manualCarbsIn,
-    eiwittenHandmatig: d.manualProteinIn,
-    vettenHandmatig: d.manualFatIn,
-    koolhydratenHandmatigIngevuld: d.manualCarbsEntered,
-    eiwittenHandmatigIngevuld: d.manualProteinEntered,
-    vettenHandmatigIngevuld: d.manualFatEntered,
-    macrosHandmatigCompleet: d.manualMacrosComplete,
-    receptRegistraties: JSON.stringify(d.foodEntries || {}),
-    stappen: d.stappen,
-    sport: d.sport,
-    kcalPerStap: d.kcalPerStap,
-    sportKcalPerSessie: d.sportKcalPerSessie
-	}));
+	let dagFormatted = dagData.map(d => {
+        const totals = getDayNutritionTotals(d);
+        return {
+	        datum: d.datum,
+	        kcalIn: totals.total.kcal,
+	        kcalHandmatig: totals.manual.kcal,
+	        koolhydratenIn: totals.total.carbs,
+	        eiwittenIn: totals.total.protein,
+	        vettenIn: totals.total.fat,
+	        koolhydratenHandmatig: totals.manual.carbs,
+	        eiwittenHandmatig: totals.manual.protein,
+	        vettenHandmatig: totals.manual.fat,
+	        koolhydratenHandmatigIngevuld: d.manualCarbsEntered,
+	        eiwittenHandmatigIngevuld: d.manualProteinEntered,
+	        vettenHandmatigIngevuld: d.manualFatEntered,
+	        macrosHandmatigCompleet: d.manualMacrosComplete,
+	        receptRegistraties: JSON.stringify(d.foodEntries || {}),
+	        stappen: d.stappen,
+	        sport: d.sport,
+	        kcalPerStap: d.kcalPerStap,
+	        sportKcalPerSessie: d.sportKcalPerSessie
+	        };
+	});
 
 	let ws2 = XLSX.utils.json_to_sheet(dagFormatted);
     XLSX.utils.book_append_sheet(wb, ws2, "Dagdata");
@@ -565,7 +569,7 @@ window.importExcel = async function(file){
                         throw new Error(`De receptregistraties van ${entry.datum} bevatten ongeldige JSON.`);
                     }
                 }
-                const recipeKcal = Object.values(foodEntries).reduce((sum, item) => sum + (Number(item.kcal) || 0), 0);
+                const recipeKcal = sumNutritionValues(Object.values(foodEntries)).kcal;
                 const hasManualKcal = entry.kcalHandmatig !== undefined && entry.kcalHandmatig !== null && entry.kcalHandmatig !== "";
                 const manualKcalIn = hasManualKcal
                     ? Number(entry.kcalHandmatig) || 0
@@ -594,10 +598,7 @@ window.importExcel = async function(file){
                 entry.manualFatEntered = importedFlag(entry.vettenHandmatigIngevuld, bestaand?.manualFatEntered);
                 entry.manualMacrosComplete = manualMacrosComplete;
                 entry.foodEntries = foodEntries;
-                entry.kcalIn = manualKcalIn + recipeKcal;
-                entry.carbsIn = manualCarbsIn + recipes.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
-                entry.proteinIn = manualProteinIn + recipes.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
-                entry.fatIn = manualFatIn + recipes.reduce((sum, item) => sum + (Number(item.fat) || 0), 0);
+                Object.assign(entry, dayNutritionFields({ kcal: manualKcalIn, carbs: manualCarbsIn, protein: manualProteinIn, fat: manualFatIn }, recipes));
                 delete entry.kcalHandmatig;
                 delete entry.koolhydratenIn;
                 delete entry.eiwittenIn;

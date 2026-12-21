@@ -5,6 +5,7 @@ import { formatDatum } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, get, set, push, remove, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
 
 let successMessageTimeout = null;
 let googleHealthControlsInitialized = false;
@@ -709,7 +710,6 @@ export function updateInstellingenUI(){
 
 const customProductNameKey = value => String(value || "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 const customProductNumber = value => Number.isFinite(Number(value)) ? Number(value) : 0;
-const customProductMacros = ["kcal", "carbs", "protein", "fat"];
 
 function productLinkMatches(reference, product) {
     const snapshot = reference?.product || reference;
@@ -784,15 +784,8 @@ function updateRecipeProductReferences(recipe, product) {
         return { ...ingredient, product: productSnapshot(product, ingredient.product || {}) };
     });
     if (!changed) return recipe;
-    const total = Object.fromEntries(customProductMacros.map(key => [key, 0]));
-    ingredients.forEach(ingredient => {
-        const snapshot = ingredient.product;
-        if (!snapshot) return;
-        const ratio = customProductNumber(ingredient.amount) * (customProductNumber(ingredient.gramsPerUnit) || 1) / (customProductNumber(snapshot.basisAmount) || 100);
-        customProductMacros.forEach(key => { total[key] += customProductNumber(snapshot[key]) * ratio; });
-    });
-    const servings = Math.max(1, Math.round(customProductNumber(recipe.servings) || 1));
-    return { ...recipe, ingredients, nutritionTotal: total, nutritionPerServing: Object.fromEntries(customProductMacros.map(key => [key, total[key] / servings])), updatedAt: Date.now() };
+    const nutrition = calculateRecipeNutrition(ingredients, getRecipePortionCount(recipe));
+    return { ...recipe, ingredients, nutritionTotal: nutrition.total, nutritionPerServing: nutrition.perServing, updatedAt: Date.now() };
 }
 
 function updateDayProductReferences(day, product) {
@@ -804,23 +797,16 @@ function updateDayProductReferences(day, product) {
             if (!productLinkMatches(item, product)) return item;
             changed = true; entryChanged = true;
             const snapshot = productSnapshot(product, item.product || {});
-            const ratio = customProductNumber(item.amount) * (customProductNumber(item.gramsPerUnit) || 1) / (customProductNumber(snapshot.basisAmount) || 100);
-            const values = Object.fromEntries(customProductMacros.map(key => [key, customProductNumber(snapshot[key]) * ratio]));
+            const values = calculateFoodNutrition({ ...item, product: snapshot }) || {};
             return { ...item, name: product.name, product: snapshot, ...values };
         });
         if (!entryChanged) return [entryId, entry];
-        const totals = Object.fromEntries(customProductMacros.map(key => [key, items.reduce((sum, item) => sum + customProductNumber(item[key]), 0)]));
+        const totals = sumNutritionValues(items);
         return [entryId, { ...entry, items, ...totals }];
     }));
     if (!changed) return day;
-    const totals = Object.fromEntries(customProductMacros.map(key => [key, Object.values(foodEntries).reduce((sum, entry) => sum + customProductNumber(entry[key]), 0)]));
-    const previousFood = Object.fromEntries(customProductMacros.map(key => [key, Object.values(previousEntries).reduce((sum, entry) => sum + customProductNumber(entry[key]), 0)]));
-    const manualKcal = day.manualKcalIn !== undefined ? customProductNumber(day.manualKcalIn) : Math.max(0, customProductNumber(day.kcalIn) - previousFood.kcal);
-    const manualCarbs = day.manualCarbsIn !== undefined ? customProductNumber(day.manualCarbsIn) : Math.max(0, customProductNumber(day.carbsIn) - previousFood.carbs);
-    const manualProtein = day.manualProteinIn !== undefined ? customProductNumber(day.manualProteinIn) : Math.max(0, customProductNumber(day.proteinIn) - previousFood.protein);
-    const manualFat = day.manualFatIn !== undefined ? customProductNumber(day.manualFatIn) : Math.max(0, customProductNumber(day.fatIn) - previousFood.fat);
-    const kcalIn = manualKcal + totals.kcal;
-    return { ...day, foodEntries, manualKcalIn: manualKcal, manualCarbsIn: manualCarbs, manualProteinIn: manualProtein, manualFatIn: manualFat, kcalIn, carbsIn: manualCarbs + totals.carbs, proteinIn: manualProtein + totals.protein, fatIn: manualFat + totals.fat, verschil: kcalIn - customProductNumber(day.totaalVerbruik) };
+    const totals = dayNutritionFields(getManualDayNutrition(day), Object.values(foodEntries));
+    return { ...day, foodEntries, ...totals, verschil: totals.kcalIn - customProductNumber(day.totaalVerbruik) };
 }
 
 function setCustomProductManagerStatus(message, isError = false) {

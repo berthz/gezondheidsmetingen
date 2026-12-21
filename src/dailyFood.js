@@ -5,6 +5,7 @@ import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from 
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
+import { sumNutritionValues, getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
 import { ref, push, set, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
@@ -323,7 +324,7 @@ function renderDraft() {
         row.append(name, select, amount, unit, remove); row.append(note, result); rows.append(row); refresh();
     });
     const total = document.createElement("p"); total.className = "daily-food-total";
-    const calculate = () => draftItems.reduce((sum, item) => { const values = nutritionFor(item); if (values) Object.keys(sum).forEach(key => sum[key] += values[key]); return sum; }, { kcal: 0, carbs: 0, protein: 0, fat: 0 });
+    const calculate = () => sumNutritionValues(draftItems.map(nutritionFor).filter(Boolean));
     const values = calculate(); total.textContent = `Totaal: ${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g koolhydraten · ${fmt(values.protein)} g eiwitten · ${fmt(values.fat)} g vetten`;
     const add = document.createElement("button"); add.type = "button"; add.className = "primary"; add.textContent = "Geselecteerde invoer toevoegen aan dag";
     add.disabled = !draftItems.length || draftItems.some(item => !nutritionFor(item));
@@ -352,7 +353,7 @@ async function saveDraft(button, { source = "spoken", title = "Ingesproken eten"
                 : {};
         return { name: item.product.name, product: { id: item.product.id || "", code: item.product.code || "", name: item.product.name, source: item.product.source || (item.product.custom ? "Eigen invoer" : "NEVO"), basisUnit: item.product.basisUnit || "g", basisAmount: number(item.product.basisAmount) || 100, kcal: number(item.product.kcal), carbs: number(item.product.carbs), protein: number(item.product.protein), fat: number(item.product.fat), ...(item.product.nutritionSource ? { nutritionSource: item.product.nutritionSource, nutritionConfidence: item.product.nutritionConfidence || "low", nutritionNote: item.product.nutritionNote || "" } : {}), ...(item.product.onlineProposal ? { onlineProposal: item.product.onlineProposal } : {}) }, amount: number(item.amount), unit: item.unit, gramsPerUnit: conversion?.value || 1, kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat), productSource: item.product.source || (item.product.custom ? "eigen" : "NEVO"), ...(item.estimateSource ? { amountSource: item.estimateSource, amountConfidence: item.confidence || "low", note: item.note || "" } : {}), ...(item.product.nutritionSource ? { nutritionSource: item.product.nutritionSource, nutritionConfidence: item.product.nutritionConfidence || "low", nutritionNote: item.product.nutritionNote || "" } : {}), ...(item.onlineProposal ? { nutritionSource: item.onlineProposal.sourceName, nutritionSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true } : {}), ...onlineDetails };
     });
-    const totals = entryItems.reduce((sum, item) => { ["kcal", "carbs", "protein", "fat"].forEach(key => sum[key] += item[key]); return sum; }, { kcal: 0, carbs: 0, protein: 0, fat: 0 });
+    const totals = sumNutritionValues(entryItems);
     button.disabled = true;
     const dayRef = ref(db, `dagData/${state.currentUser.uid}/${date}`);
     const pushed = push(ref(db, `dagData/${state.currentUser.uid}/${date}/foodEntries`));
@@ -360,14 +361,11 @@ async function saveDraft(button, { source = "spoken", title = "Ingesproken eten"
         const result = await runTransaction(dayRef, currentValue => {
             const current = currentValue && typeof currentValue === "object" ? currentValue : {};
             const entries = { ...(current.foodEntries || {}) };
-            const existingFoodKcal = Object.values(entries).reduce((sum, entry) => sum + number(entry.kcal), 0);
             entries[pushed.key] = { id: pushed.key, source, title, items: entryItems, ...totals, addedAt: Date.now() };
             const all = Object.values(entries);
-            const manualKcal = current.manualKcalIn !== undefined ? number(current.manualKcalIn) : Math.max(0, number(current.kcalIn) - existingFoodKcal);
-            const manualCarbs = number(current.manualCarbsIn), manualProtein = number(current.manualProteinIn), manualFat = number(current.manualFatIn);
-            const kcalIn = manualKcal + all.reduce((sum, entry) => sum + number(entry.kcal), 0);
+            const dayTotals = dayNutritionFields(getManualDayNutrition(current), all);
             const totalBurned = number(current.totaalVerbruik);
-            return { ...current, datum: date, foodEntries: entries, kcalIn, carbsIn: manualCarbs + all.reduce((sum, entry) => sum + number(entry.carbs), 0), proteinIn: manualProtein + all.reduce((sum, entry) => sum + number(entry.protein), 0), fatIn: manualFat + all.reduce((sum, entry) => sum + number(entry.fat), 0), verschil: kcalIn - totalBurned };
+            return { ...current, datum: date, foodEntries: entries, ...dayTotals, verschil: dayTotals.kcalIn - totalBurned };
         }, { applyLocally: true });
         if (!result.committed) throw new Error("De invoer kon niet aan deze dag worden toegevoegd.");
         draftItems = []; document.getElementById("dailyFoodDraft").hidden = true; document.getElementById("dailyFoodTranscript").value = "";
