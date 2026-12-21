@@ -6,7 +6,7 @@ import { initializeUI } from "./ui.js";
 import { syncOfflineData, toonLijst, toonTabel } from "./measurements.js";
 import { tekenGrafiek, tekenCombi, wisMetingGrafiek } from "./charts.js";
 import { updateDoelUI, toonDagTabel, updateInzichten, loadDagFormulier, updateDailyKcalSummary } from "./daily.js";
-import { updateInstellingenUI, updateGoogleHealthConnectionUI, initializeFoodProfileControls, updateFoodProfileUI } from "./settings.js";
+import { updateInstellingenUI, updateGoogleHealthConnectionUI, initializeFoodProfileControls, initializeCustomProductManager, updateFoodProfileUI } from "./settings.js";
 import { updateDashboard, wisDashboard } from "./dashboard.js";
 import { initializeRecipesUI, startRecipeData, stopRecipeData, updateRecipeTasteUI } from "./recipes.js";
 import { initializeDailyFoodUI } from "./dailyFood.js";
@@ -108,6 +108,7 @@ onAuthStateChanged(auth, (user) => {
             if (state.currentUser?.uid !== user.uid) return;
             let data = snapshot.val();
             state.dagDataFirebase = data ? Object.values(data) : [];
+            window.dispatchEvent(new Event("productverwijzingen-bijgewerkt"));
             toonDagTabel();
             updateDoelUI();
             updateDashboard();
@@ -229,6 +230,7 @@ window.addEventListener("load", () => {
     initializeUI();
     initializeRecipesUI();
     initializeFoodProfileControls();
+    initializeCustomProductManager();
     initializeDailyFoodUI();
     initializeDayFoodManager();
 }, { once: true });

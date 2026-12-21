@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { db, storage, functions } from "./firebase.js";
 import { getBehoefteVoorDatum } from "./measurements.js";
-import { getCalorieSettings } from "./settings.js";
+import { getCalorieSettings, getCustomProductReferences, removeUnusedCustomProduct } from "./settings.js";
 import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
@@ -497,6 +497,7 @@ export function startRecipeData(userId) {
         if (selectedCategory !== "alle" && !Object.hasOwn(recipeCategories, selectedCategory)) selectedCategory = "alle";
         state.recipeData = Object.entries(values).filter(([id, value]) => id !== "_categories" && value && typeof value === "object").map(([id, value]) => ({ ...value, id }));
         state.recipeData.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "nl"));
+        window.dispatchEvent(new Event("productverwijzingen-bijgewerkt"));
         if (!state.recipeData.some(recipe => recipe.id === selectedRecipeId)) selectedRecipeId = state.recipeData[0]?.id || "";
         renderRecipeCategoryFilters();
         renderRecipeCategorySelect();
@@ -899,10 +900,17 @@ function matchDraftIngredientToProduct(name) {
 }
 
 function productSearchList(query) {
-    const source = [...(state.nevoProducts || []), ...(state.customFoods || [])];
+    const allProducts = [...(state.nevoProducts || []), ...(state.customFoods || [])];
     const normalizeSearch = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
     const term = normalizeSearch(query);
     if (!term) return [];
+    const seenProducts = new Set();
+    const source = allProducts.filter(product => {
+        const key = `${normalizeSearch(product.name)}|${product.basisUnit || "g"}`;
+        if (seenProducts.has(key)) return false;
+        seenProducts.add(key);
+        return true;
+    });
     const tokens = term.split(" ").map(token => token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token);
     const namedProducts = source.map(product => ({ product, name: normalizeSearch(product.name) }));
 
@@ -1725,7 +1733,17 @@ function addIngredientRow(initial = null) {
             const meta = textElement("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : product.nutritionSource === "AI-foto-inschatting" ? "Eigen product · AI-foto-inschatting" : "Eigen product"} · ${formatNumber(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`);
             option.append(name, meta);
             option.addEventListener("click", () => row._selectProduct(product, unitWasExplicitlyChosen));
-            results.append(option);
+            if (product.source === "NEVO") { results.append(option); return; }
+            const resultRow = document.createElement("div"); resultRow.className = "ingredient-search-option-row";
+            resultRow.append(option);
+            const references = getCustomProductReferences(product);
+            const remove = makeButton("Verwijderen", "trash-2", "ingredient-search-delete", async () => {
+                try { await removeUnusedCustomProduct(product); search.dispatchEvent(new Event("input")); }
+                catch (error) { window.alert(error.message || "Product verwijderen is mislukt."); }
+            });
+            remove.disabled = references.length > 0;
+            remove.title = references.length ? `In gebruik: ${references.join(" · ")}` : "Eigen product verwijderen";
+            resultRow.append(remove); results.append(resultRow);
         });
         const addOwnProduct = makeButton("Product staat er niet tussen? Eigen product aanmaken", "plus", "secondary", () => openCustomFoodForRow(row));
         addOwnProduct.classList.add("ingredient-custom-product-option");
@@ -2051,8 +2069,21 @@ async function saveCustomFood() {
     const protein = document.getElementById("customFoodProtein").value;
     const fat = document.getElementById("customFoodFat").value;
     if (!name || [kcal, carbs, protein, fat].some(value => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0)) return alert("Vul de productnaam en alle niet-negatieve voedingswaarden per 100 g of 100 ml in.");
+    const basisUnit = document.getElementById("customFoodBasis").value;
+    const normalizeName = value => normalizeText(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+    const duplicate = (state.customFoods || []).find(product => normalizeName(product.name) === normalizeName(name) && (product.basisUnit || "g") === basisUnit);
+    if (duplicate) {
+        if (pendingCustomFoodRow?.isConnected) {
+            pendingCustomFoodRow._selectProduct(duplicate, true);
+            pendingCustomFoodRow = null;
+            document.querySelector(".custom-product-details").open = false;
+        }
+        ["customFoodName", "customFoodKcal", "customFoodCarbs", "customFoodProtein", "customFoodFat"].forEach(field => { document.getElementById(field).value = ""; });
+        showToast(`${name} staat al in je eigen producten; het bestaande product is gekoppeld.`);
+        return;
+    }
     const id = push(dbRef(db, `eigenVoedingsmiddelen/${state.currentUser.uid}`)).key;
-    const product = { id, name, source: "Eigen invoer", basisUnit: document.getElementById("customFoodBasis").value, basisAmount: 100, kcal: Number(kcal), carbs: Number(carbs), protein: Number(protein), fat: Number(fat), createdAt: Date.now() };
+    const product = { id, name, source: "Eigen invoer", basisUnit, basisAmount: 100, kcal: Number(kcal), carbs: Number(carbs), protein: Number(protein), fat: Number(fat), createdAt: Date.now() };
     try {
         await set(dbRef(db, `eigenVoedingsmiddelen/${state.currentUser.uid}/${id}`), product);
         ["customFoodName", "customFoodKcal", "customFoodCarbs", "customFoodProtein", "customFoodFat"].forEach(field => { document.getElementById(field).value = ""; });

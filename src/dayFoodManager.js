@@ -1,6 +1,7 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
+import { getCustomProductReferences, removeUnusedCustomProduct } from "./settings.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
@@ -117,9 +118,22 @@ function createSearchPicker(input, results, initialProduct, onSelect, placeholde
         results.append(node("p", `${matches.length} ${matches.length === 1 ? "resultaat" : "resultaten"}${matches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count"));
         matches.forEach(product => {
             const option = node("button", "", "ingredient-search-option"); option.type = "button";
+            const ownProduct = product.source !== "NEVO";
+            const references = ownProduct ? getCustomProductReferences(product) : [];
             option.append(node("strong", product.name), node("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : product.nutritionSource === "AI-foto-inschatting" ? "Eigen product · AI-foto-inschatting" : "Eigen product"} · ${fmt(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`));
             option.addEventListener("click", () => { input.value = product.name; results.hidden = true; onSelect(product); });
-            results.append(option);
+            if (!ownProduct) { results.append(option); return; }
+            const row = node("div", "", "ingredient-search-option-row");
+            row.append(option);
+            const remove = node("button", "Verwijderen", "ingredient-search-delete"); remove.type = "button";
+            remove.disabled = references.length > 0;
+            remove.title = references.length ? `In gebruik: ${references.join(" · ")}` : "Eigen product verwijderen";
+            remove.addEventListener("click", async event => {
+                event.stopPropagation();
+                try { await removeUnusedCustomProduct(product); show(); }
+                catch (error) { window.alert(error.message || "Product verwijderen is mislukt."); }
+            });
+            row.append(remove); results.append(row);
         });
         results.hidden = false;
         const bounds = results.getBoundingClientRect();
@@ -316,7 +330,7 @@ function renderEntryItem(entryId, entry, item, itemIndex) {
         entry.items.splice(itemIndex, 1);
         if (!entry.items.length) delete editingEntries[entryId];
         else Object.assign(entry, entryTotals(entry.items));
-        setDirty(); renderDailyFoodEditor(editorDate, false);
+        setDirty(); renderDailyFoodEditor(editorDate, true, true);
     });
     row.append(searchWrap, quantity, unit, conversion, remove, nutrition);
     renderItemNutrition(row, item);
@@ -333,22 +347,24 @@ function renderItemNutrition(row, item) {
     element.textContent = `${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g KH · ${fmt(values.protein)} g eiwit · ${fmt(values.fat)} g vet${estimateNote}${nutritionNote}`;
 }
 
-function renderDailyFoodEditor(date = dailyDate(), force = false) {
+function renderDailyFoodEditor(date = dailyDate(), force = false, preserveEdits = false) {
     const container = document.getElementById("dayFoodEntries");
     if (!container) return;
     if (!force && date === editorDate && dirty) return;
     editorDate = date;
-    const day = currentDay(date);
-    const source = day?.foodEntries || {};
-    editingEntries = JSON.parse(JSON.stringify(source));
-    Object.values(editingEntries).forEach(entry => {
-        if (entry.source === "recipe" && (!Array.isArray(entry.items) || !entry.items.length)) {
-            const recoveredItems = legacyRecipeItems(entry);
-            if (recoveredItems.length) entry.items = recoveredItems;
-            else delete entry.items;
-        }
-    });
-    setDirty(false);
+    if (!preserveEdits) {
+        const day = currentDay(date);
+        const source = day?.foodEntries || {};
+        editingEntries = JSON.parse(JSON.stringify(source));
+        Object.values(editingEntries).forEach(entry => {
+            if (entry.source === "recipe" && (!Array.isArray(entry.items) || !entry.items.length)) {
+                const recoveredItems = legacyRecipeItems(entry);
+                if (recoveredItems.length) entry.items = recoveredItems;
+                else delete entry.items;
+            }
+        });
+        setDirty(false);
+    }
     container.replaceChildren();
     const recipes = document.getElementById("dayFoodRecipeSelect");
     if (recipes) {
@@ -366,7 +382,7 @@ function renderDailyFoodEditor(date = dailyDate(), force = false) {
         const sourceName = entry.source === "recipe" ? `Recept · ${entry.portions || 1} portie(s)` : entry.source === "spoken" ? "Ingesproken eten" : entry.source === "photo" ? "Maaltijdfoto · AI-schatting" : "Los product";
         text.append(node("strong", entry.title || entry.items?.[0]?.name || sourceName), node("small", sourceName));
         const removeGroup = document.createElement("button"); removeGroup.type = "button"; removeGroup.className = "secondary"; removeGroup.textContent = "Verwijder alles";
-        removeGroup.addEventListener("click", () => { delete editingEntries[entryId]; setDirty(); renderDailyFoodEditor(editorDate, false); });
+        removeGroup.addEventListener("click", () => { delete editingEntries[entryId]; setDirty(); renderDailyFoodEditor(editorDate, true, true); });
         heading.append(text, removeGroup); group.append(heading);
         (entry.items || []).forEach((item, index) => group.append(renderEntryItem(entryId, entry, item, index)));
         if (!Array.isArray(entry.items)) group.append(node("p", "De ingrediënten zijn niet opgeslagen en het oorspronkelijke recept is niet meer beschikbaar. Verwijder deze registratie of laat haar staan.", "day-food-item-nutrition"));
@@ -388,6 +404,7 @@ function renderEntryTotal(group, entry) {
 export function initializeDayFoodManager() {
     if (!document.getElementById("dayFoodManagerTitle") || document.body.dataset.dayFoodManagerBound) return;
     document.body.dataset.dayFoodManagerBound = "true";
+    initializeDailyFoodTabs();
     setupBuilder();
     setupRecipeBuilder();
     document.getElementById("doelDatum")?.addEventListener("change", event => renderDailyFoodEditor(event.target.value, true));
@@ -409,4 +426,30 @@ export function initializeDayFoodManager() {
     });
     renderDailyFoodEditor(dailyDate(), true);
     window.renderDailyFoodEditor = (date, force = false) => renderDailyFoodEditor(date || dailyDate(), force);
+}
+
+function initializeDailyFoodTabs() {
+    const tabs = [...document.querySelectorAll("[data-daily-food-tab]")];
+    const panels = [...document.querySelectorAll("[data-daily-food-panel]")];
+    if (!tabs.length || !panels.length) return;
+    const activate = key => {
+        tabs.forEach(tab => {
+            const selected = tab.dataset.dailyFoodTab === key;
+            tab.classList.toggle("is-active", selected);
+            tab.setAttribute("aria-selected", String(selected));
+            tab.tabIndex = selected ? 0 : -1;
+        });
+        panels.forEach(panel => { panel.hidden = panel.dataset.dailyFoodPanel !== key; });
+    };
+    tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => activate(tab.dataset.dailyFoodTab));
+        tab.addEventListener("keydown", event => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+            tabs[nextIndex].focus();
+            activate(tabs[nextIndex].dataset.dailyFoodTab);
+        });
+    });
+    activate(tabs.find(tab => tab.getAttribute("aria-selected") === "true")?.dataset.dailyFoodTab || tabs[0].dataset.dailyFoodTab);
 }

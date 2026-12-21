@@ -56,11 +56,18 @@ const dailyFoodSchema = {
 const mealPhotoSchema = {
     type: "object", additionalProperties: false, required: ["items", "notes"],
     properties: {
-        items: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "amountGrams", "kcal", "carbs", "protein", "fat", "confidence", "note"], properties: {
-            name: { type: "string" }, amountGrams: { type: "number" }, kcal: { type: "number" }, carbs: { type: "number" }, protein: { type: "number" }, fat: { type: "number" }, confidence: { type: "string", enum: ["high", "medium", "low"] }, note: { type: "string" }
+        items: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "amountGrams", "confidence", "note"], properties: {
+            name: { type: "string" }, amountGrams: { type: "number" }, confidence: { type: "string", enum: ["high", "medium", "low"] }, note: { type: "string" }
         } } },
         notes: { type: "array", items: { type: "string" } }
     }
+};
+
+const mealNutritionEstimateSchema = {
+    type: "object", additionalProperties: false, required: ["items"],
+    properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "kcal", "carbs", "protein", "fat", "confidence", "note"], properties: {
+        name: { type: "string" }, kcal: { type: "number" }, carbs: { type: "number" }, protein: { type: "number" }, fat: { type: "number" }, confidence: { type: "string", enum: ["high", "medium", "low"] }, note: { type: "string" }
+    } } } }
 };
 
 const onlineNutritionSchema = {
@@ -390,10 +397,10 @@ exports.analyzeMealPhoto = onCall({ region: "europe-west1", secrets: [OPENAI_API
     let response;
     try {
         response = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { "Authorization": `Bearer ${OPENAI_API_KEY.value()}`, "Content-Type": "application/json" }, body: JSON.stringify({
-            model: "gpt-5.4-mini", store: false, max_output_tokens: 4000,
+            model: "gpt-5.4", reasoning: { effort: "medium" }, store: false, max_output_tokens: 4000,
             input: [
-                { role: "developer", content: [{ type: "input_text", text: "Analyseer de foto van de maaltijd voor een Nederlandse voedingsregistratie. Geef ieder afzonderlijk herkenbaar voedingsmiddel als een apart item met een korte, herbruikbare Nederlandse productnaam. Als een gemengd gerecht niet betrouwbaar in losse ingrediënten te verdelen is, geef het gerecht dan als één samengesteld product. Schat de eetbare hoeveelheid zoals geserveerd in gram; gebruik geen standaard 100 gram als vervanging voor de gegeten hoeveelheid. Geef daarnaast de gebruikelijke voedingswaarde per 100 gram van precies dat product zoals bereid/geserveerd: kcal, koolhydraten, eiwitten en vetten. De hoeveelheid en de waarden per 100 gram zijn afzonderlijke zaken. Gebruik alleen zichtbare aanwijzingen; verzin geen verborgen ingrediënten. Als olie, saus of ingrediënten niet herkenbaar zijn, neem ze niet apart op en benoem de onzekerheid kort in note of notes. Geef confidence high, medium of low voor de hoeveelheid/productherkenning. Bij geen herkenbaar eten: lege items-lijst en leg dat uit in notes. Houd alle waarden niet-negatief en geef maximaal 20 items. Dit is een automatische schatting; geef geen advies en vraag niet om bevestiging." }] },
-                { role: "user", content: [{ type: "input_text", text: "Schat de producten en voedingswaarden van deze maaltijd." }, { type: "input_image", image_url: imageDataUrl, detail: "high" }] }
+                { role: "developer", content: [{ type: "input_text", text: "Analyseer de maaltijd voor een Nederlandse voedingsregistratie. Dit is uitsluitend herkenning van zichtbaar eten en een schatting van de werkelijk gegeten hoeveelheid; bereken of raad geen voedingswaarden. Geef elk duidelijk herkenbaar voedingsmiddel als apart item met een korte, herbruikbare Nederlandse productnaam. Beschrijf bereidingswijze alleen wanneer die zichtbaar/duidelijk is (bijvoorbeeld gekookt, gebakken, gefrituurd). Als een samengesteld gerecht niet betrouwbaar in losse producten te verdelen is, geef het als één samengesteld product. Schat de eetbare hoeveelheid zoals geserveerd in gram; schat ieder zichtbaar onderdeel apart en gebruik geen standaard 100 g als portie. Gebruik schaal en bord als grove referentie en geef een brede, realistische portieschatting; doe geen schijnprecisie. Neem geen verborgen olie, saus of ingrediënten aan. Als product of hoeveelheid onzeker is, zeg dat kort in note en verlaag confidence. Bij geen herkenbaar eten: lege items-lijst en leg dat uit in notes. Geef maximaal 20 items." }] },
+                { role: "user", content: [{ type: "input_text", text: "Herken de zichtbare maaltijdonderdelen en schat de eetbare hoeveelheid van elk onderdeel in gram." }, { type: "input_image", image_url: imageDataUrl, detail: "original" }] }
             ],
             text: { format: { type: "json_schema", name: "meal_photo_nutrition", strict: true, schema: mealPhotoSchema } }
         }) });
@@ -408,9 +415,39 @@ exports.analyzeMealPhoto = onCall({ region: "europe-west1", secrets: [OPENAI_API
     const outputText = (result.output || []).flatMap(item => item.content || []).find(item => item.type === "output_text")?.text;
     try {
         const parsed = JSON.parse(outputText);
-        if (!Array.isArray(parsed.items) || parsed.items.length > 20 || parsed.items.some(item => !item.name?.trim() || item.amountGrams <= 0 || [item.kcal, item.carbs, item.protein, item.fat].some(value => !Number.isFinite(value) || value < 0))) throw new Error("De fotogegevens zijn onvolledig.");
+        if (!Array.isArray(parsed.items) || parsed.items.length > 20 || parsed.items.some(item => !item.name?.trim() || !Number.isFinite(item.amountGrams) || item.amountGrams <= 0)) throw new Error("De fotogegevens zijn onvolledig.");
         return { parsed: { items: parsed.items, notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 10) : [] } };
     } catch (error) { console.error("AI-maaltijdfoto had geen geldige structuur:", error.message); throw new HttpsError("internal", "De AI gaf geen bruikbare voedingsschatting terug."); }
+});
+
+exports.estimateMealPhotoNutrition = onCall({ region: "europe-west1", secrets: [OPENAI_API_KEY], timeoutSeconds: 60, memory: "256MiB", maxInstances: 2 }, async request => {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Log in om ontbrekende voedingswaarden te schatten.");
+    const items = Array.isArray(request.data?.items) ? request.data.items : [];
+    if (!items.length || items.length > 20 || items.some(item => typeof item?.name !== "string" || !item.name.trim() || item.name.length > 160)) throw new HttpsError("invalid-argument", "Geef 1 tot 20 geldige productnamen op.");
+    let response;
+    try {
+        response = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { "Authorization": `Bearer ${OPENAI_API_KEY.value()}`, "Content-Type": "application/json" }, body: JSON.stringify({
+            model: "gpt-5.4", reasoning: { effort: "medium" }, store: false, max_output_tokens: 3000,
+            input: [
+                { role: "developer", content: [{ type: "input_text", text: "Schat de gebruikelijke voedingswaarde per 100 gram van elk genoemd product, in de genoemde bereidingsvorm. Dit is alleen een terugval wanneer NEVO en een betrouwbare online bron geen match opleverden. Gebruik gangbare Nederlandse voedingswaarden, maak geen merkclaim en verzin geen extra ingrediënten. Geef waarden als niet-negatieve getallen, behoud exact dezelfde volgorde en productnamen en vermeld onzekerheid in note. confidence moet eerlijk de onzekerheid weergeven." }] },
+                { role: "user", content: [{ type: "input_text", text: JSON.stringify(items.map(item => ({ name: item.name, note: item.note || "" }))) }] }
+            ],
+            text: { format: { type: "json_schema", name: "meal_photo_nutrition_estimate", strict: true, schema: mealNutritionEstimateSchema } }
+        }) });
+    } catch (error) { console.error("Terugvalschatting voedingswaarden kon niet worden gestart:", error.message); throw new HttpsError("unavailable", "Een voedingswaarde kon niet worden geschat."); }
+    if (!response.ok) {
+        const errorBody = await response.text().catch(() => ""); console.error("Terugvalschatting voedingswaarden fout:", response.status, errorBody.slice(0, 500));
+        if (response.status === 429) throw new HttpsError("resource-exhausted", "De AI-dienst heeft tijdelijk een gebruikslimiet bereikt.");
+        if (response.status === 401 || response.status === 403) throw new HttpsError("failed-precondition", "De AI-sleutel is niet goed ingesteld.");
+        throw new HttpsError("unavailable", "Een voedingswaarde kon niet worden geschat.");
+    }
+    const result = await response.json();
+    const outputText = (result.output || []).flatMap(item => item.content || []).find(item => item.type === "output_text")?.text;
+    try {
+        const parsed = JSON.parse(outputText);
+        if (!Array.isArray(parsed.items) || parsed.items.length !== items.length || parsed.items.some(item => [item.kcal, item.carbs, item.protein, item.fat].some(value => !Number.isFinite(value) || value < 0))) throw new Error("Ongeldige voedingswaarden.");
+        return { items: parsed.items.map((item, index) => ({ ...item, name: items[index].name })) };
+    } catch (error) { console.error("Terugvalschatting had geen geldige structuur:", error.message); throw new HttpsError("internal", "De AI gaf geen bruikbare voedingsschatting terug."); }
 });
 
 exports.createRecipeDraft = onCall({

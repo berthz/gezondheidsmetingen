@@ -3,7 +3,7 @@ import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
 import { formatDatum } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, get, set, push, remove, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 let successMessageTimeout = null;
@@ -12,6 +12,8 @@ let foodProfileControlsInitialized = false;
 let foodProfileDirty = false;
 let foodProfileDraftUserId = "";
 let foodProfileReferencesDraft = [];
+let customProductManagerInitialized = false;
+let customProductPage = 1;
 const foodProfileGroups = [
     "Aardappelen en knolgewassen", "Bessen", "Brood", "Eieren", "Fruit", "Gevogelte", "Granen", "Groenten", "Kaas", "Kruiden en specerijen", "Mager vlees", "Noten", "Oliën en vetten", "Paddenstoelen", "Pasta en noedels", "Peulvruchten", "Pinda's", "Rijst", "Rood vlees", "Schaaldieren en weekdieren", "Sauzen en dressings", "Snacks en fastfood", "Soja en tofu", "Suiker en zoetigheden", "Varkensvlees", "Vis", "Vlees", "Vleesvervangers", "Vleeswaren", "Volkoren producten", "Zuivel"
 ];
@@ -703,6 +705,268 @@ export function updateInstellingenUI(){
     } else {
         basisInfo.textContent = "Er zijn nog geen metingen; de app gebruikt 2.000 kcal.";
     }
+}
+
+const customProductNameKey = value => String(value || "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+const customProductNumber = value => Number.isFinite(Number(value)) ? Number(value) : 0;
+const customProductMacros = ["kcal", "carbs", "protein", "fat"];
+
+function productLinkMatches(reference, product) {
+    const snapshot = reference?.product || reference;
+    if (!snapshot) return false;
+    if (snapshot.id) return String(snapshot.id) === String(product.id);
+    const source = String(snapshot.source || reference?.productSource || "").toLocaleLowerCase("nl-NL");
+    const sameName = customProductNameKey(snapshot.name || reference?.name) === customProductNameKey(product.name);
+    return sameName && !source.includes("nevo");
+}
+
+export function getCustomProductReferences(product) {
+    const references = [];
+    (state.recipeData || []).forEach(recipe => {
+        if ((recipe.ingredients || []).some(ingredient => productLinkMatches(ingredient, product))) references.push(`Recept: ${recipe.title || "naamloos recept"}`);
+    });
+    (state.dagDataFirebase || []).forEach(day => {
+        const entries = Object.values(day.foodEntries || {});
+        if (entries.some(entry => (entry.items || []).some(item => productLinkMatches(item, product)))) references.push(`Dagregistratie: ${day.datum || "onbekende datum"}`);
+    });
+    return [...new Set(references)];
+}
+
+export async function removeUnusedCustomProduct(product) {
+    const userId = state.currentUser?.uid;
+    if (!userId || !product?.id) return false;
+    const [recipesSnapshot, daysSnapshot] = await Promise.all([
+        get(ref(db, `recepten/${userId}`)),
+        get(ref(db, `dagData/${userId}`))
+    ]);
+    const recipes = Object.entries(recipesSnapshot.val() || {}).filter(([id]) => id !== "_categories").map(([id, value]) => ({ ...value, id }));
+    const days = Object.values(daysSnapshot.val() || {});
+    const references = [];
+    recipes.forEach(recipe => { if ((recipe.ingredients || []).some(ingredient => productLinkMatches(ingredient, product))) references.push(`Recept: ${recipe.title || "naamloos recept"}`); });
+    days.forEach(day => {
+        if (Object.values(day.foodEntries || {}).some(entry => (entry.items || []).some(item => productLinkMatches(item, product)))) references.push(`Dagregistratie: ${day.datum || "onbekende datum"}`);
+    });
+    if (references.length) {
+        alert(`Dit product kan niet worden verwijderd omdat het wordt gebruikt in ${[...new Set(references)].join(" en ")}.`);
+        return false;
+    }
+    if (!confirm(`Eigen product “${product.name}” verwijderen?`)) return false;
+    await remove(ref(db, `eigenVoedingsmiddelen/${userId}/${product.id}`));
+    state.customFoods = (state.customFoods || []).filter(item => item.id !== product.id);
+    window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
+    return true;
+}
+
+function productSnapshot(product, previous = {}) {
+    return {
+        ...previous,
+        id: product.id,
+        code: product.code || previous.code || "",
+        name: product.name,
+        source: "Eigen invoer",
+        basisUnit: product.basisUnit || "g",
+        basisAmount: 100,
+        kcal: customProductNumber(product.kcal),
+        carbs: customProductNumber(product.carbs),
+        protein: customProductNumber(product.protein),
+        fat: customProductNumber(product.fat),
+        ...(product.nutritionSource ? { nutritionSource: product.nutritionSource, nutritionConfidence: product.nutritionConfidence || "low", nutritionNote: product.nutritionNote || "" } : {}),
+        ...(product.nutritionSourceUrl ? { nutritionSourceUrl: product.nutritionSourceUrl } : {}),
+        ...(product.onlineProposal ? { onlineProposal: product.onlineProposal } : {})
+    };
+}
+
+function updateRecipeProductReferences(recipe, product) {
+    let changed = false;
+    const ingredients = (recipe.ingredients || []).map(ingredient => {
+        if (!productLinkMatches(ingredient, product)) return ingredient;
+        changed = true;
+        return { ...ingredient, product: productSnapshot(product, ingredient.product || {}) };
+    });
+    if (!changed) return recipe;
+    const total = Object.fromEntries(customProductMacros.map(key => [key, 0]));
+    ingredients.forEach(ingredient => {
+        const snapshot = ingredient.product;
+        if (!snapshot) return;
+        const ratio = customProductNumber(ingredient.amount) * (customProductNumber(ingredient.gramsPerUnit) || 1) / (customProductNumber(snapshot.basisAmount) || 100);
+        customProductMacros.forEach(key => { total[key] += customProductNumber(snapshot[key]) * ratio; });
+    });
+    const servings = Math.max(1, Math.round(customProductNumber(recipe.servings) || 1));
+    return { ...recipe, ingredients, nutritionTotal: total, nutritionPerServing: Object.fromEntries(customProductMacros.map(key => [key, total[key] / servings])), updatedAt: Date.now() };
+}
+
+function updateDayProductReferences(day, product) {
+    const previousEntries = day.foodEntries || {};
+    let changed = false;
+    const foodEntries = Object.fromEntries(Object.entries(previousEntries).map(([entryId, entry]) => {
+        let entryChanged = false;
+        const items = (entry.items || []).map(item => {
+            if (!productLinkMatches(item, product)) return item;
+            changed = true; entryChanged = true;
+            const snapshot = productSnapshot(product, item.product || {});
+            const ratio = customProductNumber(item.amount) * (customProductNumber(item.gramsPerUnit) || 1) / (customProductNumber(snapshot.basisAmount) || 100);
+            const values = Object.fromEntries(customProductMacros.map(key => [key, customProductNumber(snapshot[key]) * ratio]));
+            return { ...item, name: product.name, product: snapshot, ...values };
+        });
+        if (!entryChanged) return [entryId, entry];
+        const totals = Object.fromEntries(customProductMacros.map(key => [key, items.reduce((sum, item) => sum + customProductNumber(item[key]), 0)]));
+        return [entryId, { ...entry, items, ...totals }];
+    }));
+    if (!changed) return day;
+    const totals = Object.fromEntries(customProductMacros.map(key => [key, Object.values(foodEntries).reduce((sum, entry) => sum + customProductNumber(entry[key]), 0)]));
+    const previousFood = Object.fromEntries(customProductMacros.map(key => [key, Object.values(previousEntries).reduce((sum, entry) => sum + customProductNumber(entry[key]), 0)]));
+    const manualKcal = day.manualKcalIn !== undefined ? customProductNumber(day.manualKcalIn) : Math.max(0, customProductNumber(day.kcalIn) - previousFood.kcal);
+    const manualCarbs = day.manualCarbsIn !== undefined ? customProductNumber(day.manualCarbsIn) : Math.max(0, customProductNumber(day.carbsIn) - previousFood.carbs);
+    const manualProtein = day.manualProteinIn !== undefined ? customProductNumber(day.manualProteinIn) : Math.max(0, customProductNumber(day.proteinIn) - previousFood.protein);
+    const manualFat = day.manualFatIn !== undefined ? customProductNumber(day.manualFatIn) : Math.max(0, customProductNumber(day.fatIn) - previousFood.fat);
+    const kcalIn = manualKcal + totals.kcal;
+    return { ...day, foodEntries, manualKcalIn: manualKcal, manualCarbsIn: manualCarbs, manualProteinIn: manualProtein, manualFatIn: manualFat, kcalIn, carbsIn: manualCarbs + totals.carbs, proteinIn: manualProtein + totals.protein, fatIn: manualFat + totals.fat, verschil: kcalIn - customProductNumber(day.totaalVerbruik) };
+}
+
+function setCustomProductManagerStatus(message, isError = false) {
+    const status = document.getElementById("customProductManagerStatus");
+    if (!status) return;
+    status.textContent = message;
+    status.classList.toggle("error-text", isError);
+}
+
+function resetCustomProductForm() {
+    const form = document.getElementById("customFoodManagerForm");
+    if (!form) return;
+    form.reset();
+    document.getElementById("customProductId").value = "";
+    document.getElementById("customProductSave").textContent = "Product toevoegen";
+    document.getElementById("customProductCancel").hidden = true;
+}
+
+function editCustomProduct(product) {
+    document.getElementById("customProductId").value = product.id;
+    document.getElementById("customProductName").value = product.name || "";
+    document.getElementById("customProductBasis").value = product.basisUnit === "ml" ? "ml" : "g";
+    document.getElementById("customProductKcal").value = customProductNumber(product.kcal);
+    document.getElementById("customProductCarbs").value = customProductNumber(product.carbs);
+    document.getElementById("customProductProtein").value = customProductNumber(product.protein);
+    document.getElementById("customProductFat").value = customProductNumber(product.fat);
+    document.getElementById("customProductSave").textContent = "Wijzigingen opslaan";
+    document.getElementById("customProductCancel").hidden = false;
+    document.getElementById("customProductName").focus();
+    document.getElementById("customFoodManagerForm").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function renderCustomProductList() {
+    const container = document.getElementById("customProductList");
+    if (!container) return;
+    const pageSize = Number(document.getElementById("customProductPageSize")?.value) || 20;
+    const query = customProductNameKey(document.getElementById("customProductSearch")?.value || "");
+    const allProducts = [...(state.customFoods || [])]
+        .filter(product => !query || customProductNameKey(product.name).includes(query))
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "nl"));
+    const pageCount = Math.max(1, Math.ceil(allProducts.length / pageSize));
+    customProductPage = Math.min(customProductPage, pageCount);
+    const start = (customProductPage - 1) * pageSize;
+    const products = allProducts.slice(start, start + pageSize);
+    const pagination = document.getElementById("customProductPagination");
+    if (pagination) {
+        pagination.hidden = allProducts.length === 0;
+        document.getElementById("customProductPageInfo").textContent = allProducts.length ? `${start + 1}–${Math.min(start + pageSize, allProducts.length)} van ${allProducts.length} producten · pagina ${customProductPage} van ${pageCount}` : "Geen producten";
+        document.getElementById("customProductPreviousPage").disabled = customProductPage <= 1;
+        document.getElementById("customProductNextPage").disabled = customProductPage >= pageCount;
+    }
+    container.replaceChildren();
+    if (!products.length) {
+        const empty = document.createElement("p");
+        empty.className = "custom-product-empty";
+        empty.textContent = query ? "Geen eigen producten gevonden." : "Je hebt nog geen eigen producten toegevoegd.";
+        container.append(empty);
+        return;
+    }
+    products.forEach(product => {
+        const references = getCustomProductReferences(product);
+        const row = document.createElement("article"); row.className = "custom-product-card";
+        const details = document.createElement("div"); details.className = "custom-product-details";
+        const title = document.createElement("h4"); title.textContent = product.name || "Naamloos product";
+        const nutrition = document.createElement("p"); nutrition.className = "custom-product-nutrition";
+        nutrition.textContent = `${customProductNumber(product.kcal)} kcal · ${customProductNumber(product.carbs)} g KH · ${customProductNumber(product.protein)} g eiwit · ${customProductNumber(product.fat)} g vet per 100 ${product.basisUnit || "g"}`;
+        const usage = document.createElement("p"); usage.className = references.length ? "custom-product-usage is-linked" : "custom-product-usage";
+        usage.textContent = references.length ? `In gebruik: ${references.join(" · ")}` : "Niet gekoppeld aan een recept of dagregistratie.";
+        details.append(title, nutrition, usage);
+        const actions = document.createElement("div"); actions.className = "custom-product-actions";
+        const edit = document.createElement("button"); edit.type = "button"; edit.className = "secondary"; edit.textContent = "Bewerken"; edit.addEventListener("click", () => editCustomProduct(product));
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger-outline"; remove.textContent = "Verwijderen"; remove.disabled = references.length > 0;
+        remove.title = references.length ? "Dit product is gekoppeld. Ontkoppel of vervang het eerst in de genoemde recepten of dagregistraties." : "Product definitief verwijderen";
+        remove.addEventListener("click", async () => {
+            const currentReferences = getCustomProductReferences(product);
+            if (currentReferences.length) { setCustomProductManagerStatus(`Niet verwijderd: het product wordt gebruikt in ${currentReferences.join(" en ")}.`, true); renderCustomProductList(); return; }
+            try {
+                if (await removeUnusedCustomProduct(product)) setCustomProductManagerStatus(`${product.name} verwijderd.`);
+            } catch (error) { meldOpslagfout("Het eigen product kon niet worden verwijderd.", error); }
+        });
+        actions.append(edit, remove); row.append(details, actions); container.append(row);
+    });
+}
+
+function recalculateEditedProductReferences(product) {
+    const writes = {};
+    const recipes = (state.recipeData || []).map(recipe => {
+        const updated = updateRecipeProductReferences(recipe, product);
+        if (updated !== recipe) writes[`recepten/${state.currentUser.uid}/${recipe.id}`] = updated;
+        return updated;
+    });
+    const days = (state.dagDataFirebase || []).map(day => {
+        const updated = updateDayProductReferences(day, product);
+        if (updated !== day) writes[`dagData/${state.currentUser.uid}/${day.datum}`] = updated;
+        return updated;
+    });
+    state.recipeData = recipes;
+    state.dagDataFirebase = days;
+    return writes;
+}
+
+export function initializeCustomProductManager() {
+    if (customProductManagerInitialized || !document.getElementById("customFoodManagerForm")) return;
+    customProductManagerInitialized = true;
+    renderCustomProductList();
+    document.getElementById("customProductSearch")?.addEventListener("input", () => { customProductPage = 1; renderCustomProductList(); });
+    document.getElementById("customProductPageSize")?.addEventListener("change", () => { customProductPage = 1; renderCustomProductList(); });
+    document.getElementById("customProductPreviousPage")?.addEventListener("click", () => { customProductPage = Math.max(1, customProductPage - 1); renderCustomProductList(); });
+    document.getElementById("customProductNextPage")?.addEventListener("click", () => { customProductPage += 1; renderCustomProductList(); });
+    document.getElementById("customProductCancel")?.addEventListener("click", () => { resetCustomProductForm(); setCustomProductManagerStatus(""); });
+    document.getElementById("customFoodManagerForm")?.addEventListener("submit", async event => {
+        event.preventDefault();
+        const userId = state.currentUser?.uid;
+        if (!userId) return setCustomProductManagerStatus("Log in om je eigen producten te beheren.", true);
+        const id = document.getElementById("customProductId").value;
+        const name = document.getElementById("customProductName").value.trim();
+        const basisUnit = document.getElementById("customProductBasis").value;
+        const values = Object.fromEntries([["kcal", "customProductKcal"], ["carbs", "customProductCarbs"], ["protein", "customProductProtein"], ["fat", "customProductFat"]].map(([key, field]) => [key, Number(document.getElementById(field).value)]));
+        if (!name || Object.values(values).some(value => !Number.isFinite(value) || value < 0)) return setCustomProductManagerStatus("Vul een productnaam en geldige voedingswaarden in.", true);
+        const duplicate = (state.customFoods || []).find(product => product.id !== id && customProductNameKey(product.name) === customProductNameKey(name) && (product.basisUnit || "g") === basisUnit);
+        if (duplicate) return setCustomProductManagerStatus(`${name} staat al in je eigen lijst. Bewerk het bestaande product om dubbele regels te voorkomen.`, true);
+        const previous = (state.customFoods || []).find(product => product.id === id);
+        if (previous && (previous.basisUnit || "g") !== basisUnit && getCustomProductReferences(previous).length) {
+            return setCustomProductManagerStatus("De basis g/ml kan niet worden gewijzigd zolang dit product aan een recept of dagregistratie is gekoppeld.", true);
+        }
+        const product = { ...(previous || {}), id: id || push(ref(db, `eigenVoedingsmiddelen/${userId}`)).key, name, source: "Eigen invoer", basisUnit, basisAmount: 100, ...values, ...(previous?.createdAt ? {} : { createdAt: Date.now() }), updatedAt: Date.now() };
+        const button = document.getElementById("customProductSave"); button.disabled = true;
+        try {
+            const writes = id ? recalculateEditedProductReferences(product) : {};
+            writes[`eigenVoedingsmiddelen/${userId}/${product.id}`] = product;
+            await update(ref(db), writes);
+            const index = (state.customFoods || []).findIndex(item => item.id === product.id);
+            state.customFoods = index < 0 ? [...(state.customFoods || []), product] : state.customFoods.map(item => item.id === product.id ? product : item);
+            resetCustomProductForm();
+            renderCustomProductList();
+            setCustomProductManagerStatus(id ? `${name} bijgewerkt. Gekoppelde recepten en dagregistraties zijn ook bijgewerkt.` : `${name} toegevoegd aan je eigen producten.`);
+            window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
+            window.dispatchEvent(new Event("productverwijzingen-bijgewerkt"));
+        } catch (error) {
+            console.error("Eigen product opslaan is mislukt:", error);
+            meldOpslagfout("Het eigen product kon niet worden opgeslagen.", error);
+            setCustomProductManagerStatus("Opslaan is mislukt. Controleer je verbinding en probeer opnieuw.", true);
+        } finally { button.disabled = false; }
+    });
+    window.addEventListener("voedingslijst-bijgewerkt", renderCustomProductList);
+    window.addEventListener("productverwijzingen-bijgewerkt", renderCustomProductList);
 }
 
 window.slaInstellingenOp = async function(){

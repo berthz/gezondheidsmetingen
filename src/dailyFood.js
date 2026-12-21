@@ -83,7 +83,7 @@ function optionsFor(query) {
 function compressMealImage(file) {
     return new Promise((resolve, reject) => {
         createImageBitmap(file).then(bitmap => {
-            const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+            const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
             const canvas = document.createElement("canvas");
             canvas.width = Math.max(1, Math.round(bitmap.width * scale));
             canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -97,36 +97,112 @@ function compressMealImage(file) {
                 reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
                 reader.onload = () => resolve(reader.result);
                 reader.readAsDataURL(blob);
-            }, "image/jpeg", 0.78);
+            }, "image/jpeg", 0.88);
         }).catch(() => reject(new Error("Deze foto kon niet worden geopend. Kies een JPG-, PNG- of WebP-foto.")));
     });
 }
 
-async function getOrCreatePhotoProduct(item) {
-    const name = String(item.name || "").trim().slice(0, 120);
+function exactFoodProduct(name) {
     const isPerGram = product => !product.basisUnit || product.basisUnit === "g";
-    const exact = [...(state.nevoProducts || []), ...(state.customFoods || [])].filter(product => norm(product.name) === norm(name) && isPerGram(product));
-    if (exact.length) return exact.find(product => product.source === "NEVO") || exact[0];
-
+    const products = [...(state.nevoProducts || []), ...(state.customFoods || [])];
+    const exact = products
+        .filter(product => norm(product.name) === norm(name) && isPerGram(product))
+        .sort((a, b) => Number(b.source === "NEVO") - Number(a.source === "NEVO"))[0] || null;
+    if (exact) return exact;
     const candidates = findFoodProductMatches(name).filter(isPerGram);
-    if (candidates.length === 1) return candidates[0];
+    return candidates.length === 1 ? candidates[0] : null;
+}
+
+async function getOrCreatePhotoProduct(item, nutrition, provenance) {
+    const name = String(item.name || "").trim().slice(0, 120);
+    const exact = exactFoodProduct(name);
+    if (exact) return exact;
 
     const userId = state.currentUser?.uid;
     if (!userId) throw new Error("Log in om deze maaltijd op te slaan.");
     const collection = ref(db, `eigenVoedingsmiddelen/${userId}`);
-    const duplicate = (state.customFoods || []).find(product => norm(product.name) === norm(name) && isPerGram(product));
+    const duplicate = (state.customFoods || []).find(product => norm(product.name) === norm(name) && (!product.basisUnit || product.basisUnit === "g"));
     if (duplicate) return duplicate;
     const id = push(collection).key;
+    const nutritionSource = provenance?.sourceName || "AI-foto-inschatting";
     const product = {
         id, name, source: "Eigen invoer", basisUnit: "g", basisAmount: 100,
-        kcal: number(item.kcal), carbs: number(item.carbs), protein: number(item.protein), fat: number(item.fat),
-        nutritionSource: "AI-foto-inschatting", nutritionConfidence: item.confidence || "low",
-        nutritionNote: String(item.note || "Voedingswaarde automatisch geschat op basis van een maaltijdphoto."),
+        kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat),
+        nutritionSource, nutritionSourceUrl: provenance?.sourceUrl || "", nutritionConfidence: provenance?.confidence || item.confidence || "low",
+        nutritionNote: String(provenance?.note || item.note || "Voedingswaarde automatisch geschat op basis van een maaltijdfoto."),
+        ...(provenance?.sourceUrl ? { onlineProposal: { sourceName: provenance.sourceName, sourceUrl: provenance.sourceUrl, confidence: provenance.confidence || "medium", note: provenance.note || "" } } : {}),
         createdAt: Date.now()
     };
     await set(ref(db, `eigenVoedingsmiddelen/${userId}/${id}`), product);
     state.customFoods = [...(state.customFoods || []), product];
     return product;
+}
+
+async function resolveMealItems(identifiedItems, notes, { status, button, source, title }) {
+    if (!Array.isArray(identifiedItems) || !identifiedItems.length) throw new Error((notes || []).join(" ") || "Er zijn geen herkenbare producten gevonden.");
+    const items = identifiedItems.map(raw => ({
+        name: String(raw.name || "").trim().slice(0, 120),
+        amountGrams: number(raw.amountGrams),
+        confidence: raw.confidence || "low",
+        note: String(raw.note || "").trim(),
+        fallbackNutrition: [raw.kcalPer100g ?? raw.kcal, raw.carbsPer100g ?? raw.carbs, raw.proteinPer100g ?? raw.protein, raw.fatPer100g ?? raw.fat].every(value => Number.isFinite(Number(value)) && Number(value) >= 0)
+            ? { kcal: number(raw.kcalPer100g ?? raw.kcal), carbs: number(raw.carbsPer100g ?? raw.carbs), protein: number(raw.proteinPer100g ?? raw.protein), fat: number(raw.fatPer100g ?? raw.fat) }
+            : null
+    }));
+    if (items.some(item => !item.name || item.amountGrams <= 0)) throw new Error("Elk product heeft een naam en een gegeten hoeveelheid in gram nodig. Gebruik de opdrachtknop om de ChatGPT-uitvoer te maken.");
+
+    const products = items.map(item => exactFoodProduct(item.name));
+    const unmatched = items.filter((_, index) => !products[index]);
+    let onlineResults = [];
+    let onlineFailed = false;
+    if (unmatched.length) {
+        status("NEVO en je eigen producten gecontroleerd; betrouwbare voedingsbronnen opzoeken…");
+        try { onlineResults = await lookupOnlineFoodNutrition(unmatched.map(item => ({ name: item.name, amount: 100, unit: "g" }))); }
+        catch (error) { console.warn("Online bron zoeken voor maaltijdfoto is mislukt:", error); onlineFailed = true; }
+    }
+
+    const estimatesNeeded = [];
+    let unmatchedIndex = 0;
+    const matched = items.map((item, index) => {
+        const product = products[index];
+        if (product) return { item, product, provenance: null };
+        const online = onlineResults[unmatchedIndex++];
+        const proposal = createOnlineFoodProposal({ name: item.name }, online);
+        if (proposal) return { item, product: null, fallbackNutrition: { kcal: proposal.product.kcal, carbs: proposal.product.carbs, protein: proposal.product.protein, fat: proposal.product.fat }, provenance: { ...proposal.onlineProposal, sourceName: proposal.onlineProposal.sourceName || "Online voedingsbron" } };
+        if (item.fallbackNutrition) return { item, product: null, provenance: { sourceName: source === "chatgpt" ? "ChatGPT-inschatting" : "AI-foto-inschatting", confidence: item.confidence, note: item.note || "AI-terugvalschatting per 100 g." } };
+        const missing = { item, index };
+        estimatesNeeded.push(missing);
+        return { item, product: null, provenance: null };
+    });
+
+    if (estimatesNeeded.length) {
+        status(onlineFailed ? "Online zoeken is niet gelukt; voedingswaarden als laatste stap schatten…" : "Geen betrouwbare bron gevonden; voedingswaarden als laatste stap schatten…");
+        const estimate = httpsCallable(functions, "estimateMealPhotoNutrition", { timeout: 90000 });
+        const result = await estimate({ items: estimatesNeeded.map(({ item }) => ({ name: item.name, note: item.note })) });
+        estimatesNeeded.forEach(({ index }, position) => {
+            const estimateItem = result.data?.items?.[position];
+            if (!estimateItem || [estimateItem.kcal, estimateItem.carbs, estimateItem.protein, estimateItem.fat].some(value => !Number.isFinite(Number(value)) || Number(value) < 0)) throw new Error(`Voedingswaarden voor ${items[index].name} konden niet worden geschat.`);
+            matched[index].provenance = { sourceName: "AI-foto-inschatting", confidence: estimateItem.confidence || "low", note: estimateItem.note || "AI-terugvalschatting per 100 g." };
+            matched[index].fallbackNutrition = { kcal: number(estimateItem.kcal), carbs: number(estimateItem.carbs), protein: number(estimateItem.protein), fat: number(estimateItem.fat) };
+        });
+    }
+
+    status("Voedingswaarden berekenen en producten aan je eigen lijst koppelen…");
+    const photoItems = [];
+    for (const { item, product: foundProduct, provenance, fallbackNutrition } of matched) {
+        const nutrition = foundProduct ? null : (fallbackNutrition || item.fallbackNutrition);
+        const product = foundProduct ? { ...foundProduct, ...(foundProduct.onlineProposal ? { onlineProposal: foundProduct.onlineProposal } : {}) } : await getOrCreatePhotoProduct(item, nutrition, provenance);
+        photoItems.push({
+            name: product.name, searchQuery: product.name, amount: item.amountGrams, unit: "g", product,
+            note: item.note, confidence: item.confidence, estimateSource: "AI-foto-inschatting",
+            ...(provenance?.sourceUrl ? { onlineProposal: { sourceName: provenance.sourceName, sourceUrl: provenance.sourceUrl, confidence: provenance.confidence, note: provenance.note || "" } } : {})
+        });
+    }
+    draftItems = photoItems;
+    const saved = await saveDraft(button, { source, title });
+    if (saved) status(`${photoItems.length} ${photoItems.length === 1 ? "product" : "producten"} automatisch aan ${document.getElementById("doelDatum")?.value || "de dag"} toegevoegd. Hoeveelheden en ontbrekende voedingswaarden zijn schattingen.${(notes || []).length ? ` ${(notes || []).join(" ")}` : ""}`);
+    else status("De maaltijd is herkend, maar opslaan is niet gelukt. Controleer de melding bij de dagregistratie.", true);
+    return saved;
 }
 
 async function analyzeMealPhoto(file, button) {
@@ -147,36 +223,32 @@ async function analyzeMealPhoto(file, button) {
         const analyze = httpsCallable(functions, "analyzeMealPhoto", { timeout: 90000 });
         const response = await analyze({ imageDataUrl });
         const parsed = response.data?.parsed;
-        const identifiedItems = Array.isArray(parsed?.items) ? parsed.items : [];
-        if (!identifiedItems.length) {
-            setPhotoStatus((parsed?.notes || []).join(" ") || "Ik kon geen herkenbare maaltijd op deze foto vinden.", true);
-            return;
-        }
-
-        setPhotoStatus("Producten koppelen aan NEVO of automatisch aan je eigen producten toevoegen…");
-        const photoItems = [];
-        for (const item of identifiedItems) {
-            const product = await getOrCreatePhotoProduct(item);
-            photoItems.push({
-                name: product.name, searchQuery: product.name, amount: number(item.amountGrams), unit: "g", product,
-                note: String(item.note || ""), confidence: item.confidence || "low", estimateSource: "AI-foto-inschatting"
-            });
-        }
-        draftItems = photoItems;
-        renderDraft();
-        const saved = await saveDraft(button, { source: "photo", title: "Maaltijdfoto (AI)" });
-        if (saved) {
-            const totalNote = (parsed.notes || []).length ? ` ${parsed.notes.join(" ")}` : "";
-            setPhotoStatus(`${photoItems.length} ${photoItems.length === 1 ? "product" : "producten"} automatisch aan ${date} toegevoegd. Hoeveelheden en onbekende voedingswaarden zijn AI-schattingen.${totalNote}`);
-            const input = document.getElementById("dailyMealPhotoInput");
-            if (input) input.value = "";
-        } else {
-            setPhotoStatus("De foto is geanalyseerd, maar opslaan is niet gelukt. Controleer de melding bij de dagregistratie.", true);
-        }
+        const saved = await resolveMealItems(parsed?.items, parsed?.notes || [], { status: setPhotoStatus, button, source: "photo", title: "Maaltijdfoto (AI)" });
+        if (saved) { const input = document.getElementById("dailyMealPhotoInput"); if (input) input.value = ""; }
     } catch (error) {
         console.error("Maaltijdfoto verwerken is mislukt:", error);
         setPhotoStatus(error.message || "De maaltijdfoto kon niet worden verwerkt. Probeer het opnieuw.", true);
     } finally { button.disabled = false; }
+}
+
+const chatGptMealPrompt = `Bekijk de bijgevoegde foto van de maaltijd voor mijn Nederlandse voedingsregistratie. Geef uitsluitend geldige JSON terug, zonder markdown of uitleg, in exact deze vorm:
+{"items":[{"name":"productnaam in het Nederlands, inclusief bereidingswijze als die zichtbaar is","amountGrams":150,"kcalPer100g":120,"carbsPer100g":10,"proteinPer100g":8,"fatPer100g":5,"confidence":"medium","note":"Korte toelichting of onzekerheid"}],"notes":[]}
+Regels:
+- Neem alleen zichtbaar eten op. Verzin geen verborgen olie, saus of ingrediënten.
+- Splits duidelijke maaltijdonderdelen op. Is een samengesteld gerecht niet goed te splitsen, geef het gerecht als één product.
+- amountGrams is de geschatte daadwerkelijk gegeten hoeveelheid op de foto, niet standaard 100 gram.
+- kcalPer100g, carbsPer100g, proteinPer100g en fatPer100g zijn elk de voedingswaarde per 100 gram van dat product zoals bereid. Geef geen waarden voor de totale portie in deze vier velden.
+- Gebruik niet-negatieve getallen, maximaal 20 items, confidence high/medium/low en benoem twijfel in note.
+- Als er geen eten zichtbaar is: geef items als een lege lijst en leg dit kort uit in notes.`;
+
+function parseChatGPTMealResult(raw) {
+    let text = String(raw || "").trim();
+    const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenced) text = fenced[1].trim();
+    try { return JSON.parse(text); } catch { /* Try extracting the JSON object from surrounding prose. */ }
+    const start = text.indexOf("{"); const end = text.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(text.slice(start, end + 1));
+    throw new Error("Ik kan geen JSON vinden. Plak het antwoord met de JSON-uitvoer uit ChatGPT.");
 }
 
 function autoMatchProduct(name, candidates) {
@@ -366,6 +438,37 @@ export function initializeDailyFoodUI() {
             const file = photoInput.files?.[0];
             photoInput.value = "";
             if (file) void analyzeMealPhoto(file, photoButton);
+        });
+    }
+    const copyPrompt = document.getElementById("dailyFoodCopyChatGPTPrompt");
+    const chatStatus = document.getElementById("dailyFoodChatGPTStatus");
+    const setChatStatus = (message, error = false) => {
+        if (chatStatus) { chatStatus.textContent = message; chatStatus.classList.toggle("is-error", error); }
+    };
+    if (copyPrompt && !copyPrompt.dataset.bound) {
+        copyPrompt.dataset.bound = "true";
+        copyPrompt.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(chatGptMealPrompt); setChatStatus("Opdracht gekopieerd. Plak die in ChatGPT en voeg je foto toe."); }
+            catch { setChatStatus("Kopiëren lukte niet. Controleer of de browser klembordtoegang toestaat.", true); }
+        });
+    }
+    const importButton = document.getElementById("dailyFoodImportChatGPT");
+    const chatResult = document.getElementById("dailyFoodChatGPTResult");
+    if (importButton && chatResult && !importButton.dataset.bound) {
+        importButton.dataset.bound = "true";
+        importButton.addEventListener("click", async () => {
+            try {
+                const parsed = parseChatGPTMealResult(chatResult.value);
+                if (!Array.isArray(parsed?.items) || !parsed.items.length || parsed.items.length > 20) throw new Error("Het JSON-resultaat moet tussen 1 en 20 producten bevatten.");
+                if (!document.getElementById("doelDatum")?.value) throw new Error("Kies eerst de dag waarop je de maaltijd wilt registreren.");
+                await waitForNevoList();
+                importButton.disabled = true;
+                const saved = await resolveMealItems(parsed.items, parsed.notes || [], { status: setChatStatus, button: importButton, source: "chatgpt", title: "ChatGPT-maaltijd" });
+                if (saved) chatResult.value = "";
+            } catch (error) {
+                console.error("ChatGPT-maaltijd importeren is mislukt:", error);
+                setChatStatus(error.message || "De ChatGPT-uitvoer kon niet worden verwerkt.", true);
+            } finally { importButton.disabled = false; }
         });
     }
 }

@@ -181,25 +181,27 @@ export function updateDailyKcalSummary(){
 	const date = document.getElementById("doelDatum")?.value;
 	const day = getDagData().find(item => item.datum === date);
 	const totalKcal = Number(document.getElementById("kcalIn")?.value) || 0;
+	const formatKcal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+	const formatGrams = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
+	const totalMacros = {
+		carbs: Number(document.getElementById("manualCarbsIn")?.value) || 0,
+		protein: Number(document.getElementById("manualProteinIn")?.value) || 0,
+		fat: Number(document.getElementById("manualFatIn")?.value) || 0
+	};
+	const metricValues = { dailyTotalKcal: formatKcal(totalKcal), dailyTotalCarbs: formatGrams(totalMacros.carbs), dailyTotalProtein: formatGrams(totalMacros.protein), dailyTotalFat: formatGrams(totalMacros.fat) };
+	Object.entries(metricValues).forEach(([id, value]) => { const metric = document.getElementById(id); if (metric) metric.textContent = value; });
 	const entries = Object.values(day?.foodEntries || {});
 	const foodKcal = entries.reduce((sum, entry) => sum + (Number(entry.kcal) || 0), 0);
-	const number = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
-	element.textContent = `${number(totalKcal)} kcal totaal voor deze dag, inclusief ${number(foodKcal)} kcal uit recepten en ingesproken eten.`;
+	element.textContent = `${formatKcal(totalKcal)} kcal totaal voor deze dag, inclusief ${formatKcal(foodKcal)} kcal uit geregistreerde voeding.`;
 	const macroSummary = document.getElementById("dailyMacroSummary");
 	if(macroSummary){
-		const totals = {
-			carbs: Number(document.getElementById("manualCarbsIn")?.value) || 0,
-			protein: Number(document.getElementById("manualProteinIn")?.value) || 0,
-			fat: Number(document.getElementById("manualFatIn")?.value) || 0
-		};
 		const manualComplete = totalKcal === 0 || ["manualCarbsIn", "manualProteinIn", "manualFatIn"].every(id => document.getElementById(id)?.value.trim() !== "");
 		const foodComplete = entries.every(entry => ["carbs", "protein", "fat"].every(key => entry[key] !== undefined && entry[key] !== null));
 		const complete = manualComplete && foodComplete;
 		const missing = [];
 		if(!manualComplete) missing.push("vul de macrototalen voor deze dag in");
 		if(!foodComplete) missing.push("een oudere voedingsregistratie mist macrogegevens");
-		const grams = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
-		macroSummary.textContent = `${complete ? "Totaal" : "Bekend deel"}: ${grams(totals.carbs)} g koolhydraten · ${grams(totals.protein)} g eiwitten · ${grams(totals.fat)} g vetten${missing.length ? ` — ${missing.join("; ")}.` : ""}`;
+		macroSummary.textContent = `${complete ? "Totaal" : "Bekend deel"}: ${formatGrams(totalMacros.carbs)} g koolhydraten · ${formatGrams(totalMacros.protein)} g eiwitten · ${formatGrams(totalMacros.fat)} g vetten${missing.length ? ` — ${missing.join("; ")}.` : ""}`;
 		macroSummary.classList.toggle("incomplete", !complete);
 	}
 }
