@@ -3411,6 +3411,11 @@ table.compact.daily-data-table tr:hover td {
 .daily-voice-actions > span { flex: 1 1 180px; color: var(--muted); font-size: 12px; }
 .daily-voice-actions > span.is-error { color: var(--danger, #c62828); }
 #dailyFoodRecord.is-recording { color: var(--danger, #c62828); border-color: currentColor; }
+.daily-meal-photo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.daily-meal-photo-actions > button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; }
+.daily-meal-photo-actions > button svg { width: 16px; height: 16px; }
+.daily-meal-photo-actions > span { flex: 1 1 240px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.daily-meal-photo-actions > span.is-error { color: var(--danger, #c62828); }
 .daily-voice-note { margin-top: 8px; }
 .daily-food-ai-opt-in { display: flex; align-items: flex-start; gap: 7px; margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .daily-food-ai-opt-in input { flex: 0 0 auto; margin: 2px 0 0; }

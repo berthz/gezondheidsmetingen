@@ -1722,7 +1722,7 @@ function addIngredientRow(initial = null) {
         matches.forEach(product => {
             const option = document.createElement("button"); option.type = "button"; option.className = "ingredient-search-option";
             const name = textElement("strong", product.name);
-            const meta = textElement("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : "Eigen product"} · ${formatNumber(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`);
+            const meta = textElement("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : product.nutritionSource === "AI-foto-inschatting" ? "Eigen product · AI-foto-inschatting" : "Eigen product"} · ${formatNumber(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`);
             option.append(name, meta);
             option.addEventListener("click", () => row._selectProduct(product, unitWasExplicitlyChosen));
             results.append(option);

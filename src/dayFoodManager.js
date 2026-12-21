@@ -30,6 +30,7 @@ function snapshotProduct(product) {
         category: product.category || "", basisUnit: product.basisUnit || "g",
         basisAmount: n(product.basisAmount) || 100,
         kcal: n(product.kcal), carbs: n(product.carbs), protein: n(product.protein), fat: n(product.fat),
+        ...(product.nutritionSource ? { nutritionSource: product.nutritionSource, nutritionConfidence: product.nutritionConfidence || "low", nutritionNote: product.nutritionNote || "" } : {}),
         ...(product.onlineProposal ? { onlineProposal: product.onlineProposal } : {})
     };
 }
@@ -116,7 +117,7 @@ function createSearchPicker(input, results, initialProduct, onSelect, placeholde
         results.append(node("p", `${matches.length} ${matches.length === 1 ? "resultaat" : "resultaten"}${matches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count"));
         matches.forEach(product => {
             const option = node("button", "", "ingredient-search-option"); option.type = "button";
-            option.append(node("strong", product.name), node("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : "Eigen product"} · ${fmt(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`));
+            option.append(node("strong", product.name), node("span", `${product.source === "NEVO" ? `NEVO · ${product.category || ""}` : product.nutritionSource === "AI-foto-inschatting" ? "Eigen product · AI-foto-inschatting" : "Eigen product"} · ${fmt(product.kcal)} kcal per 100 ${product.basisUnit || "g"}`));
             option.addEventListener("click", () => { input.value = product.name; results.hidden = true; onSelect(product); });
             results.append(option);
         });
@@ -325,7 +326,11 @@ function renderEntryItem(entryId, entry, item, itemIndex) {
 function renderItemNutrition(row, item) {
     const element = row.querySelector(".day-food-item-nutrition");
     const values = itemValues(item);
-    element.textContent = `${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g KH · ${fmt(values.protein)} g eiwit · ${fmt(values.fat)} g vet`;
+    const confidence = { high: "hoog", medium: "gemiddeld", low: "laag" }[item.amountConfidence];
+    const estimateNote = item.amountSource ? ` · AI-schatting hoeveelheid${confidence ? ` (${confidence} zekerheid)` : ""}` : "";
+    const nutritionConfidence = { high: "hoog", medium: "gemiddeld", low: "laag" }[item.product?.nutritionConfidence];
+    const nutritionNote = item.product?.nutritionSource === "AI-foto-inschatting" ? ` · AI-voedingswaarde per 100 g${nutritionConfidence ? ` (${nutritionConfidence} zekerheid)` : ""}` : "";
+    element.textContent = `${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g KH · ${fmt(values.protein)} g eiwit · ${fmt(values.fat)} g vet${estimateNote}${nutritionNote}`;
 }
 
 function renderDailyFoodEditor(date = dailyDate(), force = false) {
@@ -358,7 +363,7 @@ function renderDailyFoodEditor(date = dailyDate(), force = false) {
         const group = node("section", "", "day-food-entry");
         const heading = node("div", "", "day-food-entry-heading");
         const text = node("div");
-        const sourceName = entry.source === "recipe" ? `Recept · ${entry.portions || 1} portie(s)` : entry.source === "spoken" ? "Ingesproken eten" : "Los product";
+        const sourceName = entry.source === "recipe" ? `Recept · ${entry.portions || 1} portie(s)` : entry.source === "spoken" ? "Ingesproken eten" : entry.source === "photo" ? "Maaltijdfoto · AI-schatting" : "Los product";
         text.append(node("strong", entry.title || entry.items?.[0]?.name || sourceName), node("small", sourceName));
         const removeGroup = document.createElement("button"); removeGroup.type = "button"; removeGroup.className = "secondary"; removeGroup.textContent = "Verwijder alles";
         removeGroup.addEventListener("click", () => { delete editingEntries[entryId]; setDirty(); renderDailyFoodEditor(editorDate, false); });

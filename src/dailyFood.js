@@ -5,7 +5,7 @@ import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from 
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, push, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, push, set, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
 let recognition = null;
@@ -78,6 +78,105 @@ function optionsFor(query) {
     const exact = matches.find(product => norm(product.name) === norm(query));
     if (exact) return [exact, ...matches.filter(product => product !== exact)];
     return matches;
+}
+
+function compressMealImage(file) {
+    return new Promise((resolve, reject) => {
+        createImageBitmap(file).then(bitmap => {
+            const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const context = canvas.getContext("2d", { alpha: false });
+            if (!context) { bitmap.close?.(); reject(new Error("De foto kon niet worden voorbereid.")); return; }
+            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+            bitmap.close?.();
+            canvas.toBlob(blob => {
+                if (!blob) { reject(new Error("De foto kon niet worden verkleind.")); return; }
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
+                reader.onload = () => resolve(reader.result);
+                reader.readAsDataURL(blob);
+            }, "image/jpeg", 0.78);
+        }).catch(() => reject(new Error("Deze foto kon niet worden geopend. Kies een JPG-, PNG- of WebP-foto.")));
+    });
+}
+
+async function getOrCreatePhotoProduct(item) {
+    const name = String(item.name || "").trim().slice(0, 120);
+    const isPerGram = product => !product.basisUnit || product.basisUnit === "g";
+    const exact = [...(state.nevoProducts || []), ...(state.customFoods || [])].filter(product => norm(product.name) === norm(name) && isPerGram(product));
+    if (exact.length) return exact.find(product => product.source === "NEVO") || exact[0];
+
+    const candidates = findFoodProductMatches(name).filter(isPerGram);
+    if (candidates.length === 1) return candidates[0];
+
+    const userId = state.currentUser?.uid;
+    if (!userId) throw new Error("Log in om deze maaltijd op te slaan.");
+    const collection = ref(db, `eigenVoedingsmiddelen/${userId}`);
+    const duplicate = (state.customFoods || []).find(product => norm(product.name) === norm(name) && isPerGram(product));
+    if (duplicate) return duplicate;
+    const id = push(collection).key;
+    const product = {
+        id, name, source: "Eigen invoer", basisUnit: "g", basisAmount: 100,
+        kcal: number(item.kcal), carbs: number(item.carbs), protein: number(item.protein), fat: number(item.fat),
+        nutritionSource: "AI-foto-inschatting", nutritionConfidence: item.confidence || "low",
+        nutritionNote: String(item.note || "Voedingswaarde automatisch geschat op basis van een maaltijdphoto."),
+        createdAt: Date.now()
+    };
+    await set(ref(db, `eigenVoedingsmiddelen/${userId}/${id}`), product);
+    state.customFoods = [...(state.customFoods || []), product];
+    return product;
+}
+
+async function analyzeMealPhoto(file, button) {
+    const status = document.getElementById("dailyMealPhotoStatus");
+    const date = document.getElementById("doelDatum")?.value;
+    const setPhotoStatus = (message, error = false) => {
+        if (status) { status.textContent = message; status.classList.toggle("is-error", error); }
+    };
+    if (!state.currentUser) { setPhotoStatus("Log in om een maaltijdfoto aan je dag toe te voegen.", true); return; }
+    if (!date) { setPhotoStatus("Kies eerst de dag waarop je deze maaltijd wilt registreren.", true); return; }
+    if (!file || !file.type.startsWith("image/")) { setPhotoStatus("Kies een geldige maaltijdphoto.", true); return; }
+
+    button.disabled = true;
+    try {
+        setPhotoStatus("Foto verkleinen en maaltijd herkennen…");
+        const imageDataUrl = await compressMealImage(file);
+        await waitForNevoList();
+        const analyze = httpsCallable(functions, "analyzeMealPhoto", { timeout: 90000 });
+        const response = await analyze({ imageDataUrl });
+        const parsed = response.data?.parsed;
+        const identifiedItems = Array.isArray(parsed?.items) ? parsed.items : [];
+        if (!identifiedItems.length) {
+            setPhotoStatus((parsed?.notes || []).join(" ") || "Ik kon geen herkenbare maaltijd op deze foto vinden.", true);
+            return;
+        }
+
+        setPhotoStatus("Producten koppelen aan NEVO of automatisch aan je eigen producten toevoegen…");
+        const photoItems = [];
+        for (const item of identifiedItems) {
+            const product = await getOrCreatePhotoProduct(item);
+            photoItems.push({
+                name: product.name, searchQuery: product.name, amount: number(item.amountGrams), unit: "g", product,
+                note: String(item.note || ""), confidence: item.confidence || "low", estimateSource: "AI-foto-inschatting"
+            });
+        }
+        draftItems = photoItems;
+        renderDraft();
+        const saved = await saveDraft(button, { source: "photo", title: "Maaltijdfoto (AI)" });
+        if (saved) {
+            const totalNote = (parsed.notes || []).length ? ` ${parsed.notes.join(" ")}` : "";
+            setPhotoStatus(`${photoItems.length} ${photoItems.length === 1 ? "product" : "producten"} automatisch aan ${date} toegevoegd. Hoeveelheden en onbekende voedingswaarden zijn AI-schattingen.${totalNote}`);
+            const input = document.getElementById("dailyMealPhotoInput");
+            if (input) input.value = "";
+        } else {
+            setPhotoStatus("De foto is geanalyseerd, maar opslaan is niet gelukt. Controleer de melding bij de dagregistratie.", true);
+        }
+    } catch (error) {
+        console.error("Maaltijdfoto verwerken is mislukt:", error);
+        setPhotoStatus(error.message || "De maaltijdfoto kon niet worden verwerkt. Probeer het opnieuw.", true);
+    } finally { button.disabled = false; }
 }
 
 function autoMatchProduct(name, candidates) {
@@ -165,7 +264,7 @@ function renderDraft() {
     container.append(heading, rows, total, add);
 }
 
-async function saveDraft(button) {
+async function saveDraft(button, { source = "spoken", title = "Ingesproken eten" } = {}) {
     if (!state.currentUser) { setStatus("Log in om eten aan je dag toe te voegen.", true); return; }
     const date = document.getElementById("doelDatum")?.value;
     if (!date) { setStatus("Kies eerst een datum.", true); return; }
@@ -179,7 +278,7 @@ async function saveDraft(button) {
             : usedOnlineUnitWeight
                 ? { nutritionWeightSource: item.onlineProposal.sourceName, nutritionWeightSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true }
                 : {};
-        return { name: item.product.name, product: { id: item.product.id || "", code: item.product.code || "", name: item.product.name, source: item.product.source || (item.product.custom ? "Eigen invoer" : "NEVO"), basisUnit: item.product.basisUnit || "g", basisAmount: number(item.product.basisAmount) || 100, kcal: number(item.product.kcal), carbs: number(item.product.carbs), protein: number(item.product.protein), fat: number(item.product.fat), ...(item.product.onlineProposal ? { onlineProposal: item.product.onlineProposal } : {}) }, amount: number(item.amount), unit: item.unit, gramsPerUnit: conversion?.value || 1, kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat), productSource: item.product.source || (item.product.custom ? "eigen" : "NEVO"), ...(item.onlineProposal ? { nutritionSource: item.onlineProposal.sourceName, nutritionSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true } : {}), ...onlineDetails };
+        return { name: item.product.name, product: { id: item.product.id || "", code: item.product.code || "", name: item.product.name, source: item.product.source || (item.product.custom ? "Eigen invoer" : "NEVO"), basisUnit: item.product.basisUnit || "g", basisAmount: number(item.product.basisAmount) || 100, kcal: number(item.product.kcal), carbs: number(item.product.carbs), protein: number(item.product.protein), fat: number(item.product.fat), ...(item.product.nutritionSource ? { nutritionSource: item.product.nutritionSource, nutritionConfidence: item.product.nutritionConfidence || "low", nutritionNote: item.product.nutritionNote || "" } : {}), ...(item.product.onlineProposal ? { onlineProposal: item.product.onlineProposal } : {}) }, amount: number(item.amount), unit: item.unit, gramsPerUnit: conversion?.value || 1, kcal: number(nutrition.kcal), carbs: number(nutrition.carbs), protein: number(nutrition.protein), fat: number(nutrition.fat), productSource: item.product.source || (item.product.custom ? "eigen" : "NEVO"), ...(item.estimateSource ? { amountSource: item.estimateSource, amountConfidence: item.confidence || "low", note: item.note || "" } : {}), ...(item.product.nutritionSource ? { nutritionSource: item.product.nutritionSource, nutritionConfidence: item.product.nutritionConfidence || "low", nutritionNote: item.product.nutritionNote || "" } : {}), ...(item.onlineProposal ? { nutritionSource: item.onlineProposal.sourceName, nutritionSourceUrl: item.onlineProposal.sourceUrl, nutritionConfidence: item.onlineProposal.confidence, needsNutritionReview: true } : {}), ...onlineDetails };
     });
     const totals = entryItems.reduce((sum, item) => { ["kcal", "carbs", "protein", "fat"].forEach(key => sum[key] += item[key]); return sum; }, { kcal: 0, carbs: 0, protein: 0, fat: 0 });
     button.disabled = true;
@@ -190,7 +289,7 @@ async function saveDraft(button) {
             const current = currentValue && typeof currentValue === "object" ? currentValue : {};
             const entries = { ...(current.foodEntries || {}) };
             const existingFoodKcal = Object.values(entries).reduce((sum, entry) => sum + number(entry.kcal), 0);
-            entries[pushed.key] = { id: pushed.key, source: "spoken", title: "Ingesproken eten", items: entryItems, ...totals, addedAt: Date.now() };
+            entries[pushed.key] = { id: pushed.key, source, title, items: entryItems, ...totals, addedAt: Date.now() };
             const all = Object.values(entries);
             const manualKcal = current.manualKcalIn !== undefined ? number(current.manualKcalIn) : Math.max(0, number(current.kcalIn) - existingFoodKcal);
             const manualCarbs = number(current.manualCarbsIn), manualProtein = number(current.manualProteinIn), manualFat = number(current.manualFatIn);
@@ -202,7 +301,8 @@ async function saveDraft(button) {
         draftItems = []; document.getElementById("dailyFoodDraft").hidden = true; document.getElementById("dailyFoodTranscript").value = "";
         setStatus(`${entryItems.length} ${entryItems.length === 1 ? "product" : "producten"} toegevoegd aan ${date}.`);
         updateDoelUI(); toonDagTabel(); updateDashboard(); updateDailyKcalSummary();
-    } catch (error) { meldOpslagfout("De ingesproken invoer kon niet worden opgeslagen.", error); setStatus("Opslaan is mislukt. Probeer het opnieuw.", true); }
+        return true;
+    } catch (error) { meldOpslagfout("De invoer kon niet worden opgeslagen.", error); setStatus("Opslaan is mislukt. Probeer het opnieuw.", true); return false; }
     finally { button.disabled = false; }
 }
 
@@ -257,4 +357,15 @@ export function initializeDailyFoodUI() {
     initializeSpeech();
     const analyze = document.getElementById("dailyFoodAnalyze");
     if (analyze && !analyze.dataset.bound) { analyze.dataset.bound = "true"; analyze.addEventListener("click", analyzeTranscript); }
+    const photoButton = document.getElementById("dailyMealPhotoButton");
+    const photoInput = document.getElementById("dailyMealPhotoInput");
+    if (photoButton && photoInput && !photoButton.dataset.bound) {
+        photoButton.dataset.bound = "true";
+        photoButton.addEventListener("click", () => photoInput.click());
+        photoInput.addEventListener("change", () => {
+            const file = photoInput.files?.[0];
+            photoInput.value = "";
+            if (file) void analyzeMealPhoto(file, photoButton);
+        });
+    }
 }
