@@ -61,6 +61,9 @@
     <button onclick="showTab('smaakprofiel')" id="tabBtnSmaakprofiel">
         <i data-lucide="heart" aria-hidden="true"></i><span>Smaakprofiel</span>
     </button>
+    <button onclick="showTab('voedingsmiddelen')" id="tabBtnVoedingsmiddelen">
+        <i data-lucide="library-big" aria-hidden="true"></i><span>Voedingsmiddelen</span>
+    </button>
 </nav>
 
 <div class="mobile-section-switch" id="mobileSectionSwitch" aria-label="App-onderdeel">
@@ -535,6 +538,26 @@
         <p class="settings-note">Beginwaarden: 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
     </div>
 
+    <div class="card settings-card settings-readonly-card">
+        <h3>Basisbehoefte uit je meting</h3>
+        <p>De app haalt deze waarde automatisch uit <strong>Kcal behoefte</strong> in de meting die bij de gekozen datum hoort.</p>
+        <p id="basisKcalInfo" class="settings-value">Wordt geladen…</p>
+        <p class="settings-note">Zonder een bruikbare meting gebruikt de app 2.000 kcal als terugvalwaarde.</p>
+    </div>
+
+    <div class="settings-actions">
+        <button class="primary" id="saveSettingsBtn" onclick="slaInstellingenOp()">Instellingen opslaan</button>
+        <p id="settingsSaveMessage" class="settings-save-message" role="status" aria-live="polite"></p>
+    </div>
+</div>
+
+<!-- ================= VOEDINGSMIDDELEN ================= -->
+<div id="voedingsmiddelen" class="tab">
+    <div class="settings-heading food-products-heading">
+        <p class="eyebrow">VOEDING</p>
+        <h2>Voedingsmiddelen</h2>
+        <p>Beheer je eigen producten en de voedingsmiddelenlijst van NEVO. Beide lijsten zijn doorzoekbaar bij recepten en dagregistraties.</p>
+    </div>
     <section class="card settings-card custom-food-manager" aria-labelledby="customFoodManagerTitle">
         <div class="section-heading"><div><h3 id="customFoodManagerTitle">Mijn eigen producten</h3><p>Beheer producten die je zelf hebt toegevoegd of die automatisch zijn aangemaakt. Waarden zijn per 100 gram of milliliter.</p></div><i data-lucide="notebook-tabs" aria-hidden="true"></i></div>
         <form id="customFoodManagerForm" class="custom-food-manager-form">
@@ -556,14 +579,6 @@
             <div><button id="customProductPreviousPage" class="secondary" type="button">Vorige</button><button id="customProductNextPage" class="secondary" type="button">Volgende</button></div>
         </nav>
     </section>
-
-    <div class="card settings-card settings-readonly-card">
-        <h3>Basisbehoefte uit je meting</h3>
-        <p>De app haalt deze waarde automatisch uit <strong>Kcal behoefte</strong> in de meting die bij de gekozen datum hoort.</p>
-        <p id="basisKcalInfo" class="settings-value">Wordt geladen…</p>
-        <p class="settings-note">Zonder een bruikbare meting gebruikt de app 2.000 kcal als terugvalwaarde.</p>
-    </div>
-
     <div class="card settings-card settings-readonly-card nevo-settings-card">
         <div class="section-heading"><div><h3>Voedingsmiddelenlijst (NEVO)</h3><p id="nevoActiveVersion">Er is nog geen NEVO-lijst geïnstalleerd.</p></div><i data-lucide="database" aria-hidden="true"></i></div>
         <p>Zoek voedingsmiddelen uit de Nederlandse RIVM-tabel. Je kunt later een nieuwe officiële NEVO-download hier installeren.</p>
@@ -571,11 +586,6 @@
         <span id="nevoFileName" class="selected-file-name">Geen NEVO-bestand gekozen</span>
         <p id="nevoImportStatus" class="settings-save-message" role="status" aria-live="polite"></p>
         <small id="nevoCitation">De productwaarden worden met bron en versie vermeld.</small>
-    </div>
-
-    <div class="settings-actions">
-        <button class="primary" id="saveSettingsBtn" onclick="slaInstellingenOp()">Instellingen opslaan</button>
-        <p id="settingsSaveMessage" class="settings-save-message" role="status" aria-live="polite"></p>
     </div>
 </div>
 
@@ -738,6 +748,10 @@
     <button onclick="showTab('smaakprofiel')" id="navSmaakprofiel" data-section="food">
         <i data-lucide="heart" aria-hidden="true"></i>
         <span>Smaakprofiel</span>
+    </button>
+    <button onclick="showTab('voedingsmiddelen')" id="navVoedingsmiddelen" data-section="food">
+        <i data-lucide="library-big" aria-hidden="true"></i>
+        <span>Producten</span>
     </button>
 </div>
 <script type="module" src="javascript.js"></script>

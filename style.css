@@ -350,6 +350,7 @@ label {
 #analyse.active-tab,
 #instellingen.active-tab,
 #smaakprofiel.active-tab,
+#voedingsmiddelen.active-tab,
 #doel.active-tab {
     display: grid;
     align-content: start;
@@ -1427,6 +1428,9 @@ label {
 #instellingen.active-tab {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+#voedingsmiddelen.active-tab { grid-template-columns: minmax(0, 1fr); }
+.food-products-heading { grid-column: 1 / -1; }
 
 .settings-heading {
     grid-column: 1 / -1;
@@ -3510,7 +3514,8 @@ table.compact.daily-data-table tr:hover td {
     .daily-entry-footer > button { width: 100%; }
 }
 .custom-food-manager > .section-heading > svg { width: 20px; height: 20px; color: var(--teal, #0b8d84); }
-#instellingen.active-tab > .custom-food-manager { grid-column: 1 / -1; }
+#voedingsmiddelen.active-tab > .custom-food-manager,
+#voedingsmiddelen.active-tab > .nevo-settings-card { grid-column: 1 / -1; }
 .custom-food-manager-form { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(82px, .75fr)); align-items: end; gap: 9px; margin: 14px 0 7px; padding: 13px; border: 1px solid #dce5f0; border-radius: 11px; background: #f8faff; }
 .custom-food-manager-form > label, .custom-food-manager-search { display: grid; min-width: 0; gap: 5px; color: #40516a; font-size: 11px; font-weight: 650; }
 .custom-food-manager-form input, .custom-food-manager-form select, .custom-food-manager-search input { min-width: 0; width: 100%; min-height: 38px; margin: 0; padding: 7px 9px; font-size: 12px; }

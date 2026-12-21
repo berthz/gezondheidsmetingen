@@ -109,7 +109,7 @@ export function showTab(tab){
     if(!activeTab) return;
     activeTab.classList.add("active-tab");
 
-    if(tab === "recepten" || tab === "smaakprofiel") document.body.dataset.section = "food";
+    if(tab === "recepten" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
     else if(tab !== "instellingen") document.body.dataset.section = "health";
 
     // actieve knop highlight
@@ -143,6 +143,10 @@ export function showTab(tab){
     if(tab === "instellingen"){
         updateInstellingenUI();
         updateGoogleHealthConnectionUI();
+    }
+
+    if(tab === "voedingsmiddelen"){
+        window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     }
 
 	// 🔥 mobile nav active state
