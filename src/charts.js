@@ -1,5 +1,5 @@
 import { state } from "./state.js";
-import { velden, labels, formatDatum, getKleur, getWaarde, movingAverage } from "./domain.js";
+import { velden, labels, formatDatum, formatNumber, getKleur, getWaarde, movingAverage } from "./domain.js";
 import { getData } from "./measurements.js";
 
 Chart.register(ChartDataLabels);
@@ -35,7 +35,7 @@ window.tekenGrafiek = function(){
 	let trend = movingAverage(waarden);
 	const formatWaarde = value => value == null || !Number.isFinite(Number(value))
 		? ""
-		: new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value));
+		: formatNumber(Number(value), 1);
 
     if(chart) chart.destroy();
 
@@ -218,7 +218,7 @@ window.tekenCombi = function(){
 					color: "#24436a",
 					padding: 3,
 					formatter: function(value, context) {
-					return value == null ? "" : new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value));
+					return value == null ? "" : formatNumber(Number(value), 1);
 				},
 					font: {
 						family: "Inter, Segoe UI, sans-serif",
@@ -251,7 +251,7 @@ window.tekenCombi = function(){
 					ticks: {
 						color: "#718198",
 						font: { family: "Inter, Segoe UI, sans-serif", size: 10 },
-						callback: value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value))
+						callback: value => formatNumber(Number(value), 1)
 					}
 				},
 				y1: {
@@ -265,7 +265,7 @@ window.tekenCombi = function(){
 					ticks: {
 						color: "#718198",
 						font: { family: "Inter, Segoe UI, sans-serif", size: 10 },
-						callback: value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value))
+						callback: value => formatNumber(Number(value), 1)
 					}
 				}
 			}

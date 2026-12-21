@@ -1082,6 +1082,15 @@ label {
 /* Analyse en gegevensbeheer */
 #analyse.active-tab {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+#analyse.active-tab > * {
+    min-width: 0;
+    max-width: 100%;
 }
 
 .analysis-page-heading {
@@ -1325,6 +1334,7 @@ label {
 .backup-action-label {
     display: flex;
     align-items: center;
+    min-width: 0;
     gap: 8px;
     margin-bottom: 9px;
     color: var(--text);
@@ -1340,6 +1350,12 @@ label {
 
 .backup-action-label .info-icon {
     margin-left: auto;
+}
+
+.backup-action-label .tooltip {
+    right: 0;
+    left: auto;
+    width: min(300px, calc(100vw - 32px));
 }
 
 .backup-action-buttons {
@@ -3277,7 +3293,9 @@ canvas {
 
 /* Compacte dagtabel in de doelweergave. */
 table.compact.daily-data-table {
-    min-width: 790px;
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
     font-size: 12px;
 }
 
@@ -3294,6 +3312,70 @@ table.compact.daily-data-table td {
     border-bottom-color: #e1e9f3;
     font-size: 12px;
     line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+    table.compact.daily-data-table {
+        display: block;
+    }
+
+    table.compact.daily-data-table .daily-data-header {
+        display: none;
+    }
+
+    table.compact.daily-data-table .daily-data-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-bottom: 9px;
+        overflow: hidden;
+        border: 1px solid #dce5f0;
+        border-radius: 9px;
+        background: #fff;
+    }
+
+    table.compact.daily-data-table .daily-data-row td {
+        display: flex;
+        min-width: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+        padding: 8px 9px;
+        border: 0;
+        border-bottom: 1px solid #edf1f5;
+        background: #fff;
+        white-space: normal;
+    }
+
+    table.compact.daily-data-table .daily-data-row td::before {
+        color: #62738a;
+        content: attr(data-label);
+        font-size: 9px;
+        font-weight: 700;
+        line-height: 1.25;
+        text-transform: uppercase;
+    }
+
+    table.compact.daily-data-table .daily-data-row td:nth-child(6) {
+        grid-column: 1 / -1;
+    }
+
+    table.compact.daily-data-table .daily-data-row td:nth-child(7) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        justify-content: flex-end;
+        gap: 7px;
+        border-bottom: 0;
+    }
+
+    table.compact.daily-data-table .daily-data-row td:nth-child(7)::before {
+        margin-right: auto;
+        align-self: center;
+    }
+
+    #dagTabel {
+        overflow-x: clip;
+    }
 }
 
 table.compact.daily-data-table tr:nth-child(even) td {

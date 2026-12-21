@@ -1,4 +1,5 @@
 import { state } from "./state.js";
+import { formatNumber } from "./domain.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
 import { getCustomProductReferences, removeUnusedCustomProduct } from "./settings.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
@@ -8,7 +9,7 @@ import { NUTRITION_KEYS as keys, sumNutritionValues } from "./nutrition.js";
 import { createDayFoodEntryId, updateDayFoodEntries } from "./dayFoodStorage.js";
 
 const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
-const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(Number(value) || 0);
+const fmt = value => formatNumber(Number(value) || 0, 1);
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 let builderProduct = null;
 let builderUnitWasChosen = false;

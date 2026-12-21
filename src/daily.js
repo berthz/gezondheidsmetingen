@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
-import { formatDatum, perPagina } from "./domain.js";
+import { formatDatum, formatNumber, paginateItems, perPagina } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
@@ -181,8 +181,8 @@ export function updateDailyKcalSummary(){
 	const date = document.getElementById("doelDatum")?.value;
 	const day = getDagData().find(item => item.datum === date);
 	const totalKcal = Number(document.getElementById("kcalIn")?.value) || 0;
-	const formatKcal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
-	const formatGrams = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
+	const formatKcal = value => formatNumber(value, 0);
+	const formatGrams = value => formatNumber(value, 1);
 	const totalMacros = {
 		carbs: Number(document.getElementById("manualCarbsIn")?.value) || 0,
 		protein: Number(document.getElementById("manualProteinIn")?.value) || 0,
@@ -246,7 +246,7 @@ export function updateDoelUI(){
     let procent = Math.min((totaal / doel.kcal) * 100, 100);
 	procent = Number(procent.toFixed(2));
 
-    const formatGetal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+    const formatGetal = value => formatNumber(value, 0);
 	document.getElementById("goalSummaryGoal").textContent =
 		`Doel: ${doel.kg} kg (${formatGetal(doel.kcal)} kcal tekort)`;
 	document.getElementById("goalSummaryStart").textContent =
@@ -301,31 +301,33 @@ export function toonDagTabel(){
 
     let data = [...getDagData()].sort((a,b) => new Date(b.datum) - new Date(a.datum));
 
-    let start = state.paginaDagen * perPagina;
-    let eind = start + perPagina;
-
-    let subset = data.slice(start, eind);
+    const page = paginateItems(data, state.paginaDagen, perPagina);
+    state.paginaDagen = page.pageIndex;
+    const subset = page.items;
 
     let div = document.getElementById("dagTabel");
 
     const table = document.createElement("table");
     table.className = "compact daily-data-table";
     const headerRow = document.createElement("tr");
+	headerRow.className = "daily-data-header";
 	["Datum", "Kcal-inname", "Stappen", "Activiteit (kcal)", "Sport", "Resultaat", "Acties"].forEach(label => {
         const heading = document.createElement("th");
+        heading.scope = "col";
         heading.textContent = label;
         headerRow.appendChild(heading);
     });
     table.appendChild(headerRow);
 
-    function addCell(row, value) {
+    function addCell(row, value, label) {
         const cell = document.createElement("td");
         cell.textContent = value ?? "";
+        cell.dataset.label = label;
         row.appendChild(cell);
         return cell;
     }
 
-    const formatKcal = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 }).format(value);
+	const formatKcal = value => formatNumber(value, 2);
     subset.forEach(d => {
 	const displayedKcalIn = Number(getDailyInputValues(d).kcal) || 0;
 	const opgeslagenStapWaarde = Number(d.kcalPerStap);
@@ -352,8 +354,9 @@ export function toonDagTabel(){
 		: berekendTotaal;
 	const verschil = displayedKcalIn - totaalVerbruik;
 		const row = document.createElement("tr");
-		addCell(row, formatDatum(d.datum));
-		const intakeCell = addCell(row, "");
+		row.className = "daily-data-row";
+		addCell(row, formatDatum(d.datum), "Datum");
+		const intakeCell = addCell(row, "", "Kcal-inname");
 		intakeCell.append(document.createTextNode(formatKcal(displayedKcalIn)));
 		const foodEntries = Object.values(d.foodEntries || {});
 		const dayNutrition = getDayNutritionTotals(d);
@@ -367,7 +370,7 @@ export function toonDagTabel(){
 		const manualMacroDataPresent = manualMacroKeys.some(key => Number(d[key]) > 0)
 			|| manualMacroEnteredKeys.some(key => d[key] === true);
 		const macroInputPresent = manualKcal > 0 || foodEntries.length > 0 || manualMacroDataPresent;
-		const grams = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
+		const grams = value => formatNumber(value, 1);
 		const targets = getNutritionTargets();
 		if(foodEntries.length){
 			const breakdown = document.createElement("small");
@@ -379,17 +382,17 @@ export function toonDagTabel(){
 			intakeCell.append(document.createElement("br"), breakdown);
 		}
 
-		const stepsCell = addCell(row, "");
-		stepsCell.append(document.createTextNode(new Intl.NumberFormat("nl-NL").format(Number(d.stappen) || 0)));
-		const activityCell = addCell(row, "");
+		const stepsCell = addCell(row, "", "Stappen");
+		stepsCell.append(document.createTextNode(formatNumber(Number(d.stappen) || 0, 0)));
+		const activityCell = addCell(row, "", "Activiteit (kcal)");
 		const actiefVerbruik = stappenKcal + Math.round(sportKcal);
 		activityCell.textContent = actiefVerbruik > 0 ? `≈ ${formatKcal(actiefVerbruik)} kcal` : "—";
 
-		const sportCell = addCell(row, "");
+		const sportCell = addCell(row, "", "Sport");
 		sportCell.className = `daily-sport-cell ${d.sport ? "sport-yes" : "sport-no"}`;
 		sportCell.textContent = d.sport ? "✓" : "×";
 
-		const resultCell = addCell(row, "");
+		const resultCell = addCell(row, "", "Resultaat");
 		resultCell.className = "daily-result-cell";
 		const resultContent = document.createElement("div");
 		resultContent.className = "daily-result-content";
@@ -512,7 +515,7 @@ export function toonDagTabel(){
 		resultContent.appendChild(info);
 		resultCell.appendChild(resultContent);
 
-		const actionsCell = addCell(row, "");
+		const actionsCell = addCell(row, "", "Acties");
 		const editButton = document.createElement("button");
 		editButton.type = "button";
 		editButton.className = "editDagBtn";
@@ -533,14 +536,14 @@ export function toonDagTabel(){
 	pagination.className = "paginatie";
 	pagination.append(document.createTextNode(`Pagina ${state.paginaDagen + 1} `));
 
-if(state.paginaDagen > 0){
+	if(page.hasPrevious){
     const previousButton = document.createElement("button");
     previousButton.id = "prevDagBtn";
     previousButton.textContent = "←";
     pagination.appendChild(previousButton);
 }
 
-if(eind < data.length){
+if(page.hasNext){
     const nextButton = document.createElement("button");
     nextButton.id = "nextDagBtn";
     nextButton.textContent = "→";
@@ -690,7 +693,7 @@ function tekenTrendGrafiek(){
 					},
 					ticks: {
 						callback: function(value) {
-							return new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(value);
+							return formatNumber(value, 0);
 						},
 						color: "#62738a"
 					}
@@ -846,7 +849,7 @@ export function updateInzichten(){
     voegInzichtToe(
         "Beste dag",
         formatDatum(besteDag.datum),
-        ` (${new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 }).format(Math.round(besteDag.tekort))} kcal)`,
+        ` (${formatNumber(Math.round(besteDag.tekort), 0)} kcal)`,
         null,
         "calendar-days"
     );

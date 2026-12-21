@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
-import { velden, labels, perPagina, formatDatum } from "./domain.js";
+import { velden, labels, perPagina, formatDatum, formatNumber, paginateItems } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
@@ -434,10 +434,10 @@ export function toonTabel(){
             : `${filteredData.length} van ${data.length} metingen`;
     }
 
-    const pageCount = Math.max(1, Math.ceil(filteredData.length / perPagina));
-    state.paginaMetingen = Math.min(state.paginaMetingen, pageCount - 1);
-    const start = state.paginaMetingen * perPagina;
-    const subset = filteredData.slice(start, start + perPagina);
+    const page = paginateItems(filteredData, state.paginaMetingen, perPagina);
+    state.paginaMetingen = page.pageIndex;
+    const { pageCount } = page;
+    const subset = page.items;
     const div = document.getElementById("tabel");
 
     const table = document.createElement("table");
@@ -475,7 +475,7 @@ export function toonTabel(){
                 const value = meting[field];
                 cell.textContent = value === null || value === undefined || value === ""
                     ? "—"
-                    : `${new Intl.NumberFormat("nl-NL", { maximumFractionDigits: field === "kcal" ? 0 : 1 }).format(Number(value))}${unit}`;
+                    : `${formatNumber(Number(value), field === "kcal" ? 0 : 1)}${unit}`;
             }
             row.appendChild(cell);
         });
@@ -503,7 +503,7 @@ export function toonTabel(){
     pagination.className = "paginatie";
     pagination.append(document.createTextNode(`Pagina ${state.paginaMetingen + 1} van ${pageCount}`));
 
-	if(state.paginaMetingen > 0){
+	if(page.hasPrevious){
 		const previousButton = document.createElement("button");
 		previousButton.id = "prevMetBtn";
 		previousButton.setAttribute("aria-label", "Vorige pagina");
@@ -511,7 +511,7 @@ export function toonTabel(){
 		pagination.appendChild(previousButton);
 	}
 
-	if(start + perPagina < filteredData.length){
+	if(page.hasNext){
 		const nextButton = document.createElement("button");
 		nextButton.id = "nextMetBtn";
 		nextButton.setAttribute("aria-label", "Volgende pagina");

@@ -1,5 +1,34 @@
 export const perPagina = 10;
 
+const numberFormatters = new Map();
+
+export function formatNumber(value, maximumFractionDigits = 0, fallback = 0) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return fallback;
+    const digits = Math.max(0, Math.floor(Number(maximumFractionDigits) || 0));
+    if (!numberFormatters.has(digits)) {
+        numberFormatters.set(digits, new Intl.NumberFormat("nl-NL", { maximumFractionDigits: digits }));
+    }
+    return numberFormatters.get(digits).format(number);
+}
+
+export function paginateItems(items, pageIndex, pageSize) {
+    const size = Math.max(1, Math.floor(Number(pageSize) || 1));
+    const pageCount = Math.max(1, Math.ceil(items.length / size));
+    const currentPage = Math.min(Math.max(0, Math.floor(Number(pageIndex) || 0)), pageCount - 1);
+    const start = currentPage * size;
+    const end = Math.min(start + size, items.length);
+    return {
+        pageIndex: currentPage,
+        pageCount,
+        start,
+        end,
+        items: items.slice(start, end),
+        hasPrevious: currentPage > 0,
+        hasNext: end < items.length
+    };
+}
+
 export const velden = [
 "gewicht",
 "bmi",

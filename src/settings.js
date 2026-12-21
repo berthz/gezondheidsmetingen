@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
-import { formatDatum } from "./domain.js";
+import { formatDatum, formatNumber, paginateItems } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, get, set, push, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
@@ -559,7 +559,7 @@ export async function updateGoogleHealthConnectionUI(){
         } else if(data.lastSyncError){
             setGoogleHealthStatus(`Verbonden. Laatste fout: ${data.lastSyncError}`, "error");
         } else if(data.lastSyncAt){
-            const steps = Number.isFinite(Number(data.lastSyncedSteps)) ? ` · ${Number(data.lastSyncedSteps).toLocaleString("nl-NL")} stappen` : "";
+            const steps = Number.isFinite(Number(data.lastSyncedSteps)) ? ` · ${formatNumber(data.lastSyncedSteps, 0)} stappen` : "";
             setGoogleHealthStatus(`Verbonden · laatst bijgewerkt ${formatGoogleHealthDate(data.lastSyncAt)}${steps}.`, "success");
         } else {
             setGoogleHealthStatus("Verbonden. Er is nog geen synchronisatie uitgevoerd.", "success");
@@ -602,7 +602,7 @@ export function initializeGoogleHealthControls(){
             const failed = skipped.some(item => item.reason === "sync-failed");
             await updateGoogleHealthConnectionUI();
             if(updated.length){
-                const summary = updated.map(item => `${Number(item.steps).toLocaleString("nl-NL")} stappen op ${formatDatum(item.date)}`).join("; ");
+                const summary = updated.map(item => `${formatNumber(item.steps, 0)} stappen op ${formatDatum(item.date)}`).join("; ");
                 setGoogleHealthStatus(`Synchronisatie klaar: ${summary}.${failed ? " Een andere datum kon niet worden bijgewerkt; probeer opnieuw." : " Deze waarden vervangen eventuele handmatige stappen."}`, failed ? "error" : "success");
             } else if(skipped.some(item => item.reason === "not-connected")){
                 setGoogleHealthStatus("Er is geen actieve Google Health-koppeling. Verbind opnieuw.", "error");
@@ -848,16 +848,16 @@ function renderCustomProductList() {
     const allProducts = [...(state.customFoods || [])]
         .filter(product => !query || customProductNameKey(product.name).includes(query))
         .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "nl"));
-    const pageCount = Math.max(1, Math.ceil(allProducts.length / pageSize));
-    customProductPage = Math.min(customProductPage, pageCount);
-    const start = (customProductPage - 1) * pageSize;
-    const products = allProducts.slice(start, start + pageSize);
+    const page = paginateItems(allProducts, customProductPage - 1, pageSize);
+    customProductPage = page.pageIndex + 1;
+    const { pageCount, start, end } = page;
+    const products = page.items;
     const pagination = document.getElementById("customProductPagination");
     if (pagination) {
         pagination.hidden = allProducts.length === 0;
-        document.getElementById("customProductPageInfo").textContent = allProducts.length ? `${start + 1}–${Math.min(start + pageSize, allProducts.length)} van ${allProducts.length} producten · pagina ${customProductPage} van ${pageCount}` : "Geen producten";
-        document.getElementById("customProductPreviousPage").disabled = customProductPage <= 1;
-        document.getElementById("customProductNextPage").disabled = customProductPage >= pageCount;
+        document.getElementById("customProductPageInfo").textContent = allProducts.length ? `${start + 1}–${end} van ${allProducts.length} producten · pagina ${customProductPage} van ${pageCount}` : "Geen producten";
+        document.getElementById("customProductPreviousPage").disabled = !page.hasPrevious;
+        document.getElementById("customProductNextPage").disabled = !page.hasNext;
     }
     container.replaceChildren();
     if (!products.length) {

@@ -8,6 +8,8 @@ import { meldOpslagfout } from "./errors.js";
 import { sumNutritionValues } from "./nutrition.js";
 import { addDayFoodEntry } from "./dayFoodStorage.js";
 import { findExactProductMatches, findDuplicateOwnProduct, normalizeProductName } from "./productSearch.js";
+import { compressImageFile } from "./imageProcessing.js";
+import { formatNumber } from "./domain.js";
 import { ref, push, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 
@@ -21,7 +23,7 @@ let speechSegmentText = "";
 let draftItems = [];
 
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
-const fmt = value => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 }).format(value);
+const fmt = value => formatNumber(value, 1, 0);
 const confidenceLabel = value => ({ high: "hoog", medium: "gemiddeld", low: "laag", unknown: "onbekend" })[value] || "onbekend";
 function itemConversion(item) {
     if (!item.product) return null;
@@ -82,25 +84,18 @@ function optionsFor(query) {
     return matches;
 }
 
-function compressMealImage(file) {
+async function compressMealImage(file) {
+    let blob;
+    try {
+        blob = await compressImageFile(file, { maxDimension: 2048, mimeType: "image/jpeg", quality: 0.88, alpha: false });
+    } catch (error) {
+        throw new Error(error.message || "Deze foto kon niet worden voorbereid.");
+    }
     return new Promise((resolve, reject) => {
-        createImageBitmap(file).then(bitmap => {
-            const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-            const context = canvas.getContext("2d", { alpha: false });
-            if (!context) { bitmap.close?.(); reject(new Error("De foto kon niet worden voorbereid.")); return; }
-            context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            bitmap.close?.();
-            canvas.toBlob(blob => {
-                if (!blob) { reject(new Error("De foto kon niet worden verkleind.")); return; }
-                const reader = new FileReader();
-                reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
-                reader.onload = () => resolve(reader.result);
-                reader.readAsDataURL(blob);
-            }, "image/jpeg", 0.88);
-        }).catch(() => reject(new Error("Deze foto kon niet worden geopend. Kies een JPG-, PNG- of WebP-foto.")));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("De foto kon niet worden gelezen."));
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(blob);
     });
 }
 

@@ -1,20 +1,17 @@
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { getDagData, getDoel } from "./daily.js";
 import { getCalorieSettings, getNutritionTargets } from "./settings.js";
-import { formatDatum } from "./domain.js";
+import { formatDatum, formatNumber } from "./domain.js";
 import { getDayNutritionTotals } from "./nutrition.js";
 
 let gewichtChart = null;
 
-const numberFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
-const kcalFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 0 });
-
 function displayKilos(value){
-    return numberFormat.format(value);
+    return formatNumber(value, 1);
 }
 
 function displayKcal(value){
-    return kcalFormat.format(value);
+    return formatNumber(value, 0);
 }
 
 function setNutritionResult(id, value, status, explanation){
@@ -144,7 +141,6 @@ function renderDaySummary(){
     const manualMacroDataPresent = manualMacroKeys.some(key => Number(entry[key]) > 0)
         || manualMacroEnteredKeys.some(key => entry[key] === true);
     const macroInputPresent = manualKcal > 0 || foodEntries.length > 0 || manualMacroDataPresent;
-    const gramFormat = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 1 });
     const targets = getNutritionTargets();
     const hasKcalIntake = intake > 0 || foodEntries.length > 0;
     const steps = Number(entry.stappen) || 0;
@@ -180,7 +176,7 @@ function renderDaySummary(){
         const foodComplete = foodEntries.every(item => item[recipeKey] !== undefined && item[recipeKey] !== null);
         const complete = macroInputPresent && manualComplete && foodComplete;
         const status = !complete ? "unknown" : amount > target ? "over" : "good";
-        const value = !macroInputPresent ? "Niet ingevoerd" : `${complete ? "" : "Bekend: "}${gramFormat.format(amount)} / ${gramFormat.format(target)} g`;
+        const value = !macroInputPresent ? "Niet ingevoerd" : `${complete ? "" : "Bekend: "}${formatNumber(amount, 1)} / ${formatNumber(target, 1)} g`;
         const missingParts = [];
         if(manualKcal > 0 && !manualComplete) missingParts.push("handmatige macro-invoer ontbreekt");
         if(!foodComplete) missingParts.push("een voedingsregistratie mist deze voedingswaarde");
@@ -191,7 +187,7 @@ function renderDaySummary(){
     setMacroResult("dashboardProteinResult", "Eiwitten", macroTotals.protein, targets.proteinTargetG, "manualProteinEntered", "protein");
     setMacroResult("dashboardFatResult", "Vetten", macroTotals.fat, targets.fatTargetG, "manualFatEntered", "fat");
 
-    document.getElementById("dashboardSteps").textContent = new Intl.NumberFormat("nl-NL").format(steps);
+    document.getElementById("dashboardSteps").textContent = formatNumber(steps, 0);
     document.getElementById("dashboardIntake").textContent = `${displayKcal(intake)} kcal`;
     document.getElementById("dashboardActivity").textContent = `${displayKcal(activity)} kcal`;
     document.getElementById("dashboardBurned").textContent = `${displayKcal(totalBurned)} kcal`;

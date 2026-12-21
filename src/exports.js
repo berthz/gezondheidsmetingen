@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
-import { velden, labels, formatDatum, getWaarde, genereerBestandsnaam } from "./domain.js";
+import { velden, labels, formatDatum, formatNumber, getWaarde, genereerBestandsnaam } from "./domain.js";
 import { getData } from "./measurements.js";
 import { getDagData } from "./daily.js";
 import { meldOpslagfout } from "./errors.js";
@@ -24,11 +24,7 @@ const pdfColors = {
 };
 
 function formatPdfNumber(value, decimals = 1){
-    const number = Number(value);
-    if(!Number.isFinite(number)) return "-";
-    return new Intl.NumberFormat("nl-NL", { maximumFractionDigits: decimals })
-        .format(number)
-        .replace(/\u2212/g, "-");
+    return String(formatNumber(value, decimals, "-")).replace(/\u2212/g, "-");
 }
 
 function formatPdfCell(meting, key){

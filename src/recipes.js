@@ -15,6 +15,8 @@ import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/fireba
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
 import { findFoodProductMatches as searchFoodProducts, findExactProductMatches, findDuplicateOwnProduct } from "./productSearch.js";
+import { compressImageFile } from "./imageProcessing.js";
+import { formatNumber } from "./domain.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
@@ -50,10 +52,6 @@ let nevoLoadState = "idle";
 function safeNumber(value, fallback = 0) {
     const number = Number(value);
     return Number.isFinite(number) ? number : fallback;
-}
-
-function formatNumber(value, digits = 0) {
-    return new Intl.NumberFormat("nl-NL", { maximumFractionDigits: digits }).format(safeNumber(value));
 }
 
 function setRecipeSpeechStatus(message, isError = false) {
@@ -1836,28 +1834,13 @@ function selectedIngredientData() {
 }
 
 function compressImage(file) {
-    return new Promise((resolve, reject) => {
-        const image = new Image();
-        const sourceUrl = URL.createObjectURL(file);
-        image.onload = async () => {
-            URL.revokeObjectURL(sourceUrl);
-            const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-            canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-            const context = canvas.getContext("2d");
-            if (!context) return reject(new Error("Afbeelding kon niet worden verkleind."));
-            context.drawImage(image, 0, 0, canvas.width, canvas.height);
-            let quality = 0.78;
-            const encode = () => canvas.toBlob(blob => {
-                if (!blob) return reject(new Error("Afbeelding kon niet worden verwerkt."));
-                if (blob.size > 600 * 1024 && quality > 0.45) { quality -= 0.1; encode(); return; }
-                resolve(blob);
-            }, "image/webp", quality);
-            encode();
-        };
-        image.onerror = () => { URL.revokeObjectURL(sourceUrl); reject(new Error("Een afbeelding kon niet worden geopend.")); };
-        image.src = sourceUrl;
+    return compressImageFile(file, {
+        maxDimension: 1200,
+        mimeType: "image/webp",
+        quality: 0.78,
+        maxBytes: 600 * 1024,
+        minQuality: 0.45,
+        qualityStep: 0.1
     });
 }
 
