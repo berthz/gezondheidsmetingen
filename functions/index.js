@@ -70,6 +70,20 @@ const mealNutritionEstimateSchema = {
     } } } }
 };
 
+function openAiUsageCostUsd(usage, { input, cachedInput, output }) {
+    if (!usage || !Number.isFinite(Number(usage.input_tokens)) || !Number.isFinite(Number(usage.output_tokens))) return null;
+    const inputTokens = Math.max(0, Number(usage.input_tokens));
+    const outputTokens = Math.max(0, Number(usage.output_tokens));
+    const cachedTokens = Math.min(inputTokens, Math.max(0, Number(usage.input_tokens_details?.cached_tokens) || 0));
+    return ((inputTokens - cachedTokens) * input + cachedTokens * cachedInput + outputTokens * output) / 1_000_000;
+}
+
+function mealPhotoModelConfig(choice) {
+    if (choice === "gpt-5.4") return { id: "gpt-5.4", label: "GPT-5.4", reasoningEffort: "medium", imageDetail: "original", rates: { input: 1.25, cachedInput: 0.125, output: 7.5 } };
+    if (choice === "gpt-6-luna-low") return { id: "gpt-6-luna", label: "GPT-6 Luna zuiniger", reasoningEffort: "low", imageDetail: "high", rates: { input: 0.1, cachedInput: 0.01, output: 0.5 } };
+    return { id: "gpt-6-luna", label: "GPT-6 Luna grondiger", reasoningEffort: "high", imageDetail: "original", rates: { input: 0.1, cachedInput: 0.01, output: 0.5 } };
+}
+
 const onlineNutritionSchema = {
     type: "object", additionalProperties: false, required: ["items"],
     properties: { items: { type: "array", items: { type: "object", additionalProperties: false, required: ["name", "found", "kcal", "carbs", "protein", "fat", "gramsPerPiece", "gramsPerMl", "sourceName", "sourceUrl", "confidence", "note"], properties: {
@@ -357,7 +371,10 @@ exports.lookupDailyFoodNutrition = onCall({ region: "europe-west1", secrets: [OP
     try {
         const parsed = JSON.parse(outputText);
         if (!Array.isArray(parsed.items) || parsed.items.length !== items.length) throw new Error("Het aantal resultaten klopt niet.");
-        return { items: parsed.items.map((item, index) => ({ ...item, name: items[index].name })) };
+        const searchCalls = (result.output || []).filter(item => item.type === "web_search_call").length;
+        const tokenCost = openAiUsageCostUsd(result.usage, { input: 0.75, cachedInput: 0.075, output: 4.5 });
+        const costUsd = tokenCost === null ? null : tokenCost + searchCalls * 0.01;
+        return { items: parsed.items.map((item, index) => ({ ...item, name: items[index].name })), costUsd };
     } catch (error) { console.error("Online voedingswaarden hadden geen geldige structuur:", error.message); throw new HttpsError("internal", "De online zoekresultaten hadden geen bruikbare structuur."); }
 });
 
@@ -386,21 +403,26 @@ exports.parseDailyFood = onCall({ region: "europe-west1", secrets: [OPENAI_API_K
     catch (error) { console.error("AI-daginvoer had geen geldige structuur:", error.message); throw new HttpsError("internal", "De AI gaf geen bruikbare lijst terug."); }
 });
 
-exports.analyzeMealPhoto = onCall({ region: "europe-west1", secrets: [OPENAI_API_KEY], timeoutSeconds: 90, memory: "512MiB", maxInstances: 2 }, async request => {
+exports.analyzeMealPhoto = onCall({ region: "europe-west1", secrets: [OPENAI_API_KEY], timeoutSeconds: 180, memory: "512MiB", maxInstances: 2 }, async request => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Log in om een maaltijdfoto te analyseren.");
-    const imageDataUrl = typeof request.data?.imageDataUrl === "string" ? request.data.imageDataUrl : "";
-    const match = imageDataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/);
-    if (!match || imageDataUrl.length > 5_000_000) throw new HttpsError("invalid-argument", "Kies een geldige, verkleinde JPG-, PNG- of WebP-foto van maximaal ongeveer 3,5 MB.");
-    const imageBytes = Buffer.from(match[2], "base64");
-    if (!imageBytes.length || imageBytes.length > 3_500_000) throw new HttpsError("invalid-argument", "De maaltijdfoto is te groot. Kies een kleinere foto.");
+    const imageDataUrls = Array.isArray(request.data?.imageDataUrls) ? request.data.imageDataUrls : (typeof request.data?.imageDataUrl === "string" ? [request.data.imageDataUrl] : []);
+    if (!imageDataUrls.length || imageDataUrls.length > 6) throw new HttpsError("invalid-argument", "Kies 1 tot 6 maaltijd foto’s.");
+    const modelConfig = mealPhotoModelConfig(request.data?.modelChoice);
+    const imageParts = imageDataUrls.map(imageDataUrl => {
+        const match = typeof imageDataUrl === "string" ? imageDataUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/) : null;
+        if (!match || imageDataUrl.length > 1_200_000) throw new HttpsError("invalid-argument", "Elke foto moet een verkleinde JPG-, PNG- of WebP-foto van maximaal ongeveer 850 kB zijn.");
+        const imageBytes = Buffer.from(match[2], "base64");
+        if (!imageBytes.length || imageBytes.length > 900_000) throw new HttpsError("invalid-argument", "Een maaltijd foto is te groot. Kies een kleinere foto.");
+        return { type: "input_image", image_url: imageDataUrl, detail: modelConfig.imageDetail };
+    });
 
     let response;
     try {
         response = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { "Authorization": `Bearer ${OPENAI_API_KEY.value()}`, "Content-Type": "application/json" }, body: JSON.stringify({
-            model: "gpt-5.4", reasoning: { effort: "medium" }, store: false, max_output_tokens: 4000,
+            model: modelConfig.id, reasoning: { effort: modelConfig.reasoningEffort }, store: false, max_output_tokens: 4000,
             input: [
-                { role: "developer", content: [{ type: "input_text", text: "Analyseer de maaltijd voor een Nederlandse voedingsregistratie. Dit is uitsluitend herkenning van zichtbaar eten en een schatting van de werkelijk gegeten hoeveelheid; bereken of raad geen voedingswaarden. Geef elk duidelijk herkenbaar voedingsmiddel als apart item met een korte, herbruikbare Nederlandse productnaam. Beschrijf bereidingswijze alleen wanneer die zichtbaar/duidelijk is (bijvoorbeeld gekookt, gebakken, gefrituurd). Als een samengesteld gerecht niet betrouwbaar in losse producten te verdelen is, geef het als één samengesteld product. Schat de eetbare hoeveelheid zoals geserveerd in gram; schat ieder zichtbaar onderdeel apart en gebruik geen standaard 100 g als portie. Gebruik schaal en bord als grove referentie en geef een brede, realistische portieschatting; doe geen schijnprecisie. Neem geen verborgen olie, saus of ingrediënten aan. Als product of hoeveelheid onzeker is, zeg dat kort in note en verlaag confidence. Bij geen herkenbaar eten: lege items-lijst en leg dat uit in notes. Geef maximaal 20 items." }] },
-                { role: "user", content: [{ type: "input_text", text: "Herken de zichtbare maaltijdonderdelen en schat de eetbare hoeveelheid van elk onderdeel in gram." }, { type: "input_image", image_url: imageDataUrl, detail: "original" }] }
+                { role: "developer", content: [{ type: "input_text", text: "Analyseer alle bijgevoegde foto’s samen voor een Nederlandse voedingsregistratie. Foto’s kunnen hetzelfde gerecht vanuit meerdere hoeken tonen of verschillende maaltijden zijn: tel een bord of onderdeel niet dubbel wanneer het duidelijk opnieuw op een andere foto zichtbaar is; tel afzonderlijke porties in verschillende maaltijden wel mee. Herken zichtbaar eten en schat de werkelijk gegeten hoeveelheid; bereken of raad hier geen voedingswaarden. Geef elk duidelijk herkenbaar voedingsmiddel als apart item met een korte, herbruikbare Nederlandse productnaam. Beschrijf bereidingswijze alleen wanneer die zichtbaar/duidelijk is (bijvoorbeeld gekookt, gebakken, gefrituurd). Als een samengesteld gerecht niet betrouwbaar in losse producten te verdelen is, geef het als één samengesteld product. Schat de eetbare hoeveelheid zoals geserveerd in gram; schat ieder zichtbaar onderdeel apart en gebruik geen standaard 100 g als portie. Gebruik schaal en bord als grove referentie en geef een realistische schatting zonder schijnprecisie. Neem geen verborgen olie, saus of ingrediënten aan. Als product of hoeveelheid onzeker is, zeg dat kort in note en verlaag confidence. Bij geen herkenbaar eten: lege items-lijst en leg dat uit in notes. Geef maximaal 20 items." }] },
+                { role: "user", content: [{ type: "input_text", text: "Herken de zichtbare maaltijdonderdelen op deze foto’s en schat de eetbare hoeveelheid van elk onderdeel in gram." }, ...imageParts] }
             ],
             text: { format: { type: "json_schema", name: "meal_photo_nutrition", strict: true, schema: mealPhotoSchema } }
         }) });
@@ -416,7 +438,7 @@ exports.analyzeMealPhoto = onCall({ region: "europe-west1", secrets: [OPENAI_API
     try {
         const parsed = JSON.parse(outputText);
         if (!Array.isArray(parsed.items) || parsed.items.length > 20 || parsed.items.some(item => !item.name?.trim() || !Number.isFinite(item.amountGrams) || item.amountGrams <= 0)) throw new Error("De fotogegevens zijn onvolledig.");
-        return { parsed: { items: parsed.items, notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 10) : [] } };
+        return { parsed: { items: parsed.items, notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 10) : [] }, model: modelConfig.label, costUsd: openAiUsageCostUsd(result.usage, modelConfig.rates) };
     } catch (error) { console.error("AI-maaltijdfoto had geen geldige structuur:", error.message); throw new HttpsError("internal", "De AI gaf geen bruikbare voedingsschatting terug."); }
 });
 
@@ -424,10 +446,11 @@ exports.estimateMealPhotoNutrition = onCall({ region: "europe-west1", secrets: [
     if (!request.auth) throw new HttpsError("unauthenticated", "Log in om ontbrekende voedingswaarden te schatten.");
     const items = Array.isArray(request.data?.items) ? request.data.items : [];
     if (!items.length || items.length > 20 || items.some(item => typeof item?.name !== "string" || !item.name.trim() || item.name.length > 160)) throw new HttpsError("invalid-argument", "Geef 1 tot 20 geldige productnamen op.");
+    const modelConfig = mealPhotoModelConfig(request.data?.modelChoice);
     let response;
     try {
         response = await fetch("https://api.openai.com/v1/responses", { method: "POST", headers: { "Authorization": `Bearer ${OPENAI_API_KEY.value()}`, "Content-Type": "application/json" }, body: JSON.stringify({
-            model: "gpt-5.4", reasoning: { effort: "medium" }, store: false, max_output_tokens: 3000,
+            model: modelConfig.id, reasoning: { effort: modelConfig.reasoningEffort }, store: false, max_output_tokens: 3000,
             input: [
                 { role: "developer", content: [{ type: "input_text", text: "Schat de gebruikelijke voedingswaarde per 100 gram van elk genoemd product, in de genoemde bereidingsvorm. Dit is alleen een terugval wanneer NEVO en een betrouwbare online bron geen match opleverden. Gebruik gangbare Nederlandse voedingswaarden, maak geen merkclaim en verzin geen extra ingrediënten. Geef waarden als niet-negatieve getallen, behoud exact dezelfde volgorde en productnamen en vermeld onzekerheid in note. confidence moet eerlijk de onzekerheid weergeven." }] },
                 { role: "user", content: [{ type: "input_text", text: JSON.stringify(items.map(item => ({ name: item.name, note: item.note || "" }))) }] }
@@ -446,7 +469,7 @@ exports.estimateMealPhotoNutrition = onCall({ region: "europe-west1", secrets: [
     try {
         const parsed = JSON.parse(outputText);
         if (!Array.isArray(parsed.items) || parsed.items.length !== items.length || parsed.items.some(item => [item.kcal, item.carbs, item.protein, item.fat].some(value => !Number.isFinite(value) || value < 0))) throw new Error("Ongeldige voedingswaarden.");
-        return { items: parsed.items.map((item, index) => ({ ...item, name: items[index].name })) };
+        return { items: parsed.items.map((item, index) => ({ ...item, name: items[index].name })), model: modelConfig.label, costUsd: openAiUsageCostUsd(result.usage, modelConfig.rates) };
     } catch (error) { console.error("Terugvalschatting had geen geldige structuur:", error.message); throw new HttpsError("internal", "De AI gaf geen bruikbare voedingsschatting terug."); }
 });
 

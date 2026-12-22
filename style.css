@@ -3543,10 +3543,18 @@ table.compact.daily-data-table tr:hover td {
 .daily-photo-icon svg { width: 21px; height: 21px; }
 .daily-photo-card h4 { margin: 0 0 4px; font-size: 13px; }
 .daily-photo-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.daily-photo-model-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-top: 9px; color: #23354d; font-size: 11px; font-weight: 650; }
+.daily-photo-model-choice select { min-height: 34px; padding: 5px 9px; font-size: 11px; }
+.daily-photo-card .daily-photo-cost-info { margin-top: 6px; font-size: 10px; }
 .daily-photo-card > button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .daily-photo-card > button svg { width: 16px; height: 16px; }
 .daily-photo-card > span { grid-column: 2 / -1; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .daily-photo-card > span.is-error { color: var(--danger, #c62828); }
+.daily-meal-photo-preview { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.daily-meal-photo-count { flex-basis: 100%; color: var(--muted); font-size: 11px; }
+.daily-meal-photo-thumb { display: flex; align-items: center; gap: 6px; padding: 5px; border: 1px solid #dbe5f1; border-radius: 8px; background: #f8faff; }
+.daily-meal-photo-thumb img { display: block; width: 52px; height: 52px; border-radius: 5px; object-fit: cover; }
+.daily-meal-photo-thumb button { min-height: 30px; padding: 4px 8px; font-size: 10px; }
 .daily-chatgpt-import-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 9px 12px; padding: 14px; border: 1px solid #dbe5f1; border-radius: 11px; background: #fff; }
 .daily-chatgpt-import-card h4 { margin: 0 0 4px; font-size: 13px; }
 .daily-chatgpt-import-card p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
@@ -3581,7 +3589,7 @@ table.compact.daily-data-table tr:hover td {
     .daily-food-tab { min-height: 42px; flex-direction: column; gap: 2px; padding: 5px 1px; font-size: 9px; }
     .daily-food-tab svg { width: 15px; height: 15px; }
     .daily-photo-card { grid-template-columns: auto minmax(0, 1fr); gap: 9px; }
-    .daily-photo-card > button, .daily-photo-card > span { grid-column: 1 / -1; }
+    .daily-photo-card > button, .daily-photo-card > span, .daily-meal-photo-preview { grid-column: 1 / -1; }
     .daily-photo-card > button { justify-content: center; }
     .daily-chatgpt-import-card { grid-template-columns: minmax(0, 1fr); }
     .daily-chatgpt-import-card > button, .daily-chatgpt-import-card > textarea, .daily-chatgpt-import-actions { grid-column: 1; }

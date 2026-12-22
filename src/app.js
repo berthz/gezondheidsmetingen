@@ -92,6 +92,7 @@ onAuthStateChanged(auth, (user) => {
         databaseUnsubscribers.push(onValue(ref(db, "instellingen/" + user.uid), (snapshot) => {
             if (state.currentUser?.uid !== user.uid) return;
             state.instellingenData = snapshot.val() || {};
+            window.dispatchEvent(new Event("instellingen-bijgewerkt"));
             updateInstellingenUI();
             updateFoodProfileUI();
             updateRecipeTasteUI();

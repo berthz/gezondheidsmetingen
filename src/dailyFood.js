@@ -21,10 +21,12 @@ let speechRestartTimer = null;
 let speechSessionText = "";
 let speechSegmentText = "";
 let draftItems = [];
+let selectedMealPhotos = [];
 
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const fmt = value => formatNumber(value, 1, 0);
 const confidenceLabel = value => ({ high: "hoog", medium: "gemiddeld", low: "laag", unknown: "onbekend" })[value] || "onbekend";
+const formatApiCost = value => `$${Number(value).toFixed(Number(value) < 0.01 ? 5 : 4)}`;
 function itemConversion(item) {
     if (!item.product) return null;
     if (item.onlineProposal && item.unit === "stuk" && number(item.onlineProposal.gramsPerPiece) > 0) return { value: number(item.onlineProposal.gramsPerPiece), label: "AI-voorstel gewicht per stuk; controleer de bron." };
@@ -87,7 +89,7 @@ function optionsFor(query) {
 async function compressMealImage(file) {
     let blob;
     try {
-        blob = await compressImageFile(file, { maxDimension: 2048, mimeType: "image/jpeg", quality: 0.88, alpha: false });
+        blob = await compressImageFile(file, { maxDimension: 1800, mimeType: "image/jpeg", quality: 0.82, maxBytes: 850_000, minQuality: 0.45, alpha: false });
     } catch (error) {
         throw new Error(error.message || "Deze foto kon niet worden voorbereid.");
     }
@@ -133,8 +135,10 @@ async function getOrCreatePhotoProduct(item, nutrition, provenance) {
     return product;
 }
 
-async function resolveMealItems(identifiedItems, notes, { status, button, source, title }) {
+async function resolveMealItems(identifiedItems, notes, { status, button, source, title, initialApiCostUsd = null, modelChoice = "gpt-6-luna-high" }) {
     if (!Array.isArray(identifiedItems) || !identifiedItems.length) throw new Error((notes || []).join(" ") || "Er zijn geen herkenbare producten gevonden.");
+    let apiCostUsd = Number.isFinite(initialApiCostUsd) ? initialApiCostUsd : 0;
+    let apiCostKnown = Number.isFinite(initialApiCostUsd);
     const items = identifiedItems.map(raw => ({
         name: String(raw.name || "").trim().slice(0, 120),
         amountGrams: number(raw.amountGrams),
@@ -152,7 +156,13 @@ async function resolveMealItems(identifiedItems, notes, { status, button, source
     let onlineFailed = false;
     if (unmatched.length) {
         status("NEVO en je eigen producten gecontroleerd; betrouwbare voedingsbronnen opzoeken…");
-        try { onlineResults = await lookupOnlineFoodNutrition(unmatched.map(item => ({ name: item.name, amount: 100, unit: "g" }))); }
+        try {
+            const lookupResult = await lookupOnlineFoodNutrition(unmatched.map(item => ({ name: item.name, amount: 100, unit: "g" })), { includeCost: source === "photo" });
+            if (source === "photo") {
+                onlineResults = lookupResult.items || [];
+                if (Number.isFinite(lookupResult.costUsd)) { apiCostUsd += lookupResult.costUsd; apiCostKnown = true; }
+            } else onlineResults = lookupResult;
+        }
         catch (error) { console.warn("Online bron zoeken voor maaltijdfoto is mislukt:", error); onlineFailed = true; }
     }
 
@@ -173,7 +183,8 @@ async function resolveMealItems(identifiedItems, notes, { status, button, source
     if (estimatesNeeded.length) {
         status(onlineFailed ? "Online zoeken is niet gelukt; voedingswaarden als laatste stap schatten…" : "Geen betrouwbare bron gevonden; voedingswaarden als laatste stap schatten…");
         const estimate = httpsCallable(functions, "estimateMealPhotoNutrition", { timeout: 90000 });
-        const result = await estimate({ items: estimatesNeeded.map(({ item }) => ({ name: item.name, note: item.note })) });
+        const result = await estimate({ items: estimatesNeeded.map(({ item }) => ({ name: item.name, note: item.note })), modelChoice });
+        if (source === "photo" && Number.isFinite(result.data?.costUsd)) { apiCostUsd += result.data.costUsd; apiCostKnown = true; }
         estimatesNeeded.forEach(({ index }, position) => {
             const estimateItem = result.data?.items?.[position];
             if (!estimateItem || [estimateItem.kcal, estimateItem.carbs, estimateItem.protein, estimateItem.fat].some(value => !Number.isFinite(Number(value)) || Number(value) < 0)) throw new Error(`Voedingswaarden voor ${items[index].name} konden niet worden geschat.`);
@@ -195,12 +206,19 @@ async function resolveMealItems(identifiedItems, notes, { status, button, source
     }
     draftItems = photoItems;
     const saved = await saveDraft(button, { source, title });
-    if (saved) status(`${photoItems.length} ${photoItems.length === 1 ? "product" : "producten"} automatisch aan ${document.getElementById("doelDatum")?.value || "de dag"} toegevoegd. Hoeveelheden en ontbrekende voedingswaarden zijn schattingen.${(notes || []).length ? ` ${(notes || []).join(" ")}` : ""}`);
+    if (saved) {
+        const costMessage = source === "photo" && apiCostKnown ? ` OpenAI-kosten voor deze verwerking: ${formatApiCost(apiCostUsd)}.` : "";
+        status(`${photoItems.length} ${photoItems.length === 1 ? "product" : "producten"} automatisch aan ${document.getElementById("doelDatum")?.value || "de dag"} toegevoegd. Hoeveelheden en ontbrekende voedingswaarden zijn schattingen.${costMessage}${(notes || []).length ? ` ${(notes || []).join(" ")}` : ""}`);
+        if (source === "photo" && apiCostKnown) {
+            const costInfo = document.getElementById("dailyMealPhotoCostInfo");
+            if (costInfo) costInfo.textContent = `Werkelijke OpenAI-kosten laatste verwerking: ${formatApiCost(apiCostUsd)} (fotobeoordeling, online zoekstap en eventuele AI-terugvalschatting).`;
+        }
+    }
     else status("De maaltijd is herkend, maar opslaan is niet gelukt. Controleer de melding bij de dagregistratie.", true);
     return saved;
 }
 
-async function analyzeMealPhoto(file, button) {
+async function analyzeMealPhotos(files, button) {
     const status = document.getElementById("dailyMealPhotoStatus");
     const date = document.getElementById("doelDatum")?.value;
     const setPhotoStatus = (message, error = false) => {
@@ -208,22 +226,78 @@ async function analyzeMealPhoto(file, button) {
     };
     if (!state.currentUser) { setPhotoStatus("Log in om een maaltijdfoto aan je dag toe te voegen.", true); return; }
     if (!date) { setPhotoStatus("Kies eerst de dag waarop je deze maaltijd wilt registreren.", true); return; }
-    if (!file || !file.type.startsWith("image/")) { setPhotoStatus("Kies een geldige maaltijdphoto.", true); return; }
+    if (!files.length || files.some(file => !file.type.startsWith("image/"))) { setPhotoStatus("Kies één of meer geldige foto’s.", true); return; }
+    if (files.length > 6) { setPhotoStatus("Kies maximaal 6 foto’s tegelijk.", true); return; }
 
+    let photoModelCostUsd = null;
     button.disabled = true;
     try {
-        setPhotoStatus("Foto verkleinen en maaltijd herkennen…");
-        const imageDataUrl = await compressMealImage(file);
+        const modelChoice = document.getElementById("dailyMealPhotoEffort")?.value || "gpt-6-luna-high";
+        const modelLabel = modelChoice === "gpt-5.4" ? "GPT-5.4" : modelChoice === "gpt-6-luna-low" ? "GPT-6 Luna · zuiniger" : "GPT-6 Luna · grondiger";
+        setPhotoStatus(`${files.length} ${files.length === 1 ? "foto verkleinen" : "foto’s verkleinen"} en met ${modelLabel} analyseren…`);
+        const imageDataUrls = await Promise.all(files.map(compressMealImage));
         await waitForNevoList();
-        const analyze = httpsCallable(functions, "analyzeMealPhoto", { timeout: 90000 });
-        const response = await analyze({ imageDataUrl });
+        const analyze = httpsCallable(functions, "analyzeMealPhoto", { timeout: 180000 });
+        const response = await analyze({ imageDataUrls, modelChoice });
+        photoModelCostUsd = response.data?.costUsd;
         const parsed = response.data?.parsed;
-        const saved = await resolveMealItems(parsed?.items, parsed?.notes || [], { status: setPhotoStatus, button, source: "photo", title: "Maaltijdfoto (AI)" });
-        if (saved) { const input = document.getElementById("dailyMealPhotoInput"); if (input) input.value = ""; }
+        const saved = await resolveMealItems(parsed?.items, parsed?.notes || [], { status: setPhotoStatus, button, source: "photo", title: "Maaltijdfoto (AI)", initialApiCostUsd: response.data?.costUsd, modelChoice });
+        if (saved) { selectedMealPhotos = []; renderMealPhotoSelection(); }
     } catch (error) {
         console.error("Maaltijdfoto verwerken is mislukt:", error);
-        setPhotoStatus(error.message || "De maaltijdfoto kon niet worden verwerkt. Probeer het opnieuw.", true);
-    } finally { button.disabled = false; }
+        const modelLabel = document.getElementById("dailyMealPhotoEffort")?.selectedOptions?.[0]?.textContent || "Het gekozen model";
+        const costMessage = Number.isFinite(photoModelCostUsd) ? ` ${modelLabel} heeft voor de fotobeoordeling ${formatApiCost(photoModelCostUsd)} aan API-kosten gebruikt.` : "";
+        setPhotoStatus(`${error.message || "De maaltijdfoto kon niet worden verwerkt. Probeer het opnieuw."}${costMessage}`, true);
+    } finally { button.disabled = selectedMealPhotos.length === 0 || selectedMealPhotos.length > 6; }
+}
+
+function renderMealPhotoSelection() {
+    const preview = document.getElementById("dailyMealPhotoPreview");
+    const analyzeButton = document.getElementById("dailyMealPhotoAnalyze");
+    if (analyzeButton) analyzeButton.disabled = selectedMealPhotos.length === 0 || selectedMealPhotos.length > 6;
+    if (!preview) return;
+    preview.replaceChildren();
+    selectedMealPhotos.forEach((file, index) => {
+        const card = document.createElement("div");
+        card.className = "daily-meal-photo-thumb";
+        const image = document.createElement("img");
+        image.src = URL.createObjectURL(file);
+        image.alt = `Gekozen maaltijd foto ${index + 1}`;
+        image.onload = () => URL.revokeObjectURL(image.src);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "secondary";
+        remove.textContent = "Verwijder";
+        remove.setAttribute("aria-label", `Foto ${index + 1} verwijderen`);
+        remove.addEventListener("click", () => { selectedMealPhotos.splice(index, 1); renderMealPhotoSelection(); });
+        card.append(image, remove);
+        preview.append(card);
+    });
+    if (selectedMealPhotos.length) {
+        const count = document.createElement("span");
+        count.className = "daily-meal-photo-count";
+        count.textContent = `${selectedMealPhotos.length} van maximaal 6 foto’s geselecteerd`;
+        preview.prepend(count);
+    }
+}
+
+function setPhotoSelectionStatus(message, error = false) {
+    const status = document.getElementById("dailyMealPhotoStatus");
+    if (status) { status.textContent = message; status.classList.toggle("is-error", error); }
+}
+
+function updatePhotoModelPreference() {
+    const select = document.getElementById("dailyMealPhotoEffort");
+    const savedChoice = state.instellingenData?.mealPhotoModel;
+    const legacyChoice = state.instellingenData?.mealPhotoReasoning === "low" ? "gpt-6-luna-low" : "gpt-6-luna-high";
+    if (select) select.value = savedChoice || legacyChoice;
+    const costInfo = document.getElementById("dailyMealPhotoCostInfo");
+    if (costInfo) {
+        const prices = select?.value === "gpt-5.4"
+            ? "GPT-5.4: $1,25 per miljoen invoertokens, $0,13 per miljoen gecachte invoertokens en $7,50 per miljoen uitvoertokens."
+            : "GPT-6 Luna: $0,10 per miljoen invoertokens, $0,01 per miljoen gecachte invoertokens en $0,50 per miljoen uitvoertokens.";
+        costInfo.textContent = `${prices} De app toont na afloop de werkelijke kosten, inclusief eventuele online zoek- en AI-terugvalstappen.`;
+    }
 }
 
 const chatGptMealPrompt = `Bekijk de bijgevoegde foto van de maaltijd voor mijn Nederlandse voedingsregistratie. Geef uitsluitend geldige JSON terug, zonder markdown of uitleg, in exact deze vorm:
@@ -409,17 +483,54 @@ async function analyzeTranscript() {
 
 export function initializeDailyFoodUI() {
     initializeSpeech();
+    updatePhotoModelPreference();
+    window.addEventListener("instellingen-bijgewerkt", updatePhotoModelPreference);
+    const photoEffortSelect = document.getElementById("dailyMealPhotoEffort");
+    if (photoEffortSelect && !photoEffortSelect.dataset.bound) {
+        photoEffortSelect.dataset.bound = "true";
+        photoEffortSelect.addEventListener("change", async () => {
+            const userId = state.currentUser?.uid;
+            const modelChoice = photoEffortSelect.value;
+            if (!userId) { updatePhotoModelPreference(); setPhotoSelectionStatus("Log in om je AI-keuze op te slaan.", true); return; }
+            try {
+                await set(ref(db, `instellingen/${userId}/mealPhotoModel`), modelChoice);
+                state.instellingenData = { ...(state.instellingenData || {}), mealPhotoModel: modelChoice };
+                updatePhotoModelPreference();
+                setPhotoSelectionStatus(`${photoEffortSelect.selectedOptions[0]?.textContent || "Modelkeuze"} opgeslagen voor je account.`);
+            } catch (error) {
+                updatePhotoModelPreference();
+                setPhotoSelectionStatus("Je keuze kon niet worden opgeslagen.", true);
+                console.error("AI-fotoanalyse-instelling opslaan is mislukt:", error);
+            }
+        });
+    }
     const analyze = document.getElementById("dailyFoodAnalyze");
     if (analyze && !analyze.dataset.bound) { analyze.dataset.bound = "true"; analyze.addEventListener("click", analyzeTranscript); }
     const photoButton = document.getElementById("dailyMealPhotoButton");
     const photoInput = document.getElementById("dailyMealPhotoInput");
+    const photoAnalyzeButton = document.getElementById("dailyMealPhotoAnalyze");
     if (photoButton && photoInput && !photoButton.dataset.bound) {
         photoButton.dataset.bound = "true";
         photoButton.addEventListener("click", () => photoInput.click());
         photoInput.addEventListener("change", () => {
-            const file = photoInput.files?.[0];
+            const files = Array.from(photoInput.files || []);
             photoInput.value = "";
-            if (file) void analyzeMealPhoto(file, photoButton);
+            if (selectedMealPhotos.length + files.length > 6) {
+                setPhotoSelectionStatus("Je kunt maximaal 6 foto’s tegelijk selecteren.", true);
+                return;
+            }
+            selectedMealPhotos.push(...files);
+            renderMealPhotoSelection();
+            setPhotoSelectionStatus(files.length ? "Foto’s klaar. Druk op ‘Analyseer foto’s’ om ze samen te verwerken." : "");
+        });
+    }
+    if (photoAnalyzeButton && !photoAnalyzeButton.dataset.bound) {
+        photoAnalyzeButton.dataset.bound = "true";
+        photoAnalyzeButton.addEventListener("click", async () => {
+            const files = [...selectedMealPhotos];
+            photoButton.disabled = true;
+            try { await analyzeMealPhotos(files, photoAnalyzeButton); }
+            finally { photoButton.disabled = false; }
         });
     }
     const copyPrompt = document.getElementById("dailyFoodCopyChatGPTPrompt");
