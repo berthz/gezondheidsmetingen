@@ -77,11 +77,13 @@ body:not(.authenticated) > .bottom-nav {
     letter-spacing: -0.02em;
 }
 
-.brand-mark svg {
-    width: 25px;
-    height: 25px;
-    color: var(--primary);
-    stroke-width: 2.2;
+.brand-mark img {
+    display: block;
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    border-radius: 8px;
 }
 
 .auth-bar {
@@ -2377,9 +2379,9 @@ canvas {
         font-size: 17px;
     }
 
-    .brand-mark svg {
-        width: 22px;
-        height: 22px;
+    .brand-mark img {
+        width: 32px;
+        height: 32px;
     }
 
     .auth-bar {
