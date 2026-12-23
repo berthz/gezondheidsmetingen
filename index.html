@@ -58,6 +58,9 @@
     <button onclick="showTab('recepten')" id="tabBtnRecepten">
         <i data-lucide="chef-hat" aria-hidden="true"></i><span>Recepten</span>
     </button>
+    <button onclick="showTab('receptenAgent')" id="tabBtnReceptenAgent">
+        <i data-lucide="sparkles" aria-hidden="true"></i><span>Recepten ontdekken</span>
+    </button>
     <button onclick="showTab('smaakprofiel')" id="tabBtnSmaakprofiel">
         <i data-lucide="heart" aria-hidden="true"></i><span>Smaakprofiel</span>
     </button>
@@ -430,6 +433,32 @@
 </div>
 
 <!-- ================= SMAAKPROFIEL ================= -->
+<div id="receptenAgent" class="tab">
+    <div class="recipe-page-heading">
+        <div><p class="eyebrow">JOUW VOEDING</p><h2>Recepten ontdekken</h2><p>AI-voorstellen op basis van jouw opdracht en smaakprofiel. Ze komen pas in Mijn recepten nadat jij ze toevoegt.</p></div>
+    </div>
+    <div class="recipe-agent-top-grid">
+        <section class="card recipe-agent-search-card">
+            <div class="section-heading"><div><h3>Nieuwe zoekopdracht</h3><p>Vink optionele filters aan. Je smaakprofiel wordt alleen gebruikt als je dat aanvinkt.</p></div></div>
+            <label for="recipeAgentPrompt">Wat voor recepten zoek je?<textarea id="recipeAgentPrompt" rows="2" maxlength="1200" placeholder="Bijvoorbeeld: makkelijke Amerikaanse diners met kip die geschikt zijn om in te vriezen."></textarea></label>
+            <div id="recipeAgentRunFilters" class="recipe-agent-filters" aria-live="polite"></div>
+            <div class="recipe-agent-filter-management"><p>Je kunt deze groepen en vinkjes zelf aanpassen. De tekst bij een vinkje legt uit wat de AI ermee moet doen.</p><button type="button" class="secondary" id="recipeAgentManageFilters">Filters beheren</button></div>
+            <div class="recipe-agent-search-actions"><label for="recipeAgentCount">Aantal voorstellen<select id="recipeAgentCount"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label><p id="recipeAgentRunStatus" role="status" aria-live="polite"></p><button class="primary" id="recipeAgentRunNow" type="button"><i data-lucide="sparkles" aria-hidden="true"></i> Start agent nu</button></div>
+        </section>
+        <section class="card recipe-agent-schedule-card">
+            <div class="section-heading"><div><h3>Geplande opdracht</h3><p>Optioneel; de agent zoekt dan ook als je app gesloten is.</p></div><label class="recipe-agent-switch"><input id="recipeAgentScheduleEnabled" type="checkbox" aria-label="Geplande receptenopdracht inschakelen"><span></span></label></div>
+            <p id="recipeAgentScheduleSummary" class="recipe-agent-schedule-summary">Niet ingeschakeld</p>
+            <button type="button" class="secondary" id="recipeAgentEditSchedule">Opdracht aanpassen</button>
+            <p id="recipeAgentScheduleStatus" class="recipe-agent-status" role="status" aria-live="polite"></p>
+        </section>
+    </div>
+    <section class="card recipe-agent-results-card">
+        <div class="section-heading"><div><h3>Voorstellen</h3><p>Nog niet toegevoegd aan Mijn recepten. Je kiest per recept wat je wilt bewaren.</p></div><span class="recipe-count" id="recipeAgentProposalCount">0 voorstellen</span></div>
+        <div id="recipeAgentRunList" class="recipe-agent-runs" hidden></div>
+        <div id="recipeAgentProposals" class="recipe-agent-proposals" aria-live="polite"></div>
+    </section>
+</div>
+
 <div id="smaakprofiel" class="tab">
     <div class="settings-heading">
         <h2>Mijn smaakprofiel</h2>
@@ -731,6 +760,21 @@
     </div>
     <img id="recipeImageDialogImage" alt="">
 </dialog>
+<dialog id="recipeAgentScheduleDialog" class="recipe-agent-dialog" aria-labelledby="recipeAgentScheduleTitle">
+    <div class="recipe-agent-dialog-heading"><div><p class="eyebrow">AGENTINSTELLINGEN</p><h3 id="recipeAgentScheduleTitle">Geplande opdracht aanpassen</h3></div><button type="button" class="secondary icon-button" id="recipeAgentScheduleClose" aria-label="Venster sluiten"><i data-lucide="x" aria-hidden="true"></i></button></div>
+    <label class="recipe-agent-dialog-enabled"><input id="recipeAgentScheduleDialogEnabled" type="checkbox"> Deze opdracht automatisch uitvoeren</label>
+    <label for="recipeAgentSchedulePrompt">Zoekopdracht<textarea id="recipeAgentSchedulePrompt" rows="3" maxlength="1200" placeholder="Bijvoorbeeld: 10 makkelijke dinerrecepten voor foodprep"></textarea></label>
+    <div class="recipe-agent-schedule-fields"><label for="recipeAgentScheduleDay">Dag<select id="recipeAgentScheduleDay"><option value="monday">Maandag</option><option value="tuesday">Dinsdag</option><option value="wednesday">Woensdag</option><option value="thursday">Donderdag</option><option value="friday">Vrijdag</option><option value="saturday" selected>Zaterdag</option><option value="sunday">Zondag</option></select></label><label for="recipeAgentScheduleTime">Tijd<input id="recipeAgentScheduleTime" type="time" value="07:00"></label><label for="recipeAgentScheduleCount">Aantal<select id="recipeAgentScheduleCount"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></label></div>
+    <div class="recipe-agent-dialog-filters"><h4>Filters voor deze geplande opdracht</h4><div id="recipeAgentScheduleFilters" class="recipe-agent-filters"></div></div>
+    <div class="recipe-agent-dialog-actions"><p id="recipeAgentScheduleDialogStatus" role="status" aria-live="polite"></p><button type="button" class="primary" id="recipeAgentScheduleSave">Planning opslaan</button></div>
+</dialog>
+<dialog id="recipeAgentFiltersDialog" class="recipe-agent-dialog recipe-agent-filters-dialog" aria-labelledby="recipeAgentFiltersTitle">
+    <div class="recipe-agent-dialog-heading"><div><p class="eyebrow">AANPASBARE FILTERS</p><h3 id="recipeAgentFiltersTitle">Filtergroepen beheren</h3></div><button type="button" class="secondary icon-button" id="recipeAgentFiltersClose" aria-label="Venster sluiten"><i data-lucide="x" aria-hidden="true"></i></button></div>
+    <p class="recipe-agent-filter-help">Een vinkje bestaat uit een naam en een instructie. Alleen als je het aanvinkt, stuurt de app die instructie mee met de zoekopdracht. Voorbeeld: naam ‘Vegetarisch’, instructie ‘Gebruik geen vlees of vis en kies een vegetarische eiwitbron.’</p>
+    <p class="recipe-agent-filter-help">De AI probeert de instructie tijdens het zoeken te volgen. Dit is geen automatische controle achteraf. Je wijzigingen gelden voor nieuwe eenmalige en geplande zoekopdrachten.</p>
+    <div id="recipeAgentFilterGroupList" class="recipe-agent-filter-group-list"></div>
+    <div class="recipe-agent-filter-manager-actions"><button type="button" class="secondary" id="recipeAgentAddFilterGroup">Groep toevoegen</button><p id="recipeAgentFiltersStatus" role="status" aria-live="polite"></p><button type="button" class="primary" id="recipeAgentFiltersSave">Filters opslaan</button></div>
+</dialog>
 <div class="bottom-nav">
     <button onclick="showTab('metingen')" id="navMetingen" data-section="health">
         <i data-lucide="activity"></i>
@@ -749,6 +793,10 @@
     <button onclick="showTab('recepten')" id="navRecepten" data-section="food">
         <i data-lucide="chef-hat" aria-hidden="true"></i>
         <span>Recepten</span>
+    </button>
+    <button onclick="showTab('receptenAgent')" id="navReceptenAgent" data-section="food">
+        <i data-lucide="sparkles" aria-hidden="true"></i>
+        <span>Ontdekken</span>
     </button>
     <button onclick="showTab('smaakprofiel')" id="navSmaakprofiel" data-section="food">
         <i data-lucide="heart" aria-hidden="true"></i>

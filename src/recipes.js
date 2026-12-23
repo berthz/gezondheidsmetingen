@@ -25,7 +25,7 @@ const CACHE_DB_NAME = "gezondheidsmetingen-nevo-cache";
 const CACHE_STORE_NAME = "productlijsten";
 let activeUnsubscribers = [];
 let selectedCategory = "alle";
-const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner" };
+const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner", tussendoor: "Tussendoor" };
 let recipeCategories = { ...defaultRecipeCategories };
 let recipeCategoriesCustomized = false;
 let selectedRecipeId = "";
@@ -47,6 +47,7 @@ let recipeAudioChunks = [];
 let recipeAudioUrl = "";
 let discardRecipeRecording = false;
 let pendingCustomFoodRow = null;
+let pendingAgentProposalId = "";
 let nevoLoadState = "idle";
 
 function safeNumber(value, fallback = 0) {
@@ -281,7 +282,7 @@ function renderRecipeDraft(draft) {
 }
 
 function normalizeDraft(draft) {
-    const allowedCategories = ["ontbijt", "lunch", "diner"];
+    const allowedCategories = ["ontbijt", "lunch", "diner", "tussendoor"];
     const allowedUnits = ["g", "ml", "stuk", "eetlepel", "theelepel"];
     const suggestedCategory = allowedCategories.includes(draft?.category) && Object.hasOwn(recipeCategories, draft.category)
         ? draft.category
@@ -405,7 +406,8 @@ function setRecipeUrlImportStatus(message, isError = false) {
 
 function acceptRecipeDraft() {
     if (!recipeDraft) return;
-    if (recipeDraft.sourceUrl) document.getElementById("recipeSourceUrl").value = recipeDraft.sourceUrl;
+    const draftSourceUrl = recipeDraft.sourceUrl || "";
+    if (draftSourceUrl) document.getElementById("recipeSourceUrl").value = draftSourceUrl;
     document.getElementById("recipeTitle").value = recipeDraft.title;
     document.getElementById("recipeCategory").value = recipeDraft.category;
     document.getElementById("recipeServings").value = recipeDraft.servings;
@@ -1442,6 +1444,7 @@ function renderMacroPreview() {
         return { product, amount, gramsPerUnit: conversion };
     });
     rows.forEach((row, index) => {
+        updateIngredientRowValidation(row);
         const entry = ingredients[index];
         const preview = row.querySelector(".ingredient-nutrition-chips");
         if (preview) preview.replaceWith(createIngredientNutritionChips(calculateFoodNutrition(entry), "ingredient-nutrition-editor"));
@@ -1455,6 +1458,48 @@ function renderMacroPreview() {
     preview.replaceChildren(title, values);
     const source = document.getElementById("recipeSourceNote");
     if (source) source.textContent = `Hele gerecht: ${formatNumber(totals.kcal)} kcal · ${formatNumber(totals.carbs, 1)} g koolhydraten · ${formatNumber(totals.protein, 1)} g eiwitten · ${formatNumber(totals.fat, 1)} g vetten. ${nutritionCitation(completeIngredients)}`;
+}
+
+function ingredientRowValidationMessage(row) {
+    const product = row._product;
+    const searchValue = row.querySelector(".ingredient-product-search")?.value.trim() || "";
+    const amountValue = row.querySelector(".ingredient-amount")?.value.trim() || "";
+    if (!product && !searchValue && !amountValue) return "";
+    if (!product) return "Kies een NEVO- of eigen product.";
+    const amount = Number(amountValue);
+    if (!amountValue || !Number.isFinite(amount) || amount <= 0) return "Vul de hoeveelheid van dit product in.";
+    const missingNutrition = MACRO_KEYS.some(key => product[key] === null || product[key] === undefined || !Number.isFinite(Number(product[key])));
+    if (missingNutrition) return "Dit product mist voedingswaarden. Kies een ander product of vul de waarden aan.";
+    const unit = row.querySelector(".ingredient-unit-select")?.value || product.basisUnit || "g";
+    if (unit !== (product.basisUnit || "g")) {
+        const conversion = Number(row.querySelector(".ingredient-conversion")?.value);
+        if (!Number.isFinite(conversion) || conversion <= 0) return "Vul de omrekening in g/ml per eenheid in.";
+    }
+    return "";
+}
+
+function updateIngredientRowValidation(row) {
+    const message = ingredientRowValidationMessage(row);
+    row.classList.toggle("has-validation-error", Boolean(message));
+    const search = row.querySelector(".ingredient-product-search");
+    const amount = row.querySelector(".ingredient-amount");
+    const unit = row.querySelector(".ingredient-unit-select");
+    const conversion = row.querySelector(".ingredient-conversion");
+    for (const input of [search, amount, unit, conversion]) input?.removeAttribute("aria-invalid");
+    let error = row.querySelector(".ingredient-row-error");
+    if (!message) {
+        error?.remove();
+        return "";
+    }
+    if (!error) {
+        error = textElement("small", "", "ingredient-row-error");
+        error.setAttribute("role", "status");
+        row.append(error);
+    }
+    error.textContent = message;
+    const invalidControl = !row._product ? search : !amount?.value.trim() || Number(amount.value) <= 0 ? amount : message.includes("omrekening") ? conversion : search;
+    invalidControl?.setAttribute("aria-invalid", "true");
+    return message;
 }
 
 function addIngredientRow(initial = null) {
@@ -1663,6 +1708,7 @@ function openCustomFoodForRow(row) {
 }
 
 function resetEditor() {
+    pendingAgentProposalId = "";
     pendingCustomFoodRow = null;
     discardRecipeRecording = true;
     stopRecipeRecording();
@@ -1733,6 +1779,30 @@ function closeEditor() {
     document.querySelector(".recipe-day-log-card").hidden = false;
     editorGeneratedImages = [];
     clearPreviewUrls();
+    pendingAgentProposalId = "";
+}
+
+export async function openAgentRecipeInEditor(proposalId, proposal) {
+    if (!state.currentUser) throw new Error("Log in om een voorstel aan je recepten toe te voegen.");
+    if (typeof window.showTab === "function") window.showTab("recepten");
+    resetEditor();
+    pendingAgentProposalId = String(proposalId || "");
+    const sourceUrl = typeof proposal?.sourceUrl === "string" ? proposal.sourceUrl : "";
+    if (sourceUrl) {
+        document.getElementById("recipeSourceUrl").value = sourceUrl;
+        await createRecipeDraftFromUrl();
+    }
+    if (!recipeDraft) {
+        recipeDraftFromUrl = "";
+        recipeDraft = normalizeDraft({ ...proposal, sourceUrl });
+        renderRecipeDraft(recipeDraft);
+    }
+    if (!recipeDraft?.title || !recipeDraft.ingredients.length) {
+        pendingAgentProposalId = "";
+        throw new Error("Het voorstel bevat geen volledig recept. Bekijk de bronlink of probeer het later opnieuw.");
+    }
+    acceptRecipeDraft();
+    setRecipeStatus("Controleer de producten en hoeveelheden. Sla het recept op om het aan Mijn recepten toe te voegen.");
 }
 
 function clearPreviewUrls() {
@@ -1807,17 +1877,7 @@ async function generateRecipeImage() {
 
 function selectedIngredientData() {
     const rows = [...document.querySelectorAll(".recipe-ingredient-row")];
-    const hasPartialRow = rows.some(row => {
-        const product = row._product;
-        const amount = row.querySelector(".ingredient-amount")?.value;
-        const unit = row.querySelector(".ingredient-unit-select")?.value || product?.basisUnit || "g";
-        const gramsPerUnit = Number(row.querySelector(".ingredient-conversion")?.value);
-        return (product || amount) && (
-            !product || !Number.isFinite(Number(amount)) || Number(amount) <= 0 ||
-            (unit !== product.basisUnit && (!Number.isFinite(gramsPerUnit) || gramsPerUnit <= 0))
-        );
-    });
-    if (hasPartialRow) return null;
+    if (rows.some(row => updateIngredientRowValidation(row))) return null;
     return rows.map(row => {
         const product = row._product;
         const amount = safeNumber(row.querySelector(".ingredient-amount")?.value);
@@ -1862,7 +1922,13 @@ async function saveRecipe(event) {
     const servings = Math.round(safeNumber(document.getElementById("recipeServings").value));
     const ingredients = selectedIngredientData();
     if (!title || servings < 1) return setRecipeStatus("Vul een titel en minimaal één portie in.", true);
-    if (ingredients === null) return setRecipeStatus("Controleer de rood omrande ingrediëntregels: kies een NEVO- of eigen product, vul de hoeveelheid in en controleer eventuele omrekeningen.", true);
+    if (ingredients === null) {
+        const firstInvalidRow = document.querySelector(".recipe-ingredient-row.has-validation-error");
+        firstInvalidRow?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const invalidControl = firstInvalidRow?.querySelector('[aria-invalid="true"]');
+        setTimeout(() => invalidControl?.focus({ preventScroll: true }), 180);
+        return setRecipeStatus("Controleer de rood omrande ingrediëntregels. Bij iedere regel staat wat er nog ontbreekt.", true);
+    }
     if (!ingredients.length) return setRecipeStatus("Voeg minimaal één product met een hoeveelheid toe.", true);
     if (ingredients.some(item => MACRO_KEYS.some(key => item.product[key] === null || item.product[key] === undefined))) return setRecipeStatus("Een product mist voedingswaarden. Controleer het product voordat je opslaat.", true);
     const recipeId = document.getElementById("recipeId").value || push(dbRef(db, `recepten/${state.currentUser.uid}`)).key;
@@ -1901,6 +1967,10 @@ async function saveRecipe(event) {
             createdAt: (state.recipeData || []).find(item => item.id === recipeId)?.createdAt || Date.now()
         };
         await set(dbRef(db, `recepten/${userId}/${recipeId}`), recipe);
+        if (pendingAgentProposalId) {
+            window.dispatchEvent(new CustomEvent("recipe-agent-proposal-saved", { detail: { proposalId: pendingAgentProposalId } }));
+            pendingAgentProposalId = "";
+        }
         for (const image of editorExistingImages.filter(item => item.path && editorRemovedImages.includes(item.path))) {
             await deleteObject(storageRef(storage, image.path)).catch(error => console.warn("Een oude receptfoto kon niet worden verwijderd:", error));
         }

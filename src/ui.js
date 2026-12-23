@@ -109,7 +109,7 @@ export function showTab(tab){
     if(!activeTab) return;
     activeTab.classList.add("active-tab");
 
-    if(tab === "recepten" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
+    if(tab === "recepten" || tab === "receptenAgent" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
     else if(tab !== "instellingen") document.body.dataset.section = "health";
 
     // actieve knop highlight
@@ -148,6 +148,7 @@ export function showTab(tab){
     if(tab === "voedingsmiddelen"){
         window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     }
+    if(tab === "receptenAgent") window.dispatchEvent(new Event("receptenagent-opened"));
 
 	// 🔥 mobile nav active state
 	document.querySelectorAll(".bottom-nav button").forEach(b=>{

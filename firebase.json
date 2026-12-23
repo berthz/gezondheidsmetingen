@@ -10,6 +10,7 @@
     ]
   },
   "hosting": {
+    "site": "gezondheidsmetingen",
     "public": ".",
     "ignore": [
       ".firebase/**",

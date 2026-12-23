@@ -11,6 +11,7 @@ import { updateDashboard, wisDashboard } from "./dashboard.js";
 import { initializeRecipesUI, startRecipeData, stopRecipeData, updateRecipeTasteUI } from "./recipes.js";
 import { initializeDailyFoodUI } from "./dailyFood.js";
 import { initializeDayFoodManager } from "./dayFoodManager.js";
+import { initializeRecipeAgentUI } from "./recipeAgent.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -45,6 +46,7 @@ onAuthStateChanged(auth, (user) => {
     stopDatabaseListeners();
     stopRecipeData();
     state.currentUser = user;
+    window.dispatchEvent(new Event("auth-state-updated"));
 
     if (user) {
 		document.body.classList.add("authenticated");
@@ -234,4 +236,5 @@ window.addEventListener("load", () => {
     initializeCustomProductManager();
     initializeDailyFoodUI();
     initializeDayFoodManager();
+    initializeRecipeAgentUI();
 }, { once: true });
