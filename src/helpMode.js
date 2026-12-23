@@ -49,7 +49,7 @@ const CLASS_EXPLANATIONS = {
     "google-health-card": "Koppel Google Health om stappen automatisch in je dagregistratie te laten ophalen."
 };
 
-const SECTION_SELECTOR = ".card, .summary-card, .daily-photo-card, .daily-voice-card, .daily-chatgpt-import-card, .daily-food-tab-panel, .recipe-url-import-card, .recipe-voice-card";
+const SECTION_SELECTOR = ".dashboard-heading, .analysis-page-heading, .recipe-page-heading, .settings-heading, .goal-page-heading, .card, .summary-card, .daily-photo-card, .daily-voice-card, .daily-chatgpt-import-card, .daily-food-tab-panel, .recipe-url-import-card, .recipe-voice-card";
 const CONTROL_SELECTOR = "button, a, input, select, textarea, summary";
 
 export function initializeHelpMode() {

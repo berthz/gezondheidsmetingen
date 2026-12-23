@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
-import { velden, labels, perPagina, formatDatum, formatNumber, paginateItems } from "./domain.js";
+import { velden, labels, perPagina, formatDatum, formatNumber, paginateItems, renderPagination } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, set, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
@@ -499,25 +499,11 @@ export function toonTabel(){
         table.appendChild(row);
     });
 
-    const pagination = document.createElement("div");
-    pagination.className = "paginatie";
-    pagination.append(document.createTextNode(`Pagina ${state.paginaMetingen + 1} van ${pageCount}`));
-
-	if(page.hasPrevious){
-		const previousButton = document.createElement("button");
-		previousButton.id = "prevMetBtn";
-		previousButton.setAttribute("aria-label", "Vorige pagina");
-		previousButton.textContent = "←";
-		pagination.appendChild(previousButton);
-	}
-
-	if(page.hasNext){
-		const nextButton = document.createElement("button");
-		nextButton.id = "nextMetBtn";
-		nextButton.setAttribute("aria-label", "Volgende pagina");
-		nextButton.textContent = "→";
-		pagination.appendChild(nextButton);
-	}
+    const pagination = document.createElement("nav");
+    renderPagination(pagination, state.paginaMetingen, pageCount, nextPage => {
+        state.paginaMetingen = nextPage;
+        toonTabel();
+    }, "Paginering metingen");
 
     div.replaceChildren(table, pagination);
 
@@ -537,22 +523,6 @@ export function toonTabel(){
 		});
 	});
 
-	// 🔥 paginatie
-	let prevBtn = document.getElementById("prevMetBtn");
-	if(prevBtn){
-		prevBtn.addEventListener("click", () => {
-			state.paginaMetingen--;
-			toonTabel();
-		});
-	}
-
-	let nextBtn = document.getElementById("nextMetBtn");
-	if(nextBtn){
-		nextBtn.addEventListener("click", () => {
-			state.paginaMetingen++;
-			toonTabel();
-		});
-	}
 }
 
 window.bewerkenById = function(id){

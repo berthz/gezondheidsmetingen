@@ -81,7 +81,7 @@
 <main id="mainContent">
 <div id="metingen" class="tab">
 
-<div class="dashboard-heading">
+<div class="dashboard-heading" data-help="Bekijk je metingen, gewichtsverloop en dagoverzicht. Vanuit deze pagina kun je ook een nieuwe meting toevoegen.">
     <div>
         <p class="eyebrow">JOUW GEZONDHEID</p>
         <h2>Gezondheid in beeld</h2>
@@ -240,7 +240,7 @@
 <!-- ================= ANALYSE ================= -->
 <div id="analyse" class="tab">
 
-<div class="analysis-page-heading">
+<div class="analysis-page-heading" data-help="Bekijk trends in je metingen en daggegevens en maak exports of reservekopieën.">
     <p class="eyebrow">INZICHTEN</p>
     <h2>Analyse</h2>
     <p>Ontdek hoe je metingen zich ontwikkelen.</p>
@@ -323,7 +323,7 @@
 
 <!-- ================= RECEPTEN ================= -->
 <div id="recepten" class="tab">
-    <div class="recipe-page-heading">
+    <div class="recipe-page-heading" data-help="Beheer je recepten: zoek en filter ze, voeg recepten toe of bewerk ze, en registreer porties voor een dag.">
         <div>
             <p class="eyebrow">JOUW VOEDING</p>
             <h2>Mijn recepten</h2>
@@ -349,6 +349,7 @@
         <div class="card recipe-list-card">
             <div class="section-heading"><div><h3>Recepten</h3><p id="recipeListDescription">Je opgeslagen recepten</p></div><span class="recipe-count" id="recipeCount">0 recepten</span></div>
             <div id="recipeList" class="recipe-list" aria-live="polite"></div>
+            <nav id="recipePagination" class="recipe-pagination" aria-label="Paginering recepten" hidden></nav>
         </div>
         <article class="card recipe-detail-card" id="recipeDetail" aria-live="polite">
             <div class="recipe-empty-state"><i data-lucide="book-open-check" aria-hidden="true"></i><h3>Kies een recept</h3><p>Selecteer links een recept om ingrediënten, bereiding en voedingswaarden te bekijken.</p></div>
@@ -438,7 +439,7 @@
 
 <!-- ================= SMAAKPROFIEL ================= -->
 <div id="receptenAgent" class="tab">
-    <div class="recipe-page-heading">
+    <div class="recipe-page-heading" data-help="Zoek receptideeën met een eigen opdracht en filters. Je kunt voorstellen bekijken en ze zelf aan je receptenboek toevoegen; geplande opdrachten kunnen ook lopen als de app gesloten is.">
         <div><p class="eyebrow">JOUW VOEDING</p><h2>Recepten ontdekken</h2><p>AI-voorstellen op basis van jouw opdracht en smaakprofiel. Ze komen pas in Mijn recepten nadat jij ze toevoegt.</p></div>
     </div>
     <div class="recipe-agent-top-grid">
@@ -464,7 +465,7 @@
 </div>
 
 <div id="smaakprofiel" class="tab">
-    <div class="settings-heading">
+    <div class="settings-heading" data-help="Beheer je smaakvoorkeuren voor ingrediënten, voedingsgroepen en keukens. Maak ook een samenvatting om te gebruiken bij receptzoeken.">
         <h2>Mijn smaakprofiel</h2>
         <p>Leg vast wat je lekker vindt. Deze voorkeuren helpen straks bij persoonlijke AI-receptvoorstellen.</p>
     </div>
@@ -524,7 +525,7 @@
 
 <!-- ================= INSTELLINGEN ================= -->
 <div id="instellingen" class="tab">
-    <div class="settings-heading">
+    <div class="settings-heading" data-help="Pas instellingen aan die de app gebruikt voor berekeningen en koppelingen.">
         <h2>Instellingen</h2>
         <p>Beheer de waarden die de app gebruikt om je dagelijkse verbruik te schatten.</p>
     </div>
@@ -591,7 +592,7 @@
 
 <!-- ================= VOEDINGSMIDDELEN ================= -->
 <div id="voedingsmiddelen" class="tab">
-    <div class="settings-heading food-products-heading">
+    <div class="settings-heading food-products-heading" data-help="Beheer je eigen voedingsproducten en de geïnstalleerde NEVO-lijst. Deze producten kun je gebruiken bij recepten en dagregistraties.">
         <p class="eyebrow">VOEDING</p>
         <h2>Voedingsmiddelen</h2>
         <p>Beheer je eigen producten en de voedingsmiddelenlijst van NEVO. Beide lijsten zijn doorzoekbaar bij recepten en dagregistraties.</p>
@@ -614,7 +615,7 @@
         <nav id="customProductPagination" class="custom-product-pagination" aria-label="Pagina’s met eigen producten" hidden>
             <label for="customProductPageSize">Toon <select id="customProductPageSize"><option value="20">20</option><option value="40">40</option><option value="80">80</option></select> per pagina</label>
             <span id="customProductPageInfo" aria-live="polite"></span>
-            <div><button id="customProductPreviousPage" class="secondary" type="button">Vorige</button><button id="customProductNextPage" class="secondary" type="button">Volgende</button></div>
+            <div id="customProductPageButtons" class="shared-pagination" aria-label="Paginering eigen producten"></div>
         </nav>
     </section>
     <div class="card settings-card settings-readonly-card nevo-settings-card">
@@ -629,7 +630,7 @@
 
 <!-- ================= DOELSTELLINGEN ================= -->
 <div id="doel" class="tab">
-	<div class="goal-page-heading">
+	<div class="goal-page-heading" data-help="Stel je gewichtsdoel in, registreer voeding en activiteit per dag en volg je voortgang.">
 		<p class="eyebrow">JOUW DAGELIJKSE BALANS</p>
 		<h2>Doelen en voortgang</h2>
 		<p>Volg je dagelijkse balans en zie hoe je richting je doel beweegt.</p>

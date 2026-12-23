@@ -1,7 +1,7 @@
 import { state } from "./state.js";
 import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
-import { formatDatum, formatNumber, paginateItems } from "./domain.js";
+import { formatDatum, formatNumber, paginateItems, renderPagination } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, get, set, push, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
@@ -856,8 +856,10 @@ function renderCustomProductList() {
     if (pagination) {
         pagination.hidden = allProducts.length === 0;
         document.getElementById("customProductPageInfo").textContent = allProducts.length ? `${start + 1}–${end} van ${allProducts.length} producten · pagina ${customProductPage} van ${pageCount}` : "Geen producten";
-        document.getElementById("customProductPreviousPage").disabled = !page.hasPrevious;
-        document.getElementById("customProductNextPage").disabled = !page.hasNext;
+        renderPagination(document.getElementById("customProductPageButtons"), customProductPage - 1, pageCount, nextPage => {
+            customProductPage = nextPage + 1;
+            renderCustomProductList();
+        }, "Paginering eigen producten");
     }
     container.replaceChildren();
     if (!products.length) {
@@ -914,8 +916,6 @@ export function initializeCustomProductManager() {
     renderCustomProductList();
     document.getElementById("customProductSearch")?.addEventListener("input", () => { customProductPage = 1; renderCustomProductList(); });
     document.getElementById("customProductPageSize")?.addEventListener("change", () => { customProductPage = 1; renderCustomProductList(); });
-    document.getElementById("customProductPreviousPage")?.addEventListener("click", () => { customProductPage = Math.max(1, customProductPage - 1); renderCustomProductList(); });
-    document.getElementById("customProductNextPage")?.addEventListener("click", () => { customProductPage += 1; renderCustomProductList(); });
     document.getElementById("customProductCancel")?.addEventListener("click", () => { resetCustomProductForm(); setCustomProductManagerStatus(""); });
     document.getElementById("customFoodManagerForm")?.addEventListener("submit", async event => {
         event.preventDefault();

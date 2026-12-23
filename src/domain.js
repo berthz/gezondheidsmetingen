@@ -1,6 +1,8 @@
 export const perPagina = 10;
 
 const numberFormatters = new Map();
+const paginationRefreshers = new WeakMap();
+let paginationResponsiveListenerAdded = false;
 
 export function formatNumber(value, maximumFractionDigits = 0, fallback = 0) {
     const number = Number(value);
@@ -27,6 +29,49 @@ export function paginateItems(items, pageIndex, pageSize) {
         hasPrevious: currentPage > 0,
         hasNext: end < items.length
     };
+}
+
+export function renderPagination(container, pageIndex, pageCount, onPageChange, ariaLabel = "Paginering") {
+    if (!container) return;
+    paginationRefreshers.set(container, () => renderPagination(container, pageIndex, pageCount, onPageChange, ariaLabel));
+    if (!paginationResponsiveListenerAdded) {
+        paginationResponsiveListenerAdded = true;
+        window.matchMedia("(max-width: 767px)").addEventListener("change", () => {
+            document.querySelectorAll(".shared-pagination").forEach(element => paginationRefreshers.get(element)?.());
+        });
+    }
+    container.replaceChildren();
+    container.classList.add("shared-pagination");
+    container.setAttribute("aria-label", ariaLabel);
+    const totalPages = Math.max(1, Math.floor(Number(pageCount) || 1));
+    const currentPage = Math.max(1, Math.min(totalPages, Math.floor(Number(pageIndex) || 0) + 1));
+    container.hidden = totalPages <= 1;
+    if (totalPages <= 1) return;
+
+    const radius = window.matchMedia("(max-width: 767px)").matches ? 2 : 4;
+    const visibleCount = radius * 2 + 1;
+    const start = Math.max(1, Math.min(currentPage - radius, totalPages - visibleCount + 1));
+    const end = Math.min(totalPages, start + visibleCount - 1);
+    const makeButton = (label, destination, description, disabled = false) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pagination-page-button";
+        button.textContent = label;
+        button.setAttribute("aria-label", description);
+        button.disabled = disabled;
+        if (destination === currentPage) {
+            button.classList.add("active");
+            button.setAttribute("aria-current", "page");
+        }
+        button.addEventListener("click", () => onPageChange(destination - 1));
+        return button;
+    };
+
+    container.append(makeButton("««", 1, "Ga naar de eerste pagina", currentPage === 1));
+    for (let page = start; page <= end; page += 1) {
+        container.append(makeButton(String(page), page, `Ga naar pagina ${page}`));
+    }
+    container.append(makeButton("»»", totalPages, "Ga naar de laatste pagina", currentPage === totalPages));
 }
 
 export const velden = [

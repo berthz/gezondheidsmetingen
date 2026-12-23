@@ -1,6 +1,6 @@
 import { state } from "./state.js";
 import { db } from "./firebase.js";
-import { formatDatum, formatNumber, paginateItems, perPagina } from "./domain.js";
+import { formatDatum, formatNumber, paginateItems, perPagina, renderPagination } from "./domain.js";
 import { getData, getBehoefteVoorDatum } from "./measurements.js";
 import { meldOpslagfout } from "./errors.js";
 import { ref, update, remove, runTransaction } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
@@ -532,23 +532,11 @@ export function toonDagTabel(){
 		table.appendChild(row);
     });
 
-    const pagination = document.createElement("div");
-	pagination.className = "paginatie";
-	pagination.append(document.createTextNode(`Pagina ${state.paginaDagen + 1} `));
-
-	if(page.hasPrevious){
-    const previousButton = document.createElement("button");
-    previousButton.id = "prevDagBtn";
-    previousButton.textContent = "←";
-    pagination.appendChild(previousButton);
-}
-
-if(page.hasNext){
-    const nextButton = document.createElement("button");
-    nextButton.id = "nextDagBtn";
-    nextButton.textContent = "→";
-    pagination.appendChild(nextButton);
-}
+    const pagination = document.createElement("nav");
+    renderPagination(pagination, state.paginaDagen, page.pageCount, nextPage => {
+        state.paginaDagen = nextPage;
+        toonDagTabel();
+    }, "Paginering dagoverzicht");
 
     div.replaceChildren(table, pagination);
 	lucide.createIcons();
@@ -567,22 +555,6 @@ if(page.hasNext){
 		});
 	});
 
-
-	let prevBtn = document.getElementById("prevDagBtn");
-	if(prevBtn){
-		prevBtn.addEventListener("click", () => {
-			state.paginaDagen--;
-			toonDagTabel();
-		});
-	}
-
-	let nextBtn = document.getElementById("nextDagBtn");
-	if(nextBtn){
-		nextBtn.addEventListener("click", () => {
-			state.paginaDagen++;
-			toonDagTabel();
-		});
-	}
 }
 
 window.bewerkDag = function(datum){

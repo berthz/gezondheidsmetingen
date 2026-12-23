@@ -16,7 +16,7 @@ import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoo
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
 import { findFoodProductMatches as searchFoodProducts, findExactProductMatches, findDuplicateOwnProduct } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
-import { formatNumber } from "./domain.js";
+import { formatNumber, renderPagination } from "./domain.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
 
 const NEVO_DOWNLOAD_PAGE = "https://www.rivm.nl/documenten/nevo-online-versie";
@@ -25,6 +25,8 @@ const CACHE_DB_NAME = "gezondheidsmetingen-nevo-cache";
 const CACHE_STORE_NAME = "productlijsten";
 let activeUnsubscribers = [];
 let selectedCategory = "alle";
+let recipeListPage = 1;
+const RECIPE_PAGE_SIZE = 12;
 const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner", tussendoor: "Tussendoor" };
 let recipeCategories = { ...defaultRecipeCategories };
 let recipeCategoryOrder = Object.keys(defaultRecipeCategories);
@@ -942,7 +944,7 @@ function renderRecipeCategoryFilters() {
         button.dataset.recipeCategory = id;
         button.textContent = name;
         button.classList.toggle("active", selectedCategory === id);
-        button.addEventListener("click", () => { selectedCategory = id; renderRecipeCategoryFilters(); renderRecipeList(); });
+        button.addEventListener("click", () => { selectedCategory = id; recipeListPage = 1; renderRecipeCategoryFilters(); renderRecipeList(); });
         container.append(button);
     });
 }
@@ -1111,6 +1113,7 @@ async function moveRecipeCategory(id, direction) {
 function renderRecipeList() {
     const list = document.getElementById("recipeList");
     if (!list) return;
+    const pagination = document.getElementById("recipePagination");
     list.replaceChildren();
     const query = normalizeText(document.getElementById("recipeSearch")?.value || "").trim();
     const filtered = (state.recipeData || []).filter(recipe => {
@@ -1120,11 +1123,18 @@ function renderRecipeList() {
     });
     const count = document.getElementById("recipeCount");
     if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? "recept" : "recepten"}`;
+    const pageCount = Math.ceil(filtered.length / RECIPE_PAGE_SIZE);
+    recipeListPage = Math.max(1, Math.min(recipeListPage, pageCount || 1));
+    if (pagination) renderPagination(pagination, recipeListPage - 1, pageCount, nextPage => {
+        recipeListPage = nextPage + 1;
+        renderRecipeList();
+    }, "Paginering recepten");
     if (!filtered.length) {
         list.append(textElement("p", state.recipeData?.length ? "Geen recepten gevonden voor deze selectie." : "Je recepten verschijnen hier zodra je er een hebt opgeslagen.", "recipe-empty-list"));
         return;
     }
-    filtered.forEach(recipe => {
+    const pageItems = filtered.slice((recipeListPage - 1) * RECIPE_PAGE_SIZE, recipeListPage * RECIPE_PAGE_SIZE);
+    pageItems.forEach(recipe => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = `recipe-list-item${recipe.id === selectedRecipeId ? " active" : ""}`;
@@ -2185,7 +2195,7 @@ export function initializeRecipesUI() {
         if (event.target === event.currentTarget) event.currentTarget.close();
     });
     document.getElementById("saveCustomFoodBtn").addEventListener("click", saveCustomFood);
-    document.getElementById("recipeSearch").addEventListener("input", renderRecipeList);
+    document.getElementById("recipeSearch").addEventListener("input", () => { recipeListPage = 1; renderRecipeList(); });
     document.getElementById("recipeCategoryAddForm").addEventListener("submit", async event => {
         event.preventDefault();
         if (!state.currentUser) return setCategoryStatus("Log in om je categorieën te beheren.", true);
