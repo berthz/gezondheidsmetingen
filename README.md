@@ -8,8 +8,8 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Een dashboard tonen met het laatste gewicht, gewichtsdoelvoortgang, dagbalans, gewichtstrend en recente metingen.
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, koolhydraten, eiwitten, vetten, stappen en sport registreren. Macro’s uit recepten worden automatisch bij de handmatige invoer opgeteld; het dagoverzicht en dashboard tonen de kcalbalans en inname tegenover instelbare macrodagrichtwaarden met groene, rode of oranje status.
-- Recepten invoeren met ingrediënten, afbeeldingen, bereidingsstappen en automatisch berekende voedingswaarden per portie.
-- Een recept in het Nederlands inspreken of typen, de tekst door AI laten omzetten naar een controleerbaar receptconcept en dat overnemen in de bestaande editor. De gebruiker koppelt ingrediënten daarna zelf aan NEVO-producten; alleen die productgegevens bepalen de berekende voedingswaarden.
+- Recepten invoeren met ingrediënten, eigen of AI-gegenereerde gerechtfoto's, bereidingsstappen en automatisch berekende voedingswaarden per portie.
+- Een recept in het Nederlands inspreken of typen, of een recept-URL invoeren, en daar via AI een controleerbaar concept van maken. URL-import probeert eerst de pagina rechtstreeks uit te lezen en schakelt bij een blokkade over op online zoeken naar de opgegeven bron. Een gevonden bronafbeelding wordt ook geprobeerd op te halen. De gebruiker controleert het concept en koppelt ingrediënten zelf aan NEVO-producten; alleen die productgegevens bepalen de berekende voedingswaarden.
 - Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
 - In de lokale werkversie Google Health koppelen om dagelijkse stappen van een gekoppelde Fitbit op te halen. Een synchronisatie vervangt de handmatige stappenwaarde van dezelfde dag en laat overige daggegevens staan. De Firebase-functies, Google OAuth-configuratie en secrets moeten nog worden ingesteld en gepubliceerd voordat dit beschikbaar is op GitHub Pages.
@@ -31,7 +31,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `javascript.js` — startpunt dat de appcode uit `src/` laadt.
 - `src/app.js` en `src/ui.js` — aanmelden, appstart, navigatie en levenscyclus van de pagina.
 - `src/firebase.js` — Firebase-configuratie en verbindingen.
-- `functions/index.js` — beveiligde Firebase-functie voor AI-receptconcepten; de OpenAI-sleutel wordt alleen via Secret Manager gelezen.
+- `functions/index.js` — beveiligde Firebase-functies voor AI-receptconcepten, waaronder URL-import met online zoekterugval; de OpenAI-sleutel wordt alleen via Secret Manager gelezen.
 - `functions/googleHealth.js` — Google Health OAuth-koppeling, versleutelde tokenopslag, handmatige en geplande stappensynchronisatie.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
@@ -53,7 +53,7 @@ Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Dat
 
 Voor uploads moeten de regels uit [docs/firebase-opslagregels.md](docs/firebase-opslagregels.md) aan de bestaande Firebase Storage-regels worden toegevoegd. Controleer ook in Realtime Database Rules dat `recepten/<uid>`, `eigenVoedingsmiddelen/<uid>` en `nevoData/<uid>/active` voor de aangemelde eigenaar toegankelijk zijn.
 
-De gewone webapp gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en pictogrammen via externe CDN-links. Om de nieuwe AI-receptfunctie te publiceren, zijn Node.js/npm en de Firebase CLI nodig voor de Cloud Function; volg daarvoor [docs/spraakrecepten-instellen.md](docs/spraakrecepten-instellen.md). De OpenAI-sleutel hoort uitsluitend in Firebase Secret Manager en niet in de browser of GitHub.
+De gewone webapp gebruikt Firebase-modules en bibliotheken voor grafieken, PDF, Excel en pictogrammen via externe CDN-links. Voor spraak- en URL-receptimport zijn Node.js/npm en de Firebase CLI nodig; volg daarvoor [docs/spraakrecepten-instellen.md](docs/spraakrecepten-instellen.md). De OpenAI-sleutel hoort uitsluitend in Firebase Secret Manager en niet in de browser of GitHub.
 
 ## Gegevens en back-ups
 

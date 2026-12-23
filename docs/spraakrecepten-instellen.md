@@ -1,6 +1,6 @@
 # Spraak en AI voor recepten instellen
 
-De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten naar tekst. Daarna kan de tekst op verzoek via een beveiligde Firebase Cloud Function worden omgezet naar een receptconcept.
+De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten naar tekst. Tekst kan op verzoek via een beveiligde Firebase Cloud Function worden omgezet naar een receptconcept. Je kunt ook een URL van een receptpagina invoeren: de functie probeert de pagina rechtstreeks uit te lezen en schakelt alleen bij een mislukte rechtstreekse poging over op online zoeken naar precies die bron-URL.
 
 ## Wat wordt waar verwerkt?
 
@@ -8,6 +8,8 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
 - De uitgeschreven tekst wordt pas naar OpenAI gestuurd wanneer je op **Omzetten naar receptconcept** klikt. De functie vraagt `store: false` aan; de tekst wordt niet in de appdatabase bewaard.
 - De OpenAI-sleutel staat als Firebase Secret Manager-geheim op de server. Hij staat niet in de browsercode, database of GitHub.
 - De AI stelt titel, maaltijdcategorie, ingrediënten, hoeveelheden, bereidingstijden en stappen voor. De AI levert geen voedingswaarden aan.
+- Bij URL-import probeert AI titel, porties, ingrediënten, apparaten en stappen van de opgegeven bronpagina over te nemen. De zoekterugval mag geen ander recept als vervanging gebruiken en hoort geen ontbrekende ingrediënten of exacte hoeveelheden te verzinnen. Als de bron niet betrouwbaar te verifiëren is, mislukt de import met een melding dat je de tekst zelf kunt plakken.
+- Een bij de bron gevonden afbeelding wordt apart opgehaald. Als de afbeelding niet beschikbaar is, kan het receptconcept nog steeds worden getoond en kun je later een eigen of AI-afbeelding toevoegen.
 - Je kiest zelf voor ieder voorgesteld ingrediënt het juiste NEVO-product. De app berekent de voedingswaarden daarna met de NEVO-gegevens en jouw hoeveelheden.
 - De functie vraagt om een aangemelde gebruiker en beperkt elk account tot 10 conceptaanvragen per UTC-dag.
 
@@ -29,13 +31,13 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
 3. Publiceer alleen de nieuwe beveiligde functie:
 
    ```powershell
-   firebase deploy --only functions:createRecipeDraft
+   firebase deploy --only functions:createRecipeDraft,functions:createRecipeDraftFromUrl,hosting
    ```
 
 Cloud Functions vereist voor dit Firebase-project het Blaze-abonnement en kan bij gebruik kosten veroorzaken. ChatGPT Plus betaalt OpenAI API-gebruik niet automatisch; daarvoor is API-billing op het OpenAI Platform nodig. De functie heeft een limiet van 10 AI-aanvragen per account per dag. Stel daarnaast in Google Cloud Billing een budgetmelding in; een budgetmelding blokkeert kosten niet automatisch.
 
 ## Gebruik
 
-Open de app via HTTPS of `localhost`, log in en open **Recepten → Nieuw recept**. Klik op **Recept inspreken**, geef de browser toestemming voor de microfoon en stop wanneer je klaar bent. Controleer of de tekst goed is herkend, pas die zo nodig aan en klik op **Omzetten naar receptconcept**. Controleer het AI-voorstel en kies **Overnemen in formulier**. Koppel daarna elke ingrediëntnaam aan het juiste product uit de NEVO-lijst, controleer de hoeveelheden en voedingswaarden en sla het recept zelf op.
+Open de app via HTTPS of `localhost`, log in en open **Recepten → Nieuw recept**. Voor spraak: klik op **Recept inspreken**, geef de browser toestemming voor de microfoon en stop wanneer je klaar bent. Controleer de herkende tekst en klik op **Omzetten naar receptconcept**. Voor URL-import: plak de volledige link naar een receptpagina en klik op **Receptpagina uitlezen**. Controleer het concept, kies zo nodig **Overnemen in formulier**, koppel elke ingrediëntnaam aan het juiste product uit de NEVO-lijst, controleer hoeveelheden en voedingswaarden en sla het recept zelf op.
 
-Als spraakherkenning in de browser niet beschikbaar is, kun je de receptbeschrijving in hetzelfde tekstvak typen. De AI-omzetting vereist de eenmalig gepubliceerde Firebase Cloud Function en een ingestelde API-sleutel.
+Als spraakherkenning in de browser niet beschikbaar is, kun je de receptbeschrijving in hetzelfde tekstvak typen. De AI-omzetting en URL-import vereisen de gepubliceerde Firebase Cloud Functions en een ingestelde API-sleutel. URL-import kan langer duren wanneer online zoeken nodig is. OpenAI kan een URL of recept niet altijd indexeren of inhoudelijk verifiëren; in dat geval moet je de ingrediënten en stappen zelf in de editor plakken. Er zijn geen aparte browserinstellingen of een tweede sleutel voor deze terugval nodig.
