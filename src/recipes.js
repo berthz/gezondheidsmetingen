@@ -6,7 +6,7 @@ import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
 import {
-    onValue, ref as dbRef, set, remove, push
+    onValue, ref as dbRef, set, update, remove, push
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import {
     ref as storageRef, getBytes, uploadBytesResumable, getDownloadURL, deleteObject
@@ -27,6 +27,7 @@ let activeUnsubscribers = [];
 let selectedCategory = "alle";
 const defaultRecipeCategories = { ontbijt: "Ontbijt", lunch: "Lunch", diner: "Diner", tussendoor: "Tussendoor" };
 let recipeCategories = { ...defaultRecipeCategories };
+let recipeCategoryOrder = Object.keys(defaultRecipeCategories);
 let recipeCategoriesCustomized = false;
 let selectedRecipeId = "";
 let editorExistingImages = [];
@@ -477,6 +478,7 @@ export function stopRecipeData() {
     clearListeners();
     state.recipeData = [];
     recipeCategories = { ...defaultRecipeCategories };
+    recipeCategoryOrder = Object.keys(defaultRecipeCategories);
     recipeCategoriesCustomized = false;
     selectedCategory = "alle";
     state.nevoProducts = [];
@@ -505,8 +507,12 @@ export function startRecipeData(userId) {
         recipeCategories = recipeCategoriesCustomized
             ? Object.fromEntries(Object.entries(values._categories).filter(([id, name]) => id && typeof name === "string" && name.trim()).map(([id, name]) => [id, name.trim()]))
             : { ...defaultRecipeCategories };
+        const validCategoryIds = Object.keys(recipeCategories);
+        recipeCategoryOrder = Array.isArray(values._categoryOrder)
+            ? [...new Set(values._categoryOrder.filter(id => validCategoryIds.includes(id))), ...validCategoryIds.filter(id => !values._categoryOrder.includes(id))]
+            : validCategoryIds;
         if (selectedCategory !== "alle" && !Object.hasOwn(recipeCategories, selectedCategory)) selectedCategory = "alle";
-        state.recipeData = Object.entries(values).filter(([id, value]) => id !== "_categories" && value && typeof value === "object").map(([id, value]) => ({ ...value, id }));
+        state.recipeData = Object.entries(values).filter(([id, value]) => !["_categories", "_categoryOrder"].includes(id) && value && typeof value === "object").map(([id, value]) => ({ ...value, id }));
         state.recipeData.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "nl"));
         window.dispatchEvent(new Event("productverwijzingen-bijgewerkt"));
         if (!state.recipeData.some(recipe => recipe.id === selectedRecipeId)) selectedRecipeId = state.recipeData[0]?.id || "";
@@ -920,12 +926,16 @@ function categoryName(category) {
     return recipeCategories[category] || "Maaltijd";
 }
 
+function orderedCategoryEntries() {
+    return recipeCategoryOrder.filter(id => Object.hasOwn(recipeCategories, id)).map(id => [id, recipeCategories[id]]);
+}
+
 function renderRecipeCategoryFilters() {
     const container = document.getElementById("recipeCategoryFilters");
     if (!container) return;
     if (selectedCategory !== "alle" && !Object.hasOwn(recipeCategories, selectedCategory)) selectedCategory = "alle";
     container.replaceChildren();
-    const options = [["alle", "Alle recepten"], ...Object.entries(recipeCategories)];
+    const options = [["alle", "Alle recepten"], ...orderedCategoryEntries()];
     options.forEach(([id, name]) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -941,15 +951,18 @@ function renderRecipeCategorySelect() {
     const select = document.getElementById("recipeCategory");
     if (!select) return;
     const current = select.value;
-    select.replaceChildren(...Object.entries(recipeCategories).map(([id, name]) => new Option(name, id)));
+    select.replaceChildren(...orderedCategoryEntries().map(([id, name]) => new Option(name, id)));
     select.value = Object.hasOwn(recipeCategories, current) ? current : (Object.keys(recipeCategories)[0] || "");
 }
 
-async function saveRecipeCategories(categories) {
+async function saveRecipeCategories(categories, order = recipeCategoryOrder) {
     if (!state.currentUser) throw new Error("Log in om je categorieën te beheren.");
     if (!Object.keys(categories).length) throw new Error("Laat minimaal één categorie bestaan.");
-    await set(dbRef(db, `recepten/${state.currentUser.uid}/_categories`), categories);
+    const nextOrder = [...new Set(order.filter(id => Object.hasOwn(categories, id)))];
+    Object.keys(categories).forEach(id => { if (!nextOrder.includes(id)) nextOrder.push(id); });
+    await update(dbRef(db, `recepten/${state.currentUser.uid}`), { _categories: categories, _categoryOrder: nextOrder });
     recipeCategories = { ...categories };
+    recipeCategoryOrder = nextOrder;
     recipeCategoriesCustomized = true;
     renderRecipeCategoryFilters();
     renderRecipeCategorySelect();
@@ -968,15 +981,24 @@ function renderRecipeCategoryManager() {
     const list = document.getElementById("recipeCategoryManagerList");
     if (!list) return;
     list.replaceChildren();
-    const entries = Object.entries(recipeCategories);
+    const entries = orderedCategoryEntries();
     if (!entries.length) { list.append(textElement("p", "Voeg eerst een categorie toe.")); return; }
     entries.forEach(([id, name]) => {
         const count = state.recipeData.filter(recipe => recipe.category === id).length;
         const row = textElement("div", "", "recipe-category-manager-row");
+        row.dataset.categoryId = id;
         row.classList.toggle("has-recipes", count > 0);
         const label = textElement("div", "", "recipe-category-manager-label");
         label.append(textElement("strong", name), textElement("small", `${count} ${count === 1 ? "recept" : "recepten"}`));
-        const rename = document.createElement("button"); rename.type = "button"; rename.className = "secondary"; rename.textContent = "Naam wijzigen";
+        const dragHandle = document.createElement("button"); dragHandle.type = "button"; dragHandle.className = "secondary icon-button recipe-category-drag-handle"; dragHandle.textContent = "⠿"; dragHandle.setAttribute("aria-label", `Sleep categorie ${name} om te sorteren; gebruik pijl omhoog of omlaag met het toetsenbord`); dragHandle.title = "Sleep om te sorteren";
+        bindRecipeCategoryDrag(dragHandle, row, id);
+        dragHandle.addEventListener("keydown", event => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                event.preventDefault();
+                moveRecipeCategory(id, event.key === "ArrowUp" ? -1 : 1);
+            }
+        });
+        const rename = document.createElement("button"); rename.type = "button"; rename.className = "secondary recipe-category-rename"; rename.textContent = "Naam wijzigen";
         rename.addEventListener("click", async () => {
             const nextName = window.prompt(`Nieuwe naam voor ‘${name}’:`, name)?.trim();
             if (!nextName || nextName === name) return;
@@ -984,12 +1006,12 @@ function renderRecipeCategoryManager() {
             try { await saveRecipeCategories({ ...recipeCategories, [id]: nextName }); setCategoryStatus(`Categorie ‘${name}’ hernoemd naar ‘${nextName}’.`); }
             catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden hernoemd.", true); }
         });
-        const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger-text"; remove.textContent = "Verwijderen";
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary danger-text recipe-category-remove"; remove.textContent = "Verwijderen";
         if (count) {
             const move = document.createElement("select"); move.setAttribute("aria-label", `Categorie voor de ${count} recepten uit ${name}`);
             move.add(new Option("Verplaats recepten naar…", ""));
             entries.filter(([otherId]) => otherId !== id).forEach(([otherId, otherName]) => move.add(new Option(otherName, otherId)));
-            row.append(label, move, rename, remove);
+            row.append(dragHandle, label, move, rename, remove);
             remove.addEventListener("click", async () => {
                 if (!move.value) return setCategoryStatus(`Kies eerst waar je de ${count} recepten uit ‘${name}’ naartoe wilt verplaatsen.`, true);
                 const destination = recipeCategories[move.value];
@@ -997,22 +1019,93 @@ function renderRecipeCategoryManager() {
                 try {
                     for (const recipe of state.recipeData.filter(item => item.category === id)) await set(dbRef(db, `recepten/${state.currentUser.uid}/${recipe.id}/category`), move.value);
                     const next = { ...recipeCategories }; delete next[id];
-                    await saveRecipeCategories(next);
+                    await saveRecipeCategories(next, recipeCategoryOrder.filter(categoryId => categoryId !== id));
                     setCategoryStatus(`Categorie ‘${name}’ verwijderd; recepten verplaatst naar ‘${destination}’.`);
                 } catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden verwijderd.", true); }
             });
         } else {
-            row.append(label, rename, remove);
+            row.append(dragHandle, label, rename, remove);
             remove.addEventListener("click", async () => {
                 if (Object.keys(recipeCategories).length <= 1) return setCategoryStatus("Laat minimaal één categorie bestaan.", true);
                 if (!window.confirm(`Categorie ‘${name}’ verwijderen?`)) return;
                 const next = { ...recipeCategories }; delete next[id];
-                try { await saveRecipeCategories(next); setCategoryStatus(`Categorie ‘${name}’ verwijderd.`); }
+                try { await saveRecipeCategories(next, recipeCategoryOrder.filter(categoryId => categoryId !== id)); setCategoryStatus(`Categorie ‘${name}’ verwijderd.`); }
                 catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden verwijderd.", true); }
             });
         }
         list.append(row);
     });
+}
+
+function bindRecipeCategoryDrag(handle, row, categoryId) {
+    let startX = 0;
+    let startY = 0;
+    let dragging = false;
+    let targetId = "";
+    const clearDropTarget = () => document.querySelectorAll(".recipe-category-manager-row.is-drop-target").forEach(item => item.classList.remove("is-drop-target"));
+    const finish = async event => {
+        const shouldMove = dragging && targetId && targetId !== categoryId;
+        const destinationId = targetId;
+        dragging = false;
+        targetId = "";
+        row.classList.remove("is-dragging");
+        document.body.classList.remove("recipe-category-dragging");
+        clearDropTarget();
+        if (handle.hasPointerCapture?.(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+        if (shouldMove) await reorderRecipeCategory(categoryId, destinationId);
+    };
+    handle.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        startX = event.clientX;
+        startY = event.clientY;
+        dragging = false;
+        targetId = "";
+        handle.setPointerCapture?.(event.pointerId);
+    });
+    handle.addEventListener("pointermove", event => {
+        if (!handle.hasPointerCapture?.(event.pointerId)) return;
+        if (!dragging && Math.hypot(event.clientX - startX, event.clientY - startY) < 6) return;
+        dragging = true;
+        row.classList.add("is-dragging");
+        document.body.classList.add("recipe-category-dragging");
+        const underPointer = document.elementFromPoint(event.clientX, event.clientY)?.closest(".recipe-category-manager-row");
+        clearDropTarget();
+        targetId = underPointer?.dataset.categoryId || "";
+        if (underPointer) underPointer.classList.add("is-drop-target");
+    });
+    handle.addEventListener("pointerup", finish);
+    handle.addEventListener("pointercancel", finish);
+    handle.addEventListener("lostpointercapture", () => {
+        if (dragging) { dragging = false; row.classList.remove("is-dragging"); document.body.classList.remove("recipe-category-dragging"); clearDropTarget(); }
+    });
+}
+
+async function reorderRecipeCategory(sourceId, targetId) {
+    const nextOrder = recipeCategoryOrder.filter(id => id !== sourceId);
+    const targetIndex = nextOrder.indexOf(targetId);
+    if (targetIndex < 0) return;
+    nextOrder.splice(targetIndex, 0, sourceId);
+    try {
+        await saveRecipeCategories(recipeCategories, nextOrder);
+        setCategoryStatus(`Categorie ‘${recipeCategories[sourceId]}’ verplaatst.`);
+    } catch (error) {
+        setCategoryStatus(error.message || "De categorievolgorde kon niet worden opgeslagen.", true);
+    }
+}
+
+async function moveRecipeCategory(id, direction) {
+    const currentIndex = recipeCategoryOrder.indexOf(id);
+    const nextIndex = currentIndex + direction;
+    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= recipeCategoryOrder.length) return;
+    const nextOrder = [...recipeCategoryOrder];
+    [nextOrder[currentIndex], nextOrder[nextIndex]] = [nextOrder[nextIndex], nextOrder[currentIndex]];
+    try {
+        await saveRecipeCategories(recipeCategories, nextOrder);
+        setCategoryStatus(`Categorie ‘${recipeCategories[id]}’ verplaatst.`);
+    } catch (error) {
+        setCategoryStatus(error.message || "De categorievolgorde kon niet worden opgeslagen.", true);
+    }
 }
 
 function renderRecipeList() {
@@ -2102,7 +2195,7 @@ export function initializeRecipesUI() {
         if (Object.values(recipeCategories).some(existing => existing.toLocaleLowerCase("nl-NL") === name.toLocaleLowerCase("nl-NL"))) return setCategoryStatus("Deze categorie bestaat al.", true);
         const id = push(dbRef(db, `recepten/${state.currentUser.uid}/_categories`)).key;
         try {
-            await saveRecipeCategories({ ...recipeCategories, [id]: name });
+            await saveRecipeCategories({ ...recipeCategories, [id]: name }, [...recipeCategoryOrder, id]);
             input.value = "";
             setCategoryStatus(`Categorie ‘${name}’ toegevoegd.`);
         } catch (error) { setCategoryStatus(error.message || "De categorie kon niet worden toegevoegd.", true); }

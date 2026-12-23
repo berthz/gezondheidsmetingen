@@ -741,7 +741,7 @@ export async function removeUnusedCustomProduct(product) {
         get(ref(db, `recepten/${userId}`)),
         get(ref(db, `dagData/${userId}`))
     ]);
-    const recipes = Object.entries(recipesSnapshot.val() || {}).filter(([id]) => id !== "_categories").map(([id, value]) => ({ ...value, id }));
+    const recipes = Object.entries(recipesSnapshot.val() || {}).filter(([id]) => !["_categories", "_categoryOrder"].includes(id)).map(([id, value]) => ({ ...value, id }));
     const days = Object.values(daysSnapshot.val() || {});
     const references = [];
     recipes.forEach(recipe => { if ((recipe.ingredients || []).some(ingredient => productLinkMatches(ingredient, product))) references.push(`Recept: ${recipe.title || "naamloos recept"}`); });

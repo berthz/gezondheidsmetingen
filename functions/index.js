@@ -856,7 +856,7 @@ async function createRecipeAgentRun(uid, { prompt, count, filters, source }) {
         filters = normalizedAgentFilters(filters, filterGroups);
         const profile = profileSnapshot.val() || {};
         const recipeValues = recipeSnapshot.val() || {};
-        const existingRecipes = Object.entries(recipeValues).filter(([id, value]) => id !== "_categories" && value && typeof value === "object").map(([, value]) => value);
+        const existingRecipes = Object.entries(recipeValues).filter(([id, value]) => !["_categories", "_categoryOrder"].includes(id) && value && typeof value === "object").map(([, value]) => value);
         const existingProposals = Object.values(proposalSnapshot.val() || {}).filter(item => item && typeof item === "object");
         const tasteProfileEnabled = filters.includes("tasteProfile");
         const filterInstructions = agentFilterInstructions(filters, filterGroups);
