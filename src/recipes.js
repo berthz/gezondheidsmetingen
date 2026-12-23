@@ -361,7 +361,7 @@ async function createRecipeDraftFromUrl() {
     setRecipeSpeechStatus("AI zet de receptpagina om naar een controleerbaar concept…");
     if (panel) { panel.hidden = true; panel.replaceChildren(); }
     try {
-        const parseRecipe = httpsCallable(functions, "createRecipeDraftFromUrl", { timeout: 120000 });
+        const parseRecipe = httpsCallable(functions, "createRecipeDraftFromUrl", { timeout: 180000 });
         const result = await parseRecipe({ url: url.href });
         recipeDraftFromUrl = result.data?.sourceUrl || url.href;
         recipeDraftImageFile = null;
