@@ -403,6 +403,13 @@ label {
     gap: 18px;
 }
 
+#smaakprofiel.active-tab {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
 /* Metingen */
 #metingen.active-tab {
     grid-template-columns: minmax(0, 1fr);
@@ -1517,13 +1524,13 @@ label {
     margin-top: 0;
 }
 
-.food-profile-card { grid-column: 1 / -1; }
+.food-profile-card { grid-column: 1 / -1; width: 100%; min-width: 0; }
 .food-profile-card .section-heading { align-items: flex-start; margin: 0 0 12px; }
 .food-profile-card .section-heading h3 { margin: 0 0 3px; }
 .food-profile-card .section-heading p,
 .food-profile-references > div:first-child p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .food-profile-card .section-heading > svg { color: var(--teal); }
-.food-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.food-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
 .food-profile-grid label,
 .food-profile-reference-form label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; }
 .food-profile-grid textarea { width: 100%; min-height: 56px; padding: 8px 11px; resize: vertical; border: 1px solid #cbd6e2; border-radius: 8px; background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 400; }
@@ -3769,11 +3776,16 @@ table.compact.daily-data-table tr:hover td {
 .custom-product-actions button { min-height: 34px; padding: 6px 10px; font-size: 11px; }
 .custom-product-actions button:disabled { opacity: .48; cursor: not-allowed; }
 .custom-product-empty { margin: 0; padding: 12px; border: 1px dashed #cbd6e4; border-radius: 8px; color: var(--muted); font-size: 12px; }
-.custom-product-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px 14px; margin-top: 12px; padding-top: 11px; border-top: 1px solid #e0e7f0; color: var(--muted); font-size: 11px; }
+.custom-product-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 12px; margin-top: 12px; padding-top: 11px; border-top: 1px solid #e0e7f0; color: var(--muted); font-size: 11px; }
 .custom-product-pagination[hidden] { display: none; }
-.custom-product-pagination label { display: flex; align-items: center; gap: 6px; }
-.custom-product-pagination select { min-height: 31px; margin: 0; padding: 3px 7px; font-size: 11px; }
-.custom-product-pagination > .shared-pagination { flex: 1 1 100%; margin-top: 0; }
+.custom-product-pagination label { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; white-space: nowrap; }
+.custom-product-pagination select { flex: 0 0 auto; width: auto; min-height: 31px; margin: 0; padding: 3px 7px; font-size: 11px; }
+.custom-product-pagination > span { flex: 0 1 auto; white-space: nowrap; }
+.custom-product-pagination > .shared-pagination { flex: 0 0 auto; margin: 0; }
+@media (max-width: 767px) {
+    .custom-product-pagination { flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
+    .custom-product-pagination > .shared-pagination { flex-basis: 100%; }
+}
 @media (min-width: 1150px) {
     .custom-product-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
