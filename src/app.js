@@ -12,6 +12,7 @@ import { initializeRecipesUI, startRecipeData, stopRecipeData, updateRecipeTaste
 import { initializeDailyFoodUI } from "./dailyFood.js";
 import { initializeDayFoodManager } from "./dayFoodManager.js";
 import { initializeRecipeAgentUI } from "./recipeAgent.js";
+import { initializeHelpMode } from "./helpMode.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -56,6 +57,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("loginBtn").style.display = "none";
         document.getElementById("logoutBtn").style.display = "inline-block";
         document.getElementById("settingsBtn").style.display = "inline-flex";
+        document.getElementById("helpModeBtn").style.display = "inline-flex";
         updateGoogleHealthConnectionUI();
 
         console.log("Ingelogd:", state.userName);
@@ -149,6 +151,7 @@ onAuthStateChanged(auth, (user) => {
         document.getElementById("loginBtn").style.display = "inline-block";
         document.getElementById("logoutBtn").style.display = "none";
         document.getElementById("settingsBtn").style.display = "none";
+        document.getElementById("helpModeBtn").style.display = "none";
         toonLijst();
         toonTabel();
         toonDagTabel();
@@ -230,6 +233,7 @@ window.addEventListener("pageshow", () => {
 lucide.createIcons();
 
 window.addEventListener("load", () => {
+    initializeHelpMode();
     initializeUI();
     initializeRecipesUI();
     initializeFoodProfileControls();

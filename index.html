@@ -38,6 +38,10 @@
             <i data-lucide="settings-2" aria-hidden="true"></i>
             <span>Instellingen</span>
         </button>
+        <button id="helpModeBtn" class="settings-nav-button help-mode-button" type="button" aria-pressed="false" aria-label="Uitlegmodus inschakelen" title="Uitlegmodus inschakelen" style="display:none;">
+            <i data-lucide="circle-help" aria-hidden="true"></i>
+            <span>Uitleg</span>
+        </button>
         <button id="loginBtn" class="button-quiet" onclick="login()">Login</button>
         <button id="logoutBtn" class="button-quiet" onclick="logout()" style="display:none;">Logout</button>
     </div>
@@ -383,7 +387,7 @@
             <label for="recipeSourceUrl">URL van het recept<input id="recipeSourceUrl" type="url" maxlength="1000" placeholder="https://voorbeeld.nl/recept"></label>
             <button class="primary" type="button" id="importRecipeFromUrl"><i data-lucide="link" aria-hidden="true"></i> Receptpagina uitlezen</button>
             <span id="recipeUrlImportStatus" role="status" aria-live="polite"></span>
-            <small>De pagina-inhoud gaat naar de AI. Als er een bruikbare receptfoto wordt gevonden, zie je die in het afbeeldingsvoorbeeld; de afbeelding wordt samen met het recept opgeslagen wanneer je op Recept opslaan klikt.</small>
+            <small>De pagina-inhoud gaat naar de AI. Amerikaanse/Britse maten worden waar mogelijk omgerekend; je ziet de oorspronkelijke maat en eventuele omrekennotitie bij het concept. Als er een bruikbare receptfoto wordt gevonden, zie je die in het afbeeldingsvoorbeeld; de afbeelding wordt samen met het recept opgeslagen wanneer je op Recept opslaan klikt.</small>
         </section>
         <form id="recipeForm">
             <input id="recipeId" type="hidden">

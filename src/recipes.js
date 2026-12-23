@@ -243,7 +243,7 @@ function renderRecipeDraft(draft) {
     panel.hidden = false;
     const heading = createDraftText("div", "", "recipe-draft-heading");
     const headingCopy = document.createElement("div");
-    headingCopy.append(createDraftText("h5", "Controleer receptconcept"), createDraftText("p", "AI-voorstel · controleer titel, hoeveelheden en productkeuzes voordat je opslaat."));
+    headingCopy.append(createDraftText("h5", "Controleer receptconcept"), createDraftText("p", "AI-voorstel · buitenlandse maten zijn waar mogelijk omgerekend. Controleer vooral de zichtbare bronmaten en omrekennotities."));
     const close = makeButton("", "x", "secondary icon-button", () => { panel.hidden = true; });
     close.setAttribute("aria-label", "Concept sluiten");
     heading.append(headingCopy, close);
@@ -259,7 +259,12 @@ function renderRecipeDraft(draft) {
     addDetail("Apparaten", (draft.equipment || []).join(", "));
     addDetail("Beschrijving", draft.description);
     const ingredientList = createDraftText("ul", "", "recipe-draft-ingredients");
-    (draft.ingredients || []).forEach(item => ingredientList.append(createDraftText("li", `${item.name} — ${item.amount > 0 ? `${formatNumber(item.amount, 1)} ${item.unit}` : "hoeveelheid nog invullen"}`)));
+    (draft.ingredients || []).forEach(item => {
+        const converted = item.amount > 0 ? `${formatNumber(item.amount, 1)} ${item.unit}` : "hoeveelheid nog invullen";
+        const original = item.sourceQuantity && item.sourceQuantity !== converted ? ` (bron: ${item.sourceQuantity})` : "";
+        const note = item.conversionNote ? ` — ${item.conversionNote}` : "";
+        ingredientList.append(createDraftText("li", `${item.name} — ${converted}${original}${note}`));
+    });
     const steps = createDraftText("ol", "", "recipe-draft-ingredients");
     (draft.steps || []).forEach(item => steps.append(createDraftText("li", item)));
     const ingredientSection = document.createElement("div");
@@ -298,8 +303,11 @@ function normalizeDraft(draft) {
         steps: Array.isArray(draft?.steps) ? draft.steps.map(item => String(item).slice(0, 500)).slice(0, 30) : [],
         ingredients: Array.isArray(draft?.ingredients) ? draft.ingredients.map(item => ({
             name: String(item?.name || "Ingrediënt").slice(0, 100),
+            searchName: String(item?.searchName || item?.name || "").slice(0, 100),
             amount: Math.max(0, safeNumber(item?.amount)),
-            unit: allowedUnits.includes(item?.unit) ? item.unit : "g"
+            unit: allowedUnits.includes(item?.unit) ? item.unit : "g",
+            sourceQuantity: String(item?.sourceQuantity || "").slice(0, 80),
+            conversionNote: String(item?.conversionNote || "").slice(0, 180)
         })).slice(0, 40) : [],
         reviewNotes: Array.isArray(draft?.reviewNotes) ? draft.reviewNotes.map(item => String(item).slice(0, 180)).slice(0, 10) : [],
         sourceUrl: typeof draft?.sourceUrl === "string" ? draft.sourceUrl.slice(0, 1000) : ""
@@ -332,7 +340,7 @@ async function createRecipeDraft() {
             "functions/unavailable": "De AI-dienst is tijdelijk niet bereikbaar. Controleer je internetverbinding en probeer later opnieuw."
         };
         const quotaMessage = error.code === "functions/resource-exhausted"
-            ? (error.message?.includes("10 AI-recept") ? error.message : "De AI-dienst heeft tijdelijk een gebruikslimiet bereikt. Probeer het later opnieuw.")
+            ? (error.message?.includes("AI-receptvoorstellen") ? error.message : "De AI-dienst heeft tijdelijk een gebruikslimiet bereikt. Probeer het later opnieuw.")
             : "";
         setRecipeSpeechStatus(messages[error.code] || quotaMessage || error.message || "Het receptconcept kon niet worden gemaakt. Controleer de AI-koppeling.", true);
     } finally {
@@ -427,10 +435,11 @@ function acceptRecipeDraft() {
     let linkedCount = 0;
     let firstUnmatchedSearch = null;
     recipeDraft.ingredients.forEach(item => {
-        const product = matchDraftIngredientToProduct(item.name);
+        const product = matchDraftIngredientToProduct(item);
         if (product) linkedCount += 1;
         const row = addIngredientRow({ name: item.name, product, amount: item.amount || "", unit: item.unit });
         const search = row.querySelector(".ingredient-product-search");
+        if (!product) search.value = item.searchName || item.name;
         if (!product && !firstUnmatchedSearch) firstUnmatchedSearch = search;
         row.querySelector(".ingredient-unit-select").dispatchEvent(new Event("change"));
     });
@@ -890,11 +899,15 @@ function estimateUnitConversion(product, unit) {
     return null;
 }
 
-function matchDraftIngredientToProduct(name) {
-    // Alleen een exacte naamkoppeling met NEVO wordt automatisch overgenomen.
-    // Variaties en eigen producten blijven rood ter controle en zijn via de zoeklijst te kiezen.
-    const matches = findExactProductMatches(name, state.nevoProducts || [], { source: "NEVO" });
-    return matches.length === 1 ? matches[0] : null;
+function matchDraftIngredientToProduct(item) {
+    // Alleen een unieke exacte koppeling via de gewone naam of AI-zoekterm wordt automatisch overgenomen.
+    // Ambigue overeenkomsten blijven bewust ter controle in de zoeklijst.
+    const products = [...(state.nevoProducts || []), ...(state.customFoods || [])];
+    for (const query of [...new Set([item?.searchName, item?.name].filter(Boolean))]) {
+        const matches = findExactProductMatches(query, products);
+        if (matches.length === 1) return matches[0];
+    }
+    return null;
 }
 
 function productSearchList(query) {

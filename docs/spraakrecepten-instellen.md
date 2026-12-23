@@ -9,9 +9,10 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
 - De OpenAI-sleutel staat als Firebase Secret Manager-geheim op de server. Hij staat niet in de browsercode, database of GitHub.
 - De AI stelt titel, maaltijdcategorie, ingrediënten, hoeveelheden, bereidingstijden en stappen voor. De AI levert geen voedingswaarden aan.
 - Bij URL-import probeert AI titel, porties, ingrediënten, apparaten en stappen van de opgegeven bronpagina over te nemen. De zoekterugval mag geen ander recept als vervanging gebruiken en hoort geen ontbrekende ingrediënten of exacte hoeveelheden te verzinnen. Als de bron niet betrouwbaar te verifiëren is, mislukt de import met een melding dat je de tekst zelf kunt plakken.
+- De URL-import zet veelgebruikte Amerikaanse/Britse gewichtsmaten om naar gram en volumematen naar milliliter. Cups worden alleen naar gram omgerekend als er een betrouwbare standaardmaat voor dat specifieke ingrediënt is; anders blijven ze milliliters. De oorspronkelijke maat en eventuele omrekennotitie staan bij het concept, en per ingrediënt wordt een Nederlandse NEVO-zoekterm klaargezet.
 - Een bij de bron gevonden afbeelding wordt apart opgehaald. Als de afbeelding niet beschikbaar is, kan het receptconcept nog steeds worden getoond en kun je later een eigen of AI-afbeelding toevoegen.
 - Je kiest zelf voor ieder voorgesteld ingrediënt het juiste NEVO-product. De app berekent de voedingswaarden daarna met de NEVO-gegevens en jouw hoeveelheden.
-- De functie vraagt om een aangemelde gebruiker en beperkt elk account tot 10 conceptaanvragen per UTC-dag.
+- De functie vraagt om een aangemelde gebruiker en beperkt elk account tot 50 conceptaanvragen per UTC-dag. Dezelfde teller geldt voor receptconcepten uit spraak/tekst en URL-import.
 
 ## Eenmalige activering
 
@@ -34,7 +35,7 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
    firebase deploy --only functions:createRecipeDraft,functions:createRecipeDraftFromUrl,hosting
    ```
 
-Cloud Functions vereist voor dit Firebase-project het Blaze-abonnement en kan bij gebruik kosten veroorzaken. ChatGPT Plus betaalt OpenAI API-gebruik niet automatisch; daarvoor is API-billing op het OpenAI Platform nodig. De functie heeft een limiet van 10 AI-aanvragen per account per dag. Stel daarnaast in Google Cloud Billing een budgetmelding in; een budgetmelding blokkeert kosten niet automatisch.
+Cloud Functions vereist voor dit Firebase-project het Blaze-abonnement en kan bij gebruik kosten veroorzaken. ChatGPT Plus betaalt OpenAI API-gebruik niet automatisch; daarvoor is API-billing op het OpenAI Platform nodig. Receptconcepten uit spraak/tekst en URL-import delen een limiet van 50 AI-aanvragen per account per UTC-dag. Stel daarnaast in Google Cloud Billing een budgetmelding in; een budgetmelding blokkeert kosten niet automatisch.
 
 ## Gebruik
 

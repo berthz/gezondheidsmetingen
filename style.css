@@ -266,6 +266,50 @@ button:disabled {
     height: 17px;
 }
 
+.help-mode-button[aria-pressed="true"] {
+    border-color: #7aaaf4;
+    background: #e5efff;
+    color: #1556ad;
+}
+
+.help-highlight-overlay {
+    position: fixed;
+    z-index: 80;
+    display: none;
+    pointer-events: none;
+    border: 2px solid rgba(37, 112, 220, .58);
+    border-radius: 8px;
+    background: rgba(57, 134, 238, .16);
+    box-shadow: 0 0 0 9999px rgba(19, 45, 80, .045);
+    transition: left .045s linear, top .045s linear, width .045s linear, height .045s linear;
+}
+
+.help-highlight-overlay.is-visible { display: block; }
+
+.help-mode-tooltip {
+    position: fixed;
+    z-index: 81;
+    display: none;
+    width: min(320px, calc(100vw - 24px));
+    padding: 11px 14px;
+    border: 1px solid #c6d9f7;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(20, 45, 80, .18);
+    color: #173451;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    pointer-events: none;
+}
+
+.help-mode-tooltip.is-visible { display: block; }
+
+@media (max-width: 767px), (hover: none), (pointer: coarse) {
+    .help-mode-button { display: none !important; }
+    .help-highlight-overlay, .help-mode-tooltip { display: none !important; }
+}
+
 input,
 select {
     width: 100%;
