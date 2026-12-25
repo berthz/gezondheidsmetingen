@@ -13,6 +13,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
+import { saveProposedOwnFood } from "./ownFoodStorage.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
 import { findFoodProductMatches as searchFoodProducts, findExactProductMatches, findDuplicateOwnProduct } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
@@ -1737,13 +1738,23 @@ function addIngredientRow(initial = null) {
             if (proposal.onlineProposal.sourceUrl) {
                 const link = textElement("a", "Bron bekijken"); link.href = proposal.onlineProposal.sourceUrl; link.target = "_blank"; link.rel = "noopener noreferrer"; result.append(link);
             }
-            const use = makeButton("Gebruik voorstel", "check", "secondary", () => {
-                row._selectProduct(proposal.product, unitWasExplicitlyChosen);
-                aiStatus.textContent = "Voorstel geselecteerd. Controleer hoeveelheid en omrekening vóór opslaan.";
-                updateAiSearchState();
+            const use = makeButton("Gebruik voorstel", "check", "secondary", async () => {
+                use.disabled = true;
+                aiStatus.textContent = "Product toevoegen aan je eigen lijst…";
+                try {
+                    const product = await saveProposedOwnFood(proposal);
+                    if (row.isConnected && search.value.trim() === name) {
+                        row._selectProduct(product, unitWasExplicitlyChosen);
+                        aiStatus.textContent = "Product gekoppeld en beschikbaar in je eigen lijst. Controleer hoeveelheid en omrekening.";
+                    }
+                } catch (error) {
+                    console.error("AI-product opslaan mislukt:", error);
+                    aiStatus.textContent = `Het product kon niet aan je eigen lijst worden toegevoegd. Probeer opnieuw.${error.code ? ` (${error.code})` : ""}`;
+                    use.disabled = false;
+                } finally { updateAiSearchState(); }
             });
             result.append(use); results.append(result); results.hidden = false;
-            aiStatus.textContent = "Controleer de bron en voedingswaarden; het voorstel wordt niet automatisch opgeslagen.";
+            aiStatus.textContent = "Controleer de bron en voedingswaarden. Met Gebruik voorstel wordt het product aan je eigen lijst toegevoegd.";
         } catch (error) {
             aiStatus.textContent = error.message || "Online zoeken is mislukt. Probeer het later opnieuw.";
         } finally { updateAiSearchState(); }
