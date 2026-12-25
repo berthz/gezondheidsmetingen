@@ -3112,6 +3112,7 @@ body.recipe-category-dragging { cursor: grabbing; user-select: none; }
 .recipe-ingredients { display: grid; gap: 8px; }
 .recipe-ingredient-row { display: grid; grid-template-columns: minmax(0, 1fr) 86px 100px 34px; align-items: center; gap: 6px; }
 .recipe-ingredient-row.needs-conversion { grid-template-columns: minmax(0, 1fr) 86px 100px 110px 34px; }
+.recipe-editor-section { container-type: inline-size; }
 .recipe-ingredient-row.has-validation-error { padding: 6px; border: 1px solid #d64545; border-left-width: 4px; border-radius: 9px; background: #fff7f7; box-shadow: 0 0 0 1px rgba(214,69,69,.08); }
 .recipe-ingredient-row > .ingredient-nutrition-editor { grid-column: 1 / -1; margin: -1px 0 2px; }
 .ingredient-row-error { grid-column: 1 / -1; margin: 0 0 2px; color: #b42318; font-size: 11px; font-weight: 650; line-height: 1.35; }
@@ -3813,4 +3814,34 @@ table.compact.daily-data-table tr:hover td {
     .daily-food-row > input:first-child, .daily-food-row > select, .daily-food-row-note, .daily-food-row-result { grid-column: 1 / -1; }
     .daily-food-row > input[type="number"] { grid-column: 1; }
     .daily-food-row > button { grid-column: 2; grid-row: 2; }
+}
+
+/* Use the ingredient panel width to keep the search field readable on tablets. */
+@container (max-width: 650px) {
+    .recipe-ingredient-row,
+    .recipe-ingredient-row.needs-conversion {
+        grid-template-columns: minmax(0, 1fr) 100px 40px;
+        gap: 7px;
+    }
+    .recipe-ingredient-row.needs-conversion {
+        grid-template-columns: minmax(0, 1fr) 100px minmax(100px, .85fr) 40px;
+    }
+    .recipe-ingredient-row > .ingredient-search-wrap { grid-column: 1 / -1; grid-row: 1; }
+    .recipe-ingredient-row > .ingredient-amount { grid-column: 1; grid-row: 2; }
+    .recipe-ingredient-row > .ingredient-unit-select { grid-column: 2; grid-row: 2; }
+    .recipe-ingredient-row > .ingredient-remove,
+    .recipe-ingredient-row.needs-conversion > .ingredient-remove { grid-column: -2 / -1; grid-row: 2; }
+    .recipe-ingredient-row > .ingredient-conversion-wrap { grid-column: 3; grid-row: 2; }
+    .recipe-ingredient-row > .ingredient-conversion-note,
+    .recipe-ingredient-row.needs-conversion > .ingredient-conversion-note,
+    .recipe-ingredient-row > .ingredient-nutrition-editor,
+    .recipe-ingredient-row.needs-conversion > .ingredient-nutrition-editor,
+    .recipe-ingredient-row > .ingredient-row-error { grid-column: 1 / -1; grid-row: auto; }
+    .recipe-ingredient-row input,
+    .recipe-ingredient-row select { min-width: 0; width: 100%; }
+}
+
+@container (max-width: 420px) {
+    .recipe-ingredient-row.needs-conversion { grid-template-columns: minmax(0, 1fr) 100px 40px; }
+    .recipe-ingredient-row.needs-conversion > .ingredient-conversion-wrap { grid-column: 1 / -1; grid-row: 3; }
 }

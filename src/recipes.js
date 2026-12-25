@@ -4,7 +4,7 @@ import { getBehoefteVoorDatum } from "./measurements.js";
 import { getCalorieSettings, getCustomProductReferences, removeUnusedCustomProduct } from "./settings.js";
 import { updateDoelUI, toonDagTabel } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
-import { meldOpslagfout } from "./errors.js";
+import { describeSaveError, meldOpslagfout } from "./errors.js";
 import {
     onValue, ref as dbRef, set, update, remove, push
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
@@ -2057,6 +2057,7 @@ async function saveRecipe(event) {
         ...editorGeneratedImages
     ].slice(0, Math.max(0, 5 - keepImages.length));
     const userId = state.currentUser.uid;
+    let saveStage = "upload";
     try {
         for (const file of files) {
             const blob = await compressImage(file);
@@ -2082,6 +2083,7 @@ async function saveRecipe(event) {
             updatedAt: Date.now(),
             createdAt: (state.recipeData || []).find(item => item.id === recipeId)?.createdAt || Date.now()
         };
+        saveStage = "database";
         await set(dbRef(db, `recepten/${userId}/${recipeId}`), recipe);
         if (pendingAgentProposalId) {
             window.dispatchEvent(new CustomEvent("recipe-agent-proposal-saved", { detail: { proposalId: pendingAgentProposalId } }));
@@ -2097,8 +2099,8 @@ async function saveRecipe(event) {
     } catch (error) {
         console.error("Recept kon niet worden opgeslagen:", error);
         for (const image of uploadedImages) await deleteObject(storageRef(storage, image.path)).catch(() => {});
-        meldOpslagfout("Het recept kon niet worden opgeslagen. Controleer de Firebase-regels en probeer opnieuw.", error);
-        setRecipeStatus("Opslaan is niet gelukt. Controleer je verbinding en Firebase-toegang.", true);
+        setRecipeStatus(`${describeSaveError(error, saveStage)} Je invoer staat nog in het formulier.`, true);
+        document.getElementById("recipeSaveMessage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 }
 
