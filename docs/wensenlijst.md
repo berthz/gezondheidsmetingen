@@ -54,6 +54,8 @@ Prioriteiten en uitvoervolgorde zijn nog niet vastgesteld. De grootste open onde
 
 ## Afgerond of uitgewerkt
 
+- **NEVO en omrekening:** alternatieve namen beheren, samengestelde namen zoeken en unieke matches automatisch koppelen. Standaardmaten en dichtheden voor cups, lepels, ml en stuks zijn instelbaar; de app vult geschatte omrekeningen automatisch in.
+
 - **Recepten en NEVO:** recepten aanmaken, bekijken, bewerken en verwijderen; NEVO-producten zoeken en eigen voedingsmiddelen opslaan; voedingswaarden per ingrediënt, per portie en voor het volledige gerecht berekenen; een gegeten aantal porties naar verhouding aan een dag toevoegen; receptafbeeldingen opslaan.
 - **AI-receptafbeeldingen:** vanuit de recepteditor een gerechtfoto laten genereren, het voorbeeld beoordelen en de foto bij het recept opslaan. Het maken van stap-voor-stap afbeeldingen blijft open onder W-02.
 - **Eten inspreken en maaltijdfoto’s:** eten inspreken of tekst typen en AI producten/hoeveelheden laten herkennen. Foto’s analyseren kan met meerdere modelkeuzes; de app zoekt eerst NEVO/eigen producten en daarna online voedingsbronnen en kan ontbrekende waarden schatten. De uitkomst wordt aan de dag toegevoegd, met bron- en schattingsinformatie; de geregistreerde lijst kan daarna worden aangepast. Fotoanalyse kan automatisch eigen producten aanmaken.

@@ -29,6 +29,8 @@ Naast de bestaande paden gebruikt de functie `recepten/<uid>`, `eigenVoedingsmid
 
 Alternatieve NEVO-namen staan onder `instellingen/<uid>/nevoAliases`. De eigenaar moet dit pad kunnen lezen en schrijven. De officiële NEVO-bestanden blijven ongewijzigd. Een naam wordt alleen gebruikt als de NEVO-code, officiële naam en basis (g of ml) nog overeenkomen. Bij een gewijzigde of ontbrekende koppeling verschijnt ‘Controle nodig’ onder Voedingsmiddelen. Bewerk de koppeling daar om een nieuw product te kiezen.
 
+De omrekeninstellingen staan onder `instellingen/<uid>/foodConversions`. De eigenaar moet ook dit pad kunnen lezen en schrijven. De app gebruikt standaardwaarden wanneer er nog geen persoonlijke waarden zijn opgeslagen. Aanpassing van deze instellingen verandert de officiële NEVO-bestanden en bestaande opgeslagen dagregistraties niet.
+
 ## NEVO-bron
 
 De app toont als bronvermelding: **Gebaseerd op gegevens van NEVO-online versie [versie], RIVM, Bilthoven**. Het oorspronkelijke ZIP-bestand blijft ongewijzigd bewaard in Storage, naast het app-zoekbestand.

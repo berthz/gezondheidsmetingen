@@ -9,9 +9,10 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
 - De OpenAI-sleutel staat als Firebase Secret Manager-geheim op de server. Hij staat niet in de browsercode, database of GitHub.
 - De AI stelt titel, maaltijdcategorie, ingrediënten, hoeveelheden, bereidingstijden en stappen voor. De AI levert geen voedingswaarden aan.
 - Bij URL-import probeert AI titel, porties, ingrediënten, apparaten en stappen van de opgegeven bronpagina over te nemen. De zoekterugval mag geen ander recept als vervanging gebruiken en hoort geen ontbrekende ingrediënten of exacte hoeveelheden te verzinnen. Als de bron niet betrouwbaar te verifiëren is, mislukt de import met een melding dat je de tekst zelf kunt plakken.
-- De URL-import zet veelgebruikte Amerikaanse/Britse gewichtsmaten om naar gram en volumematen naar milliliter. Cups worden alleen naar gram omgerekend als er een betrouwbare standaardmaat voor dat specifieke ingrediënt is; anders blijven ze milliliters. De oorspronkelijke maat en eventuele omrekennotitie staan bij het concept, en per ingrediënt wordt een Nederlandse NEVO-zoekterm klaargezet.
+- De URL-import behoudt cups waar mogelijk als `cup` of `Britse cup`. Gewichtsmaten en overige volumematen worden waar mogelijk metrisch gemaakt. De oorspronkelijke maat en eventuele omrekennotitie staan bij het concept. Per ingrediënt wordt een Nederlandse NEVO-zoekterm klaargezet.
 - Een bij de bron gevonden afbeelding wordt apart opgehaald. Als de afbeelding niet beschikbaar is, kan het receptconcept nog steeds worden getoond en kun je later een eigen of AI-afbeelding toevoegen.
-- Je kiest zelf voor ieder voorgesteld ingrediënt het juiste NEVO-product. De app berekent de voedingswaarden daarna met de NEVO-gegevens en jouw hoeveelheden.
+- Unieke exacte overeenkomsten worden automatisch gekoppeld, ook wanneer de NEVO-lijst later geladen wordt. Bij meerdere gelijkwaardige producten kies je zelf. Controleer de hoeveelheid en de geschatte omrekening voordat je opslaat. De app berekent de voedingswaarden met de gekoppelde productgegevens.
+- De standaardmaten en dichtheden staan onder **Instellingen → Omrekening van ingrediënten**. Dezelfde berekening wordt gebruikt bij recepten en dagregistraties. Een schatting kan per ingrediënt worden aangepast.
 - De functie vraagt om een aangemelde gebruiker en beperkt elk account tot 50 conceptaanvragen per UTC-dag. Dezelfde teller geldt voor receptconcepten uit spraak/tekst en URL-import.
 
 ## Eenmalige activering
@@ -29,16 +30,16 @@ De recepteneditor kan in een ondersteunde browser Nederlandse spraak omzetten na
 
    Plak de API-sleutel alleen in de geheime invoer van Firebase CLI wanneer daarom wordt gevraagd. Zet hem nooit in een bestand of chat.
 
-3. Publiceer alleen de nieuwe beveiligde functie:
+3. Publiceer de benodigde functies en Hosting. Na wijzigingen aan de AI-eenheden moeten ook deze functies opnieuw worden gepubliceerd:
 
    ```powershell
-   firebase deploy --only functions:createRecipeDraft,functions:createRecipeDraftFromUrl,hosting
+   firebase deploy --only functions:createRecipeDraft,functions:createRecipeDraftFromUrl,functions:parseDailyFood,hosting
    ```
 
 Cloud Functions vereist voor dit Firebase-project het Blaze-abonnement en kan bij gebruik kosten veroorzaken. ChatGPT Plus betaalt OpenAI API-gebruik niet automatisch; daarvoor is API-billing op het OpenAI Platform nodig. Receptconcepten uit spraak/tekst en URL-import delen een limiet van 50 AI-aanvragen per account per UTC-dag. Stel daarnaast in Google Cloud Billing een budgetmelding in; een budgetmelding blokkeert kosten niet automatisch.
 
 ## Gebruik
 
-Open de app via HTTPS of `localhost`, log in en open **Recepten → Nieuw recept**. Voor spraak: klik op **Recept inspreken**, geef de browser toestemming voor de microfoon en stop wanneer je klaar bent. Controleer de herkende tekst en klik op **Omzetten naar receptconcept**. Voor URL-import: plak de volledige link naar een receptpagina en klik op **Receptpagina uitlezen**. Controleer het concept, kies zo nodig **Overnemen in formulier**, koppel elke ingrediëntnaam aan het juiste product uit de NEVO-lijst, controleer hoeveelheden en voedingswaarden en sla het recept zelf op.
+Open de app via HTTPS of `localhost`, log in en open **Recepten → Nieuw recept**. Voor spraak: klik op **Recept inspreken**, geef de browser toestemming voor de microfoon en stop wanneer je klaar bent. Controleer de herkende tekst en klik op **Omzetten naar receptconcept**. Voor URL-import: plak de volledige link naar een receptpagina en klik op **Receptpagina uitlezen**. Controleer het concept, kies zo nodig **Overnemen in formulier**, controleer de automatisch gekoppelde producten en kies ontbrekende matches zelf, controleer hoeveelheden en voedingswaarden en sla het recept zelf op.
 
 Als spraakherkenning in de browser niet beschikbaar is, kun je de receptbeschrijving in hetzelfde tekstvak typen. De AI-omzetting en URL-import vereisen de gepubliceerde Firebase Cloud Functions en een ingestelde API-sleutel. URL-import kan langer duren wanneer online zoeken nodig is. OpenAI kan een URL of recept niet altijd indexeren of inhoudelijk verifiëren; in dat geval moet je de ingrediënten en stappen zelf in de editor plakken. Er zijn geen aparte browserinstellingen of een tweede sleutel voor deze terugval nodig.

@@ -1,6 +1,6 @@
 # Google Health en Fitbit-stappen instellen
 
-De lokale app bevat de koppeling, maar deze werkt pas nadat Google Cloud OAuth is ingesteld en de nieuwe Firebase Functions zijn gepubliceerd. De app gebruikt Google Health voor stappentotalen; je Fitbit Charge 6 moet daarom eerst met hetzelfde Google-account in de Google Health-app synchroniseren.
+De koppeling werkt nadat Google Cloud OAuth is ingesteld en de nieuwe Firebase Functions zijn gepubliceerd. De app gebruikt Google Health voor stappentotalen; je Fitbit Charge 6 moet daarom eerst met hetzelfde Google-account in de Google Health-app synchroniseren.
 
 ## Wat de koppeling doet
 

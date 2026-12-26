@@ -9,10 +9,13 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 - Grafieken tonen voor afzonderlijke metingen of een combinatie daarvan.
 - Een doel instellen en dagelijkse kcal-inname, koolhydraten, eiwitten, vetten, stappen en sport registreren. Macro’s uit recepten worden automatisch bij de handmatige invoer opgeteld; het dagoverzicht en dashboard tonen de kcalbalans en inname tegenover instelbare macrodagrichtwaarden met groene, rode of oranje status.
 - Recepten invoeren met ingrediënten, eigen of AI-gegenereerde gerechtfoto's, bereidingsstappen en automatisch berekende voedingswaarden per portie.
-- Een recept in het Nederlands inspreken of typen, of een recept-URL invoeren, en daar via AI een controleerbaar concept van maken. URL-import probeert eerst de pagina rechtstreeks uit te lezen en schakelt bij een blokkade over op online zoeken naar de opgegeven bron. Amerikaanse/Britse maten worden waar mogelijk naar metrische hoeveelheden omgerekend, met de oorspronkelijke maat en eventuele schatting ter controle. Een gevonden bronafbeelding wordt ook geprobeerd op te halen. De gebruiker controleert het concept en koppelt ingrediënten zelf aan NEVO-producten; alleen die productgegevens bepalen de berekende voedingswaarden.
-- Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM; receptporties worden opgeteld bij de handmatige daginvoer.
+- Een recept in het Nederlands inspreken of typen, of een recept-URL invoeren, en daar via AI een controleerbaar concept van maken. URL-import probeert eerst de pagina rechtstreeks uit te lezen en schakelt bij een blokkade over op online zoeken naar de opgegeven bron. Bronmaten en schattingen blijven zichtbaar. Een gevonden bronafbeelding wordt ook geprobeerd op te halen. Unieke exacte productmatches worden automatisch gekoppeld; controleer de gekozen producten en hoeveelheden voordat je opslaat.
+- Producten zoeken in de Nederlandstalige NEVO-lijst van het RIVM en eigen producten. Alternatieve NEVO-namen zijn te beheren onder **Voedingsmiddelen**. Zoeken houdt rekening met hoofdletters, gescheiden of omgekeerde samenstellingen en enkele bijvoeglijke vormen.
+- Onder **Instellingen → Omrekening van ingrediënten** stel je standaardmaten en geschatte dichtheden in. Recepten en dagregistraties rekenen ml, cups, lepels en stuks automatisch om naar de productbasis. Schattingen zijn aanpasbaar.
+- Eten inspreken, typen of via maaltijdfoto's registreren. De app zoekt eerst lokale producten en kan via de ingestelde AI-functies ontbrekende producten voorstellen of toevoegen. De dagtotalen combineren geregistreerde voeding met handmatige invoer.
+- Een smaakprofiel met voorkeuren en receptbeoordelingen gebruiken voor directe of geplande opdrachten onder **Recepten ontdekken**. Voorstellen blijven apart totdat je ze zelf aan je recepten toevoegt.
 - Instellingen beheren voor kcal per stap en de standaard kcal per sportsessie; de kcal-behoefte wordt uit metingen gehaald.
-- In de lokale werkversie Google Health koppelen om dagelijkse stappen van een gekoppelde Fitbit op te halen. Een synchronisatie vervangt de handmatige stappenwaarde van dezelfde dag en laat overige daggegevens staan. De Firebase-functies, Google OAuth-configuratie en secrets moeten nog worden ingesteld en gepubliceerd voordat dit beschikbaar is op GitHub Pages.
+- Google Health koppelen om dagelijkse stappen van een gekoppelde Fitbit op te halen. Een synchronisatie vervangt de handmatige stappenwaarde van dezelfde dag en laat overige daggegevens staan. De koppeling vereist Google OAuth, Firebase secrets en gepubliceerde functies.
 - Firebase Hosting bevat lokaal ook een openbare OAuth-informatiepagina, privacyverklaring en een route voor de Google OAuth-terugkeer. Deze worden samen met de functies gepubliceerd wanneer de Google Health-koppeling wordt geactiveerd.
 - Voortgang, trends en een eenvoudige voorspelling tonen.
 - Gegevens exporteren naar PDF, Excel of een JSON-back-up en gegevens importeren.
@@ -35,7 +38,10 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 - `functions/googleHealth.js` — Google Health OAuth-koppeling, versleutelde tokenopslag, handmatige en geplande stappensynchronisatie.
 - `src/state.js` en `src/domain.js` — gedeelde appgegevens, velden en algemene berekeningen.
 - `src/measurements.js`, `src/daily.js`, `src/dashboard.js` en `src/settings.js` — meetgegevens, doelen, dagelijkse gegevens, dashboardsamenvatting en calorie-instellingen.
-- `src/recipes.js` — recepten, voedingsmiddelen, NEVO-import, voedingsberekening, receptfoto's en receptregistraties per dag.
+- `src/recipes.js` — recepten, NEVO-import, receptfoto's en receptregistraties per dag.
+- `src/productSearch.js`, `src/nevoAliases.js`, `src/nevoAliasManager.js` — gedeeld zoeken, naamvarianten en beheer van alternatieve NEVO-namen.
+- `src/foodConversions.js`, `src/nutrition.js` — ingestelde eenheidsomrekening en gedeelde voedingsberekeningen.
+- `src/dailyFood.js`, `src/dayFoodManager.js`, `src/recipeAgent.js` — dagvoeding, spraak/foto-invoer en receptagent.
 - `src/charts.js` en `src/exports.js` — grafieken en import-/exportfuncties.
 - `src/errors.js` — gedeelde meldingen bij opslagfouten.
 - `manifest.json` — naam, startinstellingen en pictogrammen voor installatie als webapp.
@@ -47,7 +53,7 @@ Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Consol
 
 ## Recepten en NEVO installeren
 
-De NEVO-lijst bevat gegevens van het RIVM en wordt niet per zoekopdracht live opgehaald. De gebruiker installeert de officiële ZIP via **Instellingen → Voedingsmiddelenlijst (NEVO)**. De app bewaart het oorspronkelijke bestand en een doorzoekbare lijst apart in Firebase Storage; de productlijst wordt daarna lokaal gecachet. De app toont bij berekende voedingswaarden de NEVO-bron en versie.
+De NEVO-lijst bevat gegevens van het RIVM en wordt niet per zoekopdracht live opgehaald. Installeer de officiële ZIP via **Voedingsmiddelen → Voedingsmiddelenlijst (NEVO)**. De app bewaart het oorspronkelijke bestand en een doorzoekbare lijst apart in Firebase Storage; de productlijst wordt daarna lokaal gecachet. De app toont bij berekende voedingswaarden de NEVO-bron en versie. Alternatieve namen worden apart per gebruiker bewaard en na een versie-update alleen toegepast als code, officiële naam en basis overeenkomen.
 
 Recepten en eigen voedingsmiddelen worden per gebruiker in Firebase Realtime Database bewaard. Daggegevens bevatten totale `kcalIn`-, `carbsIn`-, `proteinIn`- en `fatIn`-waarden, handmatige invoer en een lijst `foodEntries`. Zo worden handmatige invoer en receptporties bij elkaar opgeteld. Macro’s van oudere dagen waarvoor ze niet waren vastgelegd, worden als onvolledig aangeduid. De persoonlijke macrodagrichtwaarden worden samen met de overige instellingen bewaard.
 
