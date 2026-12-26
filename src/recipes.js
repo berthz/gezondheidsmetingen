@@ -16,8 +16,9 @@ import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoo
 import { saveProposedOwnFood } from "./ownFoodStorage.js";
 import { applyNevoAliases } from "./nevoAliases.js";
 import { FOOD_UNITS, estimateFoodConversion } from "./foodConversions.js";
+import { isRecipeComponent, wouldCreateRecipeCycle, expandRecipeIngredients, makeRecipeComponent, componentIsStale } from "./recipeComponents.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
-import { findFoodProductMatches as searchFoodProducts, createProductNameIndex, findDuplicateOwnProduct, capitalizeProductName, sameProductName } from "./productSearch.js";
+import { findFoodProductMatches as searchFoodProducts, createProductNameIndex, findDuplicateOwnProduct, capitalizeProductName, sameProductName, normalizeProductName } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
 import { formatNumber, renderPagination } from "./domain.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
@@ -529,6 +530,8 @@ export function startRecipeData(userId) {
         renderRecipeCategoryFilters();
         renderRecipeCategorySelect();
         renderRecipeCategoryManager();
+        renderRecipeComponentOptions();
+        document.querySelectorAll(".recipe-component-row").forEach(row => row._refreshComponentStatus?.());
         renderRecipeList();
         renderRecipeDetail();
         renderRecipeDayLog();
@@ -1342,6 +1345,10 @@ function renderRecipeDetail() {
         line.append(textElement("span", product.name || "Onbekend product", "recipe-ingredient-name"));
         line.append(createIngredientNutritionChips(calculateFoodNutrition(item)));
         line.append(textElement("strong", `${formatNumber(item.amount, 1)} ${item.unit || product.basisUnit || "g"}`));
+        if (isRecipeComponent(item)) {
+            line.append(createComponentDetails(item));
+            if (componentIsStale(item, state.recipeData)) line.append(textElement("small", "Basisrecept gewijzigd of ontbreekt. Open Bewerken om de koppeling te controleren.", "recipe-component-status"));
+        }
         ingredientList.append(line);
     });
     container.append(ingredientList);
@@ -1370,7 +1377,7 @@ function renderRecipeDetail() {
     });
     container.append(macros);
     container.append(textElement("p", "Dit zijn de voedingswaarden van alle porties samen. Bij toevoegen aan je dag wordt dit verdeeld op basis van het aantal porties dat je eet.", "recipe-total-note"));
-    container.append(textElement("p", nutritionCitation(recipe.ingredients || []), "recipe-source-citation"));
+    container.append(textElement("p", nutritionCitation(expandRecipeIngredients(recipe.ingredients || [])), "recipe-source-citation"));
 
     const addPanel = textElement("div", "", "recipe-add-panel");
     const dateLabel = textElement("label", "Datum"); dateLabel.htmlFor = "recipeAddDate";
@@ -1405,8 +1412,8 @@ async function addRecipeToDay(recipe, date, servingsValue) {
     const userId = state.currentUser.uid;
     const recipeServings = recipePortionCount(recipe);
     const recipeMultiplier = portions / recipeServings;
-    const recipeItems = (recipe.ingredients || []).map(ingredient => {
-        const item = { ...ingredient, name: ingredient.product?.name || ingredient.name || "Ingrediënt", amount: safeNumber(ingredient.amount) * recipeMultiplier };
+    const recipeItems = expandRecipeIngredients(recipe.ingredients || [], recipeMultiplier).map(ingredient => {
+        const item = { ...ingredient, name: ingredient.product?.name || ingredient.name || "Ingrediënt" };
         const nutrition = calculateFoodNutrition(item);
         return nutrition ? { ...item, ...nutrition } : null;
     }).filter(Boolean);
@@ -1535,7 +1542,7 @@ function renderMacroPreview() {
     [["kcal", "kcal", 0], ["carbs", "g koolhydraten", 1], ["protein", "g eiwitten", 1], ["fat", "g vetten", 1]].forEach(([key, suffix, digits]) => values.append(textElement("span", `${formatNumber(totals[key] / servings, digits)} ${suffix}`)));
     preview.replaceChildren(title, values);
     const source = document.getElementById("recipeSourceNote");
-    if (source) source.textContent = `Hele gerecht: ${formatNumber(totals.kcal)} kcal · ${formatNumber(totals.carbs, 1)} g koolhydraten · ${formatNumber(totals.protein, 1)} g eiwitten · ${formatNumber(totals.fat, 1)} g vetten. ${nutritionCitation(completeIngredients)}`;
+    if (source) source.textContent = `Hele gerecht: ${formatNumber(totals.kcal)} kcal · ${formatNumber(totals.carbs, 1)} g koolhydraten · ${formatNumber(totals.protein, 1)} g eiwitten · ${formatNumber(totals.fat, 1)} g vetten. ${nutritionCitation(expandRecipeIngredients(completeIngredients))}`;
 }
 
 function ingredientRowValidationMessage(row) {
@@ -1580,11 +1587,100 @@ function updateIngredientRowValidation(row) {
     return message;
 }
 
+function createComponentDetails(item) {
+    const details = document.createElement("details");
+    details.className = "recipe-component-details";
+    details.append(textElement("summary", "Ingrediënten van dit recept bekijken"));
+    const list = document.createElement("ul");
+    expandRecipeIngredients([item]).forEach(ingredient => {
+        list.append(textElement("li", `${ingredient.product?.name || "Ingrediënt"} · ${formatNumber(ingredient.amount, 2)} ${ingredient.unit || ingredient.product?.basisUnit || "g"}`));
+    });
+    details.append(list);
+    return details;
+}
+
+function renderRecipeComponentOptions() {
+    const select = document.getElementById("recipeComponentSelect");
+    if (!select) return;
+    const parentId = document.getElementById("recipeId")?.value || "";
+    const query = normalizeProductName(document.getElementById("recipeComponentSearch")?.value || "");
+    const selected = select.value;
+    select.replaceChildren(new Option("Kies een opgeslagen recept", ""));
+    for (const recipe of state.recipeData || []) {
+        if (wouldCreateRecipeCycle(parentId, recipe.id, state.recipeData)) continue;
+        if (query && !normalizeProductName(recipe.title).includes(query)) continue;
+        select.add(new Option(`${recipe.title} · ${formatNumber(recipePortionCount(recipe))} porties`, recipe.id));
+    }
+    if (select.options.length === 1 && query) select.options[0].textContent = "Geen passend recept gevonden";
+    const hint = document.getElementById("recipeComponentHint");
+    if (hint) hint.textContent = select.options.length > 1 ? "" : query
+        ? "Geen beschikbaar recept gevonden voor deze naam. Het recept dat je bewerkt en kringverwijzingen worden uitgesloten."
+        : "Er zijn geen andere beschikbare recepten. Een recept kan zichzelf niet bevatten.";
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+}
+
+function addRecipeComponentRow(initial, replaceRow = null) {
+    const container = document.getElementById("recipeIngredients");
+    const row = textElement("div", "", "recipe-ingredient-row recipe-component-row");
+    row._component = initial;
+    row._product = initial.product;
+    const name = document.createElement("input"); name.type = "hidden"; name.className = "ingredient-product-search"; name.value = initial.product.name;
+    const title = textElement("strong", `${initial.product.name} · recept`, "recipe-component-title");
+    const amountLabel = textElement("label", "Porties");
+    const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.01"; amount.step = "any";
+    amount.className = "ingredient-amount"; amount.value = initial.amount; amount.setAttribute("aria-label", `Porties ${initial.product.name}`);
+    amountLabel.append(amount);
+    const unit = document.createElement("select"); unit.className = "ingredient-unit-select"; unit.hidden = true; unit.add(new Option("portie", "portie"));
+    const conversion = document.createElement("input"); conversion.type = "hidden"; conversion.className = "ingredient-conversion"; conversion.value = "1";
+    const removeButton = document.createElement("button");
+    removeButton.type = "button"; removeButton.className = "secondary ingredient-remove";
+    removeButton.textContent = "×";
+    removeButton.addEventListener("click", () => { row.remove(); renderMacroPreview(); });
+    removeButton.setAttribute("aria-label", "Receptingrediënt verwijderen");
+    removeButton.title = "Receptingrediënt verwijderen";
+    const status = textElement("small", "", "recipe-component-status");
+    const refresh = makeButton("Bijwerken vanuit basisrecept", "refresh-cw", "secondary", () => {
+        const current = state.recipeData.find(recipe => recipe.id === row._component.subRecipe.recipeId);
+        if (!current) return;
+        row._component = makeRecipeComponent(current, Number(amount.value) || 1);
+        row._product = row._component.product; name.value = row._product.name;
+        title.textContent = `${row._product.name} · recept`;
+        updateDetails(); row._refreshComponentStatus(); renderMacroPreview();
+    });
+    const detailsWrap = textElement("div", "", "recipe-component-content");
+    const updateDetails = () => {
+        const wasOpen = detailsWrap.querySelector("details")?.open || false;
+        const details = createComponentDetails({ ...row._component, amount: Number(amount.value) || 0 });
+        details.open = wasOpen;
+        detailsWrap.replaceChildren(details, status, refresh);
+    };
+    row._refreshComponentStatus = () => {
+        const exists = state.recipeData.some(recipe => recipe.id === row._component.subRecipe.recipeId);
+        const stale = componentIsStale(row._component, state.recipeData);
+        status.textContent = !exists ? "Basisrecept ontbreekt. Kies een ander recept." : stale ? "Het basisrecept of een onderliggend recept is gewijzigd. Werk eerst eventuele onderliggende recepten bij en vernieuw daarna deze koppeling." : "Opgeslagen versie van het basisrecept.";
+        refresh.hidden = !stale || !exists;
+    };
+    amount.addEventListener("input", () => { updateDetails(); renderMacroPreview(); });
+    row.append(name, title, amountLabel, unit, conversion, removeButton, detailsWrap, createIngredientNutritionChips(null, "ingredient-nutrition-editor"));
+    if (replaceRow?.isConnected) replaceRow.replaceWith(row);
+    else container.append(row);
+    updateDetails(); row._refreshComponentStatus(); renderMacroPreview();
+    return row;
+}
+
+function matchingRecipeComponents(query) {
+    const term = normalizeProductName(query);
+    if (term.length < 2) return [];
+    const parentId = document.getElementById("recipeId")?.value || "";
+    return (state.recipeData || []).filter(recipe => normalizeProductName(recipe.title).includes(term))
+        .map(recipe => ({ recipe, blocked: wouldCreateRecipeCycle(parentId, recipe.id, state.recipeData) }));
+}
+
 function addIngredientRow(initial = null) {
     const container = document.getElementById("recipeIngredients");
     const row = textElement("div", "", "recipe-ingredient-row");
     const searchWrap = textElement("div", "", "ingredient-search-wrap");
-    const search = document.createElement("input"); search.type = "search"; search.className = "ingredient-product-search"; search.placeholder = "Zoek bijvoorbeeld havermout"; search.autocomplete = "off"; search.setAttribute("aria-label", "Zoek een voedingsmiddel");
+    const search = document.createElement("input"); search.type = "search"; search.className = "ingredient-product-search"; search.placeholder = "Zoek een product of eigen recept"; search.autocomplete = "off"; search.setAttribute("aria-label", "Zoek een product of eigen recept");
     const results = textElement("div", "", "ingredient-search-results"); results.hidden = true;
     // Keep focus on the search field while a result is pressed. Otherwise blur
     // can hide this popover before the option's click handler gets to run.
@@ -1746,9 +1842,11 @@ function addIngredientRow(initial = null) {
         row._product = null;
         if (row._draftMatchNames && !sameProductName(row._draftMatchNames.search, search.value)) row._draftMatchNames = null;
         linkStatus.textContent = "";
-        if (row._tryAutoLink()) return;
+        const recipeMatches = matchingRecipeComponents(search.value);
+        const autoLinked = row._tryAutoLink();
+        if (autoLinked && !recipeMatches.length) return;
         conversionWasEdited = false;
-        row.classList.toggle("needs-product", Boolean(search.value.trim()));
+        row.classList.toggle("needs-product", !row._product && Boolean(search.value.trim()));
         results.replaceChildren();
         aiStatus.textContent = "";
         updateAiSearchState();
@@ -1761,7 +1859,7 @@ function addIngredientRow(initial = null) {
         } else if (nevoLoadState === "error") {
             results.append(textElement("p", "De NEVO-lijst kon niet worden geladen. Controleer de NEVO-status bij Instellingen."));
         }
-        if (!matches.length) {
+        if (!matches.length && !recipeMatches.length) {
             if (search.value.trim()) {
                 results.append(textElement("p", nevoLoadState === "loading"
                     ? "Wacht even tot de NEVO-zoeklijst klaar is."
@@ -1775,8 +1873,29 @@ function addIngredientRow(initial = null) {
             }
             return;
         }
-        const resultCount = textElement("p", `${matches.length} ${matches.length === 1 ? "resultaat" : "resultaten"}${matches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count");
+        const resultCount = textElement("p", `${matches.length} producten · ${recipeMatches.length} recepten${matches.length + recipeMatches.length > 5 ? " · scroll voor meer" : ""}`, "ingredient-search-results-count");
         results.append(resultCount);
+        if (recipeMatches.length) {
+            results.append(textElement("p", "Eigen recepten", "ingredient-search-results-count"));
+            recipeMatches.forEach(({ recipe, blocked }) => {
+                const option = document.createElement("button");
+                option.type = "button"; option.className = "ingredient-search-option";
+                option.append(textElement("strong", recipe.title),
+                    textElement("span", blocked
+                        ? recipe.id === document.getElementById("recipeId").value
+                            ? "Dit recept wordt nu bewerkt en kan zichzelf niet bevatten."
+                            : "Niet beschikbaar · dit zou een kringverwijzing maken."
+                        : `Recept · ${formatNumber(recipePortionCount(recipe))} porties · kies om deze regel te vervangen door 1 portie`));
+                option.disabled = blocked;
+                if (!blocked) option.addEventListener("click", () => {
+                    if (wouldCreateRecipeCycle(document.getElementById("recipeId").value, recipe.id, state.recipeData)) return;
+                    const componentRow = addRecipeComponentRow(makeRecipeComponent(recipe), row);
+                    componentRow.querySelector(".ingredient-amount")?.focus();
+                });
+                results.append(option);
+            });
+        }
+        if (matches.length) results.append(textElement("p", "Producten", "ingredient-search-results-count"));
         matches.forEach(product => {
             const option = document.createElement("button"); option.type = "button"; option.className = "ingredient-search-option";
             const name = textElement("strong", product.name);
@@ -1844,6 +1963,8 @@ function resetEditor() {
     setRecipeSpeechStatus("Je kunt ook direct tekst hieronder typen.");
     updateRecipeDraftButton();
     document.getElementById("recipeId").value = "";
+    document.getElementById("recipeComponentSearch").value = "";
+    renderRecipeComponentOptions();
     document.getElementById("recipeIngredients").replaceChildren();
     document.getElementById("recipeServings").value = "1";
     document.getElementById("recipePrepTime").value = "5";
@@ -1884,8 +2005,9 @@ function openRecipeEditor(recipe) {
     editorRemovedImages = [];
     editorImportedImages = [];
     document.getElementById("recipeIngredients").replaceChildren();
-    (recipe.ingredients || []).forEach(item => addIngredientRow(item));
+    (recipe.ingredients || []).forEach(item => isRecipeComponent(item) ? addRecipeComponentRow(item) : addIngredientRow(item));
     if (!recipe.ingredients?.length) addIngredientRow();
+    renderRecipeComponentOptions();
     renderImagePreview();
     renderMacroPreview();
 }
@@ -2002,6 +2124,7 @@ function selectedIngredientData() {
     return rows.map(row => {
         const product = row._product;
         const amount = safeNumber(row.querySelector(".ingredient-amount")?.value);
+        if (row._component) return { ...row._component, amount };
         if (!product && !amount) return null;
         const unit = row.querySelector(".ingredient-unit-select")?.value || product?.basisUnit || "g";
         const gramsPerUnit = unit === product?.basisUnit ? null : safeNumber(row.querySelector(".ingredient-conversion")?.value, null);
@@ -2053,6 +2176,10 @@ async function saveRecipe(event) {
     if (!ingredients.length) return setRecipeStatus("Voeg minimaal één product met een hoeveelheid toe.", true);
     if (ingredients.some(item => MACRO_KEYS.some(key => item.product[key] === null || item.product[key] === undefined))) return setRecipeStatus("Een product mist voedingswaarden. Controleer het product voordat je opslaat.", true);
     const recipeId = document.getElementById("recipeId").value || push(dbRef(db, `recepten/${state.currentUser.uid}`)).key;
+    if (ingredients.some(item => isRecipeComponent(item) && (
+        !state.recipeData.some(recipe => recipe.id === item.subRecipe.recipeId)
+        || wouldCreateRecipeCycle(recipeId, item.subRecipe.recipeId, state.recipeData)
+    ))) return setRecipeStatus("Een gekoppeld recept ontbreekt of veroorzaakt een kringverwijzing. Kies een ander recept.", true);
     const macroValues = calculateRecipeNutritionCore(ingredients, servings);
     const keepImages = editorExistingImages.filter(image => !editorRemovedImages.includes(image.path || image.url));
     const uploadedImages = [];
@@ -2110,6 +2237,9 @@ async function saveRecipe(event) {
 }
 
 async function deleteRecipe(recipe) {
+    const references = (state.recipeData || []).filter(other => other.id !== recipe.id
+        && (other.ingredients || []).some(item => isRecipeComponent(item) && item.subRecipe.recipeId === recipe.id));
+    if (references.length) return alert(`Dit recept wordt gebruikt in: ${references.map(item => item.title).join(", ")}. Verwijder eerst die koppelingen.`);
     if (!state.currentUser || !confirm(`Recept “${recipe.title}” verwijderen? Eerdere dagregistraties blijven bewaard.`)) return;
     try {
         await remove(dbRef(db, `recepten/${state.currentUser.uid}/${recipe.id}`));
@@ -2186,6 +2316,17 @@ export function initializeRecipesUI() {
     const newButton = document.getElementById("newRecipeBtn");
     if (!newButton || newButton.dataset.bound) return;
     newButton.dataset.bound = "true";
+    document.getElementById("recipeComponentSearch")?.addEventListener("input", renderRecipeComponentOptions);
+    document.getElementById("addRecipeComponent")?.addEventListener("click", () => {
+        const id = document.getElementById("recipeComponentSelect")?.value;
+        const recipe = (state.recipeData || []).find(item => item.id === id);
+        const parentId = document.getElementById("recipeId")?.value || "";
+        if (!recipe || wouldCreateRecipeCycle(parentId, id, state.recipeData)) return setRecipeStatus("Kies een recept zonder kringverwijzing.", true);
+        addRecipeComponentRow(makeRecipeComponent(recipe));
+        document.getElementById("recipeComponentSearch").value = "";
+        renderRecipeComponentOptions();
+        document.getElementById("recipeComponentSelect").value = "";
+    });
     window.addEventListener("voedingslijst-bijgewerkt", () => {
         document.querySelectorAll(".recipe-ingredient-row").forEach(row => row._tryAutoLink?.());
         renderMacroPreview();

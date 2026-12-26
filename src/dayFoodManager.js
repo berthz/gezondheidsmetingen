@@ -8,6 +8,7 @@ import { updateDashboard } from "./dashboard.js";
 import { NUTRITION_KEYS as keys, sumNutritionValues } from "./nutrition.js";
 import { createDayFoodEntryId, updateDayFoodEntries } from "./dayFoodStorage.js";
 import { FOOD_UNITS as units } from "./foodConversions.js";
+import { expandRecipeIngredients } from "./recipeComponents.js";
 
 const fmt = value => formatNumber(Number(value) || 0, 1);
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -232,9 +233,9 @@ function setupBuilder() {
 function recipeItems(recipe, portions) {
     const servings = Math.max(1, n(recipe.servings) || 1);
     const multiplier = portions / servings;
-    return (recipe.ingredients || []).map(ingredient => {
+    return expandRecipeIngredients(recipe.ingredients || [], multiplier).map(ingredient => {
         if (!ingredient.product) return null;
-        const item = { ...ingredient, product: snapshotProduct(ingredient.product), name: ingredient.product.name, amount: n(ingredient.amount) * multiplier, unit: ingredient.unit || ingredient.product.basisUnit || "g", gramsPerUnit: n(ingredient.gramsPerUnit) || 1 };
+        const item = { ...ingredient, product: snapshotProduct(ingredient.product), name: ingredient.product.name, unit: ingredient.unit || ingredient.product.basisUnit || "g", gramsPerUnit: n(ingredient.gramsPerUnit) || 1 };
         return updateItemNutrition(item) ? item : null;
     }).filter(Boolean);
 }

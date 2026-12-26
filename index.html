@@ -403,6 +403,14 @@
             <div class="recipe-editor-columns">
                 <section class="recipe-editor-section">
                     <div class="section-heading"><div><h4>Ingrediënten</h4><p>Zoek een product en vul de hoeveelheid in. Stuks en lepels krijgen waar mogelijk een aanpasbare omrekening; ml reken ik automatisch om als dat nodig is.</p></div><button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Ingrediënt toevoegen</button></div>
+                    <div class="recipe-component-picker">
+                        <label for="recipeComponentSearch">Zoek een eigen recept als ingrediënt</label>
+                        <input id="recipeComponentSearch" type="search" placeholder="Zoek op receptnaam…" autocomplete="off">
+                        <label for="recipeComponentSelect" class="recipe-component-select-label">Kies het gevonden recept</label>
+                        <select id="recipeComponentSelect"><option value="">Kies een opgeslagen recept</option></select>
+                        <button class="secondary" id="addRecipeComponent" type="button">Recept toevoegen</button>
+                        <small id="recipeComponentHint" role="status"></small>
+                    </div>
                     <div id="recipeIngredients" class="recipe-ingredients"></div>
                     <details class="custom-product-details">
                         <summary>Product niet gevonden? Zelf invoeren</summary>
