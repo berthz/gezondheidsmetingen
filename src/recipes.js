@@ -17,7 +17,7 @@ import { saveProposedOwnFood } from "./ownFoodStorage.js";
 import { applyNevoAliases } from "./nevoAliases.js";
 import { FOOD_UNITS, estimateFoodConversion } from "./foodConversions.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
-import { findFoodProductMatches as searchFoodProducts, findUniqueExactProductMatch, findDuplicateOwnProduct, capitalizeProductName, sameProductName } from "./productSearch.js";
+import { findFoodProductMatches as searchFoodProducts, createProductNameIndex, findDuplicateOwnProduct, capitalizeProductName, sameProductName } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
 import { formatNumber, renderPagination } from "./domain.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
@@ -442,11 +442,15 @@ function acceptRecipeDraft() {
     let firstUnmatchedSearch = null;
     recipeDraft.ingredients.forEach(item => {
         const product = matchDraftIngredientToProduct(item);
-        if (product) linkedCount += 1;
         const row = addIngredientRow({ name: item.name, product, amount: item.amount || "", unit: item.unit });
         const search = row.querySelector(".ingredient-product-search");
-        if (!product) search.value = item.searchName || item.name;
-        if (!product && !firstUnmatchedSearch) firstUnmatchedSearch = search;
+        if (!product) {
+            search.value = item.searchName || item.name;
+            row._draftMatchNames = { search: search.value, item };
+        }
+        row._tryAutoLink?.();
+        if (row._product) linkedCount += 1;
+        else if (!firstUnmatchedSearch) firstUnmatchedSearch = search;
         row.querySelector(".ingredient-unit-select").dispatchEvent(new Event("change"));
     });
     renderMacroPreview();
@@ -635,6 +639,7 @@ async function loadActiveNevoList(userId, metadata) {
 function refreshFocusedIngredientSearch() {
     const search = document.activeElement;
     if (!search?.matches?.(".ingredient-product-search") || !search.value.trim()) return;
+    if (search.closest(".recipe-ingredient-row")?._product) return;
     search.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
@@ -848,12 +853,31 @@ function estimateUnitConversion(product, unit) {
 function matchDraftIngredientToProduct(item) {
     // Alleen een unieke exacte koppeling via de gewone naam of AI-zoekterm wordt automatisch overgenomen.
     // Ambigue overeenkomsten blijven bewust ter controle in de zoeklijst.
-    const products = [...(state.nevoProducts || []), ...(state.customFoods || [])];
     for (const query of [...new Set([item?.searchName, item?.name].filter(Boolean))]) {
-        const match = findUniqueExactProductMatch(query, products);
+        const match = findRecipeProductMatch(query);
         if (match) return match;
     }
     return null;
+}
+
+let recipeMatchIndex = null;
+let indexedNevoProducts = null;
+let indexedOwnProducts = null;
+function findRecipeProductMatch(name) {
+    if (!name?.trim()) return null;
+    if (!recipeMatchIndex || indexedNevoProducts !== state.nevoProducts || indexedOwnProducts !== state.customFoods) {
+        indexedNevoProducts = state.nevoProducts;
+        indexedOwnProducts = state.customFoods;
+        recipeMatchIndex = createProductNameIndex([...(indexedNevoProducts || []), ...(indexedOwnProducts || [])]);
+    }
+    const matches = recipeMatchIndex(name);
+    const official = matches.filter(product => product.source === "NEVO" && sameProductName(name, product.name));
+    // Prefer a unique official exact name when an own product has the same name.
+    if (official.length === 1) return official[0];
+    if (official.length > 1) return null;
+    const canonical = matches.filter(product => sameProductName(name, product.name));
+    if (canonical.length === 1) return canonical[0];
+    return matches.length === 1 ? matches[0] : null;
 }
 
 function productSearchList(query) {
@@ -1577,6 +1601,9 @@ function addIngredientRow(initial = null) {
     const aiStatus = textElement("small", "", "ingredient-ai-status");
     aiControls.append(aiLabel, aiSearch, aiStatus);
     searchWrap.append(aiControls);
+    const linkStatus = textElement("small", "", "ingredient-ai-status");
+    linkStatus.setAttribute("role", "status");
+    searchWrap.append(linkStatus);
     const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.1"; amount.step = "0.1"; amount.value = initial?.amount ?? ""; amount.className = "ingredient-amount"; amount.placeholder = "Hoeveelheid"; amount.setAttribute("aria-label", "Hoeveelheid van ingrediënt");
     const unit = document.createElement("select");
     unit.className = "ingredient-unit-select";
@@ -1644,10 +1671,11 @@ function addIngredientRow(initial = null) {
     unit.addEventListener("change", () => { unitWasExplicitlyChosen = true; conversionWasEdited = false; updateConversionVisibility(); renderMacroPreview(); });
     conversion.addEventListener("input", () => { conversionWasEdited = true; conversionNote.textContent = "Eigen omrekening (g/ml per eenheid)."; conversionNote.classList.remove("is-estimate"); renderMacroPreview(); });
     updateConversionVisibility();
-    row._selectProduct = (product, preserveUnit = false) => {
+    row._selectProduct = (product, preserveUnit = false, preserveSearch = false) => {
         const selectedUnit = unit.value;
         row._product = product;
-        search.value = product.name;
+        if (!preserveSearch) search.value = product.name;
+        linkStatus.textContent = "";
         unit.value = preserveUnit || unitWasExplicitlyChosen ? selectedUnit : (product.basisUnit || "g");
         conversion.value = "";
         conversionWasEdited = false;
@@ -1656,6 +1684,16 @@ function addIngredientRow(initial = null) {
         results.hidden = true;
         renderMacroPreview();
         updateAiSearchState();
+    };
+    row._tryAutoLink = () => {
+        if (row._product || !search.value.trim()) return Boolean(row._product);
+        const draft = row._draftMatchNames;
+        const match = findRecipeProductMatch(search.value)
+            || (draft && sameProductName(draft.search, search.value) ? matchDraftIngredientToProduct(draft.item) : null);
+        if (!match) return false;
+        row._selectProduct(match, true, true);
+        linkStatus.textContent = `Automatisch gekoppeld aan ${match.name}.`;
+        return true;
     };
     const updateAiSearchState = () => { aiSearch.disabled = !aiOptIn.checked || !search.value.trim() || Boolean(row._product); };
     aiOptIn.addEventListener("change", () => {
@@ -1706,6 +1744,9 @@ function addIngredientRow(initial = null) {
     });
     search.addEventListener("input", () => {
         row._product = null;
+        if (row._draftMatchNames && !sameProductName(row._draftMatchNames.search, search.value)) row._draftMatchNames = null;
+        linkStatus.textContent = "";
+        if (row._tryAutoLink()) return;
         conversionWasEdited = false;
         row.classList.toggle("needs-product", Boolean(search.value.trim()));
         results.replaceChildren();
@@ -1766,9 +1807,9 @@ function addIngredientRow(initial = null) {
     search.addEventListener("blur", () => {
         if (!row._product) {
             search.value = capitalizeProductName(search.value);
-            const match = findUniqueExactProductMatch(search.value, [...(state.nevoProducts || []), ...(state.customFoods || [])]);
-            if (match) row._selectProduct(match, true);
+            row._tryAutoLink();
         }
+        if (row._product) search.value = row._product.name;
         setTimeout(() => { results.hidden = true; }, 120);
     });
     amount.addEventListener("input", () => { updateConversionVisibility(); renderMacroPreview(); });
@@ -2145,6 +2186,10 @@ export function initializeRecipesUI() {
     const newButton = document.getElementById("newRecipeBtn");
     if (!newButton || newButton.dataset.bound) return;
     newButton.dataset.bound = "true";
+    window.addEventListener("voedingslijst-bijgewerkt", () => {
+        document.querySelectorAll(".recipe-ingredient-row").forEach(row => row._tryAutoLink?.());
+        renderMacroPreview();
+    });
     window.addEventListener("instellingen-bijgewerkt", () => {
         document.querySelectorAll(".recipe-ingredient-row").forEach(row => row._refreshConversion?.());
         renderMacroPreview();

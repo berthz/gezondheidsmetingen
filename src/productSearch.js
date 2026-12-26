@@ -63,6 +63,29 @@ function equivalentProductNames(left, right) {
     return [...compoundNameVariants(b)].some(value => variants.has(value));
 }
 
+export function createProductNameIndex(products = []) {
+    const index = new Map();
+    for (const product of products) {
+        for (const name of [product?.name, ...(product?.aliases || [])]) {
+            const normalized = normalizeProductName(name);
+            if (!normalized) continue;
+            for (const key of compoundNameVariants(normalized)) {
+                if (!index.has(key)) index.set(key, new Set());
+                index.get(key).add(product);
+            }
+        }
+    }
+    return name => {
+        const normalized = normalizeProductName(name);
+        if (!normalized) return [];
+        const matches = new Set();
+        for (const key of compoundNameVariants(normalized)) {
+            for (const product of index.get(key) || []) matches.add(product);
+        }
+        return [...matches];
+    };
+}
+
 export function findExactProductMatches(name, products = [], { basisUnit, source } = {}) {
     const key = normalizeProductName(name);
     if (!key) return [];
