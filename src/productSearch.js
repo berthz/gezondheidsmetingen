@@ -13,6 +13,10 @@ export function normalizeProductName(value) {
         .replace(/\s+/g, " ");
 }
 
+export function capitalizeProductName(value) {
+    return String(value || "").trim().replace(/^\p{L}/u, letter => letter.toLocaleUpperCase("nl-NL"));
+}
+
 export function productBasisUnit(product) {
     return String(product?.basisUnit || "g").trim().toLocaleLowerCase("nl-NL");
 }
@@ -26,10 +30,18 @@ export function findExactProductMatches(name, products = [], { basisUnit, source
     const key = normalizeProductName(name);
     if (!key) return [];
     return products.filter(product =>
-        normalizeProductName(product?.name) === key &&
+        [product?.name, ...(product?.aliases || [])].some(value => normalizeProductName(value) === key) &&
         (basisUnit === undefined || productBasisUnit(product) === productBasisUnit({ basisUnit })) &&
         (source === undefined || product?.source === source)
     );
+}
+
+// Prefer an unambiguous official name over an alias shared by several products.
+export function findUniqueExactProductMatch(name, products = []) {
+    const matches = findExactProductMatches(name, products);
+    const canonical = matches.filter(product => sameProductName(name, product?.name));
+    if (canonical.length === 1) return canonical[0];
+    return matches.length === 1 ? matches[0] : null;
 }
 
 export function findDuplicateOwnProduct(products = [], { id, name, basisUnit = "g" } = {}) {
@@ -69,19 +81,19 @@ export function findFoodProductMatches(query, products = []) {
     const tokens = term.split(" ").map(token =>
         token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token
     );
-    const namedProducts = source.map(product => ({ product, name: normalizeProductName(product?.name) }));
-    const directMatches = namedProducts.filter(item => item.name.includes(term));
+    const namedProducts = source.map(product => ({ product, name: normalizeProductName(product?.name), aliases: (product?.aliases || []).map(normalizeProductName).filter(Boolean) }));
+    const directMatches = namedProducts.filter(item => [item.name, ...item.aliases].some(name => name.includes(term)));
     if (directMatches.length) {
         return directMatches
             .sort((a, b) => {
-                const rank = item => item.name === term ? 0 : item.name.startsWith(term) ? 1 : 2;
+                const rank = item => item.name === term ? 0 : item.aliases.includes(term) ? 1 : [item.name, ...item.aliases].some(name => name.startsWith(term)) ? 2 : 3;
                 return rank(a) - rank(b) || a.name.localeCompare(b.name, "nl") || String(a.product.code || a.product.id || "").localeCompare(String(b.product.code || b.product.id || ""), "nl");
             })
             .map(item => item.product);
     }
 
     return namedProducts
-        .filter(item => tokens.every(token => item.name.split(" ").some(candidate => candidate.includes(token))))
+        .filter(item => [item.name, ...item.aliases].some(name => tokens.every(token => name.split(" ").some(candidate => candidate.includes(token)))))
         .sort((a, b) => a.name.localeCompare(b.name, "nl") || String(a.product.code || a.product.id || "").localeCompare(String(b.product.code || b.product.id || ""), "nl"))
         .map(item => item.product);
 }

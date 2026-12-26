@@ -13,6 +13,7 @@ import { initializeDailyFoodUI } from "./dailyFood.js";
 import { initializeDayFoodManager } from "./dayFoodManager.js";
 import { initializeRecipeAgentUI } from "./recipeAgent.js";
 import { initializeHelpMode } from "./helpMode.js";
+import { initializeNevoAliasManager } from "./nevoAliasManager.js";
 import "./exports.js";
 
 const databaseUnsubscribers = [];
@@ -238,6 +239,7 @@ window.addEventListener("load", () => {
     initializeRecipesUI();
     initializeFoodProfileControls();
     initializeCustomProductManager();
+    initializeNevoAliasManager();
     initializeDailyFoodUI();
     initializeDayFoodManager();
     initializeRecipeAgentUI();

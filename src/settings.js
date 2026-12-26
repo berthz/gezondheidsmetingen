@@ -3,7 +3,7 @@ import { db, functions } from "./firebase.js";
 import { getMetingVoorDatum } from "./measurements.js";
 import { formatDatum, formatNumber, paginateItems, renderPagination } from "./domain.js";
 import { meldOpslagfout } from "./errors.js";
-import { ref, get, set, push, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
+import { ref, get, set, update, push, remove } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues } from "./nutrition.js";
 import { buildDayFoodRecord, writeDayFoodBatch } from "./dayFoodStorage.js";
@@ -999,7 +999,7 @@ window.slaInstellingenOp = async function(){
     button.disabled = true;
     const settings = { ...(state.instellingenData || {}), kcalPerStap, sportKcalPerSessie, ...nutritionTargets };
     try {
-        await set(ref(db, `instellingen/${userId}`), settings);
+        await update(ref(db, `instellingen/${userId}`), { kcalPerStap, sportKcalPerSessie, ...nutritionTargets });
         state.instellingenData = settings;
         updateInstellingenUI();
         saveMessage.textContent = "Instellingen opgeslagen.";

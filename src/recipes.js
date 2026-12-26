@@ -14,8 +14,9 @@ import {
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { saveProposedOwnFood } from "./ownFoodStorage.js";
+import { applyNevoAliases } from "./nevoAliases.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
-import { findFoodProductMatches as searchFoodProducts, findExactProductMatches, findDuplicateOwnProduct } from "./productSearch.js";
+import { findFoodProductMatches as searchFoodProducts, findUniqueExactProductMatch, findDuplicateOwnProduct, capitalizeProductName, sameProductName } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
 import { formatNumber, renderPagination } from "./domain.js";
 import { NUTRITION_KEYS as MACRO_KEYS, calculateFoodNutrition, calculateRecipeNutrition as calculateRecipeNutritionCore, getRecipePortionCount as recipePortionCount, getRecipeNutritionPerServing as recipeNutritionPerServing, getRecipeNutritionForPortions as recipeNutritionForPortions, getDayNutritionTotals } from "./nutrition.js";
@@ -306,8 +307,8 @@ function normalizeDraft(draft) {
         equipment: Array.isArray(draft?.equipment) ? draft.equipment.map(item => String(item).slice(0, 80)).slice(0, 12) : [],
         steps: Array.isArray(draft?.steps) ? draft.steps.map(item => String(item).slice(0, 500)).slice(0, 30) : [],
         ingredients: Array.isArray(draft?.ingredients) ? draft.ingredients.map(item => ({
-            name: String(item?.name || "Ingrediënt").slice(0, 100),
-            searchName: String(item?.searchName || item?.name || "").slice(0, 100),
+            name: capitalizeProductName(String(item?.name || "Ingrediënt").slice(0, 100)),
+            searchName: capitalizeProductName(String(item?.searchName || item?.name || "").slice(0, 100)),
             amount: Math.max(0, safeNumber(item?.amount)),
             unit: allowedUnits.includes(item?.unit) ? item.unit : "g",
             sourceQuantity: String(item?.sourceQuantity || "").slice(0, 80),
@@ -485,6 +486,7 @@ export function stopRecipeData() {
     recipeCategoriesCustomized = false;
     selectedCategory = "alle";
     state.nevoProducts = [];
+    state.nevoAliases = {};
     state.customFoods = [];
     state.nevoMeta = null;
     nevoLoadState = "idle";
@@ -549,6 +551,14 @@ export function startRecipeData(userId) {
         setNevoStatus("De productlijststatus kon niet worden geladen. Controleer de Firebase-regels.", true);
     }));
 
+    activeUnsubscribers.push(onValue(dbRef(db, `instellingen/${userId}/nevoAliases`), snapshot => {
+        if (state.currentUser?.uid !== userId) return;
+        state.nevoAliases = snapshot.val() || {};
+        state.nevoProducts = applyNevoAliases(state.nevoProducts, state.nevoAliases);
+        window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
+        refreshFocusedIngredientSearch();
+    }, error => console.error("Alternatieve NEVO-namen konden niet worden geladen:", error)));
+
     activeUnsubscribers.push(onValue(dbRef(db, `dagData/${userId}`), snapshot => {
         if (state.currentUser?.uid !== userId) return;
         const values = snapshot.val() || {};
@@ -606,7 +616,7 @@ async function loadActiveNevoList(userId, metadata) {
             await cacheProducts(metadata.versionKey, products).catch(error => console.warn("Productlijst kon niet lokaal worden gecachet:", error));
         }
         if (state.currentUser?.uid !== userId || state.nevoMeta?.versionKey !== metadata.versionKey) return;
-        state.nevoProducts = products;
+        state.nevoProducts = applyNevoAliases(products, state.nevoAliases);
         nevoLoadState = "ready";
         window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
         renderNevoStatus();
@@ -791,7 +801,7 @@ async function installNevoArchive(file) {
     await set(dbRef(db, `nevoData/${userId}/active`), metadata);
     await cacheProducts(safeVersionKey, products).catch(error => console.warn("Lokale productcache niet beschikbaar:", error));
     state.nevoMeta = metadata;
-    state.nevoProducts = products;
+    state.nevoProducts = applyNevoAliases(products, state.nevoAliases);
     nevoLoadState = "ready";
     window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     renderNevoStatus();
@@ -913,8 +923,8 @@ function matchDraftIngredientToProduct(item) {
     // Ambigue overeenkomsten blijven bewust ter controle in de zoeklijst.
     const products = [...(state.nevoProducts || []), ...(state.customFoods || [])];
     for (const query of [...new Set([item?.searchName, item?.name].filter(Boolean))]) {
-        const matches = findExactProductMatches(query, products);
-        if (matches.length === 1) return matches[0];
+        const match = findUniqueExactProductMatch(query, products);
+        if (match) return match;
     }
     return null;
 }
@@ -1743,7 +1753,7 @@ function addIngredientRow(initial = null) {
                 aiStatus.textContent = "Product toevoegen aan je eigen lijst…";
                 try {
                     const product = await saveProposedOwnFood(proposal);
-                    if (row.isConnected && search.value.trim() === name) {
+                    if (row.isConnected && sameProductName(search.value, name)) {
                         row._selectProduct(product, unitWasExplicitlyChosen);
                         aiStatus.textContent = "Product gekoppeld en beschikbaar in je eigen lijst. Controleer hoeveelheid en omrekening.";
                     }
@@ -1817,7 +1827,10 @@ function addIngredientRow(initial = null) {
         const spaceAbove = bounds.top;
         results.classList.toggle("opens-up", spaceBelow < 260 && spaceAbove > spaceBelow);
     });
-    search.addEventListener("blur", () => setTimeout(() => { results.hidden = true; }, 120));
+    search.addEventListener("blur", () => {
+        if (!row._product) search.value = capitalizeProductName(search.value);
+        setTimeout(() => { results.hidden = true; }, 120);
+    });
     amount.addEventListener("input", () => { updateConversionVisibility(); renderMacroPreview(); });
     container.append(row);
     window.lucide?.createIcons();

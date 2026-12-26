@@ -27,6 +27,8 @@ De `nevo`-map is per gebruiker afgeschermd. De NEVO-dataset is geen privévoedse
 
 Naast de bestaande paden gebruikt de functie `recepten/<uid>`, `eigenVoedingsmiddelen/<uid>` en `nevoData/<uid>/active`. Daggegevens blijven onder `dagData/<uid>` staan. De bestaande database-regels moeten deze paden toestaan voor de aangemelde eigenaar. De huidige regels zijn niet in deze repository opgeslagen; controleer ze in Firebase Console voordat de functie wordt gebruikt.
 
+Alternatieve NEVO-namen staan onder `instellingen/<uid>/nevoAliases`. De eigenaar moet dit pad kunnen lezen en schrijven. De officiële NEVO-bestanden blijven ongewijzigd. Een naam wordt alleen gebruikt als de NEVO-code, officiële naam en basis (g of ml) nog overeenkomen. Bij een gewijzigde of ontbrekende koppeling verschijnt ‘Controle nodig’ onder Voedingsmiddelen. Bewerk de koppeling daar om een nieuw product te kiezen.
+
 ## NEVO-bron
 
 De app toont als bronvermelding: **Gebaseerd op gegevens van NEVO-online versie [versie], RIVM, Bilthoven**. Het oorspronkelijke ZIP-bestand blijft ongewijzigd bewaard in Storage, naast het app-zoekbestand.

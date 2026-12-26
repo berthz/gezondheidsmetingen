@@ -3845,3 +3845,15 @@ table.compact.daily-data-table tr:hover td {
     .recipe-ingredient-row.needs-conversion { grid-template-columns: minmax(0, 1fr) 100px 40px; }
     .recipe-ingredient-row.needs-conversion > .ingredient-conversion-wrap { grid-column: 1 / -1; grid-row: 3; }
 }
+
+.nevo-alias-manager { min-width: 0; }
+.nevo-alias-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.nevo-alias-form label { display: grid; min-width: 0; gap: 5px; }
+.nevo-alias-form label:has(textarea), .nevo-alias-form .nevo-alias-actions { grid-column: 1 / -1; }
+.nevo-alias-form textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font: inherit; resize: vertical; }
+.nevo-alias-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nevo-alias-list { display: grid; gap: 8px; margin: 12px 0; }
+.nevo-alias-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px; border: 1px solid var(--border); border-radius: 9px; }
+.nevo-alias-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.nevo-alias-row p { margin: 3px 0; }
+@media (max-width: 767px) { .nevo-alias-form { grid-template-columns: minmax(0, 1fr); } }

@@ -13,6 +13,7 @@ export const state = {
     dagDataFirebase: [],
     recipeData: [],
     nevoProducts: [],
+    nevoAliases: {},
     customFoods: [],
     nevoMeta: null
 };

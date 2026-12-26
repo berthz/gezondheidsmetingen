@@ -618,6 +618,20 @@
             <div id="customProductPageButtons" class="shared-pagination" aria-label="Paginering eigen producten"></div>
         </nav>
     </section>
+    <section class="card settings-card nevo-alias-manager" aria-labelledby="nevoAliasTitle">
+        <div class="section-heading"><div><h3 id="nevoAliasTitle">Alternatieve NEVO-namen</h3><p>Koppel andere schrijfwijzen aan een officieel NEVO-product. De namen werken in alle productzoekers.</p></div></div>
+        <form id="nevoAliasForm" class="nevo-alias-form">
+            <input id="nevoAliasId" type="hidden">
+            <label for="nevoAliasSearch">Zoek een NEVO-product<input id="nevoAliasSearch" type="search" placeholder="Bijvoorbeeld sap citroen" autocomplete="off"></label>
+            <label for="nevoAliasProduct">Kies het officiële product<select id="nevoAliasProduct" required><option value="">Zoek eerst een product</option></select></label>
+            <label for="nevoAliasNames">Alternatieve namen<textarea id="nevoAliasNames" rows="2" maxlength="2000" required placeholder="Bijvoorbeeld citroensap, vers citroensap"></textarea></label>
+            <div class="nevo-alias-actions"><button class="primary" type="submit" id="nevoAliasSave">Namen opslaan</button><button class="secondary" type="button" id="nevoAliasCancel" hidden>Annuleren</button></div>
+        </form>
+        <p id="nevoAliasStatus" class="settings-save-message" role="status" aria-live="polite"></p>
+        <div id="nevoAliasList" class="nevo-alias-list"></div>
+        <div id="nevoAliasPagination" class="shared-pagination" hidden></div>
+        <p class="settings-note">Bij een nieuwe NEVO-versie blijven namen gekoppeld als code, officiële naam en eenheid overeenkomen. Controleer koppelingen met de melding ‘Controle nodig’.</p>
+    </section>
     <div class="card settings-card settings-readonly-card nevo-settings-card">
         <div class="section-heading"><div><h3>Voedingsmiddelenlijst (NEVO)</h3><p id="nevoActiveVersion">Er is nog geen NEVO-lijst geïnstalleerd.</p></div><i data-lucide="database" aria-hidden="true"></i></div>
         <p>Zoek voedingsmiddelen uit de Nederlandse RIVM-tabel. Je kunt later een nieuwe officiële NEVO-download hier installeren.</p>
