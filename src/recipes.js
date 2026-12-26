@@ -15,6 +15,7 @@ import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/fireba
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { saveProposedOwnFood } from "./ownFoodStorage.js";
 import { applyNevoAliases } from "./nevoAliases.js";
+import { FOOD_UNITS, estimateFoodConversion } from "./foodConversions.js";
 import { addDayFoodEntry, removeDayFoodEntry } from "./dayFoodStorage.js";
 import { findFoodProductMatches as searchFoodProducts, findUniqueExactProductMatch, findDuplicateOwnProduct, capitalizeProductName, sameProductName } from "./productSearch.js";
 import { compressImageFile } from "./imageProcessing.js";
@@ -293,7 +294,7 @@ function renderRecipeDraft(draft) {
 
 function normalizeDraft(draft) {
     const allowedCategories = ["ontbijt", "lunch", "diner", "tussendoor"];
-    const allowedUnits = ["g", "ml", "stuk", "eetlepel", "theelepel"];
+    const allowedUnits = FOOD_UNITS;
     const suggestedCategory = allowedCategories.includes(draft?.category) && Object.hasOwn(recipeCategories, draft.category)
         ? draft.category
         : Object.keys(recipeCategories)[0] || "ontbijt";
@@ -813,27 +814,6 @@ function normalizeText(value) {
     return String(value || "").toLocaleLowerCase("nl-NL").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-function productDensity(product) {
-    const text = normalizeText(`${product?.name || ""} ${product?.category || ""}`);
-    if (/\bwater\b/.test(text)) return { value: 1, label: "water: 1 ml ≈ 1 g" };
-    if (/olie|bak.? en braadvet/.test(text)) return { value: 0.92, label: "geschatte dichtheid voor olie" };
-    if (/honing/.test(text)) return { value: 1.42, label: "geschatte dichtheid voor honing" };
-    if (/stroop|siroop/.test(text)) return { value: 1.3, label: "geschatte dichtheid voor stroop of siroop" };
-    if (/bloem|meel|havermout|muesli|rijst|couscous|paneermeel|cacaopoeder|suiker|zout|kruiden|specerijen/.test(text)) {
-        if (/bloem|meel/.test(text)) return { value: 0.55, label: "geschatte dichtheid voor bloem of meel" };
-        if (/havermout|muesli/.test(text)) return { value: 0.5, label: "geschatte dichtheid voor havermout of muesli" };
-        if (/rijst|couscous/.test(text)) return { value: 0.8, label: "geschatte dichtheid voor droge rijst of couscous" };
-        if (/paneermeel/.test(text)) return { value: 0.45, label: "geschatte dichtheid voor paneermeel" };
-        if (/cacaopoeder/.test(text)) return { value: 0.5, label: "geschatte dichtheid voor cacaopoeder" };
-        if (/suiker/.test(text)) return { value: 0.85, label: "geschatte dichtheid voor suiker" };
-        if (/zout/.test(text)) return { value: 1.2, label: "geschatte dichtheid voor zout" };
-        return { value: 0.5, label: "geschatte dichtheid voor kruiden of specerijen" };
-    }
-    if (/melk|yoghurt|kwark|water|sap|bouillon|azijn|koffie|thee|room/.test(text)) return { value: 1.03, label: "geschatte dichtheid voor een vloeibaar zuivelproduct of drank" };
-    if (/boter|margarine|smeerkaas|pindakaas/.test(text)) return { value: 0.95, label: "geschatte dichtheid voor smeerbaar beleg" };
-    return { value: 1, label: "algemene schatting van 1 ml ≈ 1 g" };
-}
-
 function pieceWeight(product) {
     const text = normalizeText(`${product?.name || ""} ${product?.category || ""}`);
     const estimates = [
@@ -862,60 +842,7 @@ function pieceWeight(product) {
 }
 
 function estimateUnitConversion(product, unit) {
-    const basisUnit = product?.basisUnit || "g";
-    if (unit === basisUnit) return { value: 1, label: "Rechtstreeks omgerekend vanuit de producteenheid." };
-    if (product?.onlineProposal && unit === "stuk" && safeNumber(product.onlineProposal.gramsPerPiece) > 0) return { value: safeNumber(product.onlineProposal.gramsPerPiece), label: "Online voorstel: gewicht per stuk; controleer de bron." };
-    if (product?.onlineProposal && unit === "ml" && safeNumber(product.onlineProposal.gramsPerMl) > 0) return { value: safeNumber(product.onlineProposal.gramsPerMl), label: "Online voorstel: dichtheid; controleer de bron." };
-    if (product?.onlineProposal && ["stuk", "ml"].includes(unit)) return null;
-    const density = productDensity(product);
-    const teaspoon = unit === "theelepel";
-    const tablespoon = unit === "eetlepel";
-
-    if (unit === "stuk") {
-        const grams = pieceWeight(product);
-        if (!grams) return null;
-        return {
-            value: basisUnit === "ml" ? grams / density.value : grams,
-            label: `Schatting: 1 stuk ≈ ${formatNumber(grams, 1)} g; ${density.label}. Aanpasbaar.`
-        };
-    }
-
-    if (teaspoon || tablespoon) {
-        const name = normalizeText(product?.name);
-        const spoonWeights = [
-            [/honing/, teaspoon ? 4 : 20, "Voedingscentrum: afgestreken lepel"],
-            [/agavesiroop/, teaspoon ? 4 : 15, "Voedingscentrum: afgestreken lepel"],
-            [/olie|bak.? en braadvet/, teaspoon ? 2 : 10, "Voedingscentrum: afgestreken lepel"],
-            [/basterdsuiker/, teaspoon ? 2 : 10, "Voedingscentrum: afgestreken lepel"],
-            [/poedersuiker/, teaspoon ? 1 : 6, "Voedingscentrum: afgestreken lepel"],
-            [/kristalsuiker|rietsuiker/, teaspoon ? 3 : 13, "Voedingscentrum: afgestreken lepel"],
-            [/bloem|meel/, teaspoon ? 3 : 10, "Voedingscentrum: afgestreken lepel"],
-            [/aardappelmeel|maizena/, teaspoon ? 2 : 7, "Voedingscentrum: afgestreken lepel"],
-            [/boter/, teaspoon ? 5 : 13, "Voedingscentrum: afgestreken lepel"],
-            [/havermout/, teaspoon ? 2 : 7, "Voedingscentrum: afgestreken lepel"],
-            [/muesli/, teaspoon ? 3 : 10, "Voedingscentrum: afgestreken lepel"],
-            [/rozijnen/, teaspoon ? 4 : 12, "Voedingscentrum: afgestreken lepel"],
-            [/cacaopoeder/, teaspoon ? 0.5 : 2, "Voedingscentrum: afgestreken lepel"]
-        ];
-        const knownWeight = spoonWeights.find(([pattern]) => pattern.test(name));
-        if (knownWeight) {
-            return {
-                value: basisUnit === "ml" ? knownWeight[1] / density.value : knownWeight[1],
-                label: `Schatting volgens ${knownWeight[2]}: 1 ${unit} ≈ ${formatNumber(knownWeight[1], 1)} g. Aanpasbaar.`
-            };
-        }
-
-        // De standaardinhoud van huishoudelijke lepels volgens RIVM: theelepel 2 ml, eetlepel 12 ml.
-        const volumeMl = teaspoon ? 2 : 12;
-        return {
-            value: basisUnit === "ml" ? volumeMl : volumeMl * density.value,
-            label: `Schatting op basis van RIVM-lepelmaat (${volumeMl} ml) en ${density.label}. Aanpasbaar.`
-        };
-    }
-
-    if (unit === "ml") return { value: basisUnit === "g" ? density.value : 1, label: `Schatting: ${density.label}. Aanpasbaar.` };
-    if (unit === "g") return { value: basisUnit === "ml" ? 1 / density.value : 1, label: `Schatting: ${density.label}. Aanpasbaar.` };
-    return null;
+    return estimateFoodConversion(product, unit, pieceWeight(product));
 }
 
 function matchDraftIngredientToProduct(item) {
@@ -1654,13 +1581,17 @@ function addIngredientRow(initial = null) {
     const unit = document.createElement("select");
     unit.className = "ingredient-unit-select";
     unit.setAttribute("aria-label", "Eenheid van ingrediënt");
-    ["g", "ml", "stuk", "eetlepel", "theelepel"].forEach(value => unit.add(new Option(value, value)));
+    FOOD_UNITS.forEach(value => unit.add(new Option(value, value)));
     const conversion = document.createElement("input");
     conversion.type = "number"; conversion.min = "0.001"; conversion.step = "0.001"; conversion.className = "ingredient-conversion";
-    conversion.placeholder = "g/ml per eenheid"; conversion.title = "Gram of milliliter per stuk of lepel"; conversion.setAttribute("aria-label", "Gram of milliliter per eenheid");
+    conversion.placeholder = "Omrekening"; conversion.title = "Hoeveel gram of milliliter in de productbasis overeenkomt met één gekozen eenheid"; conversion.setAttribute("aria-label", "Omrekening per eenheid");
     const conversionNote = textElement("small", "", "ingredient-conversion-note");
     const conversionWrap = textElement("div", "", "ingredient-conversion-wrap");
-    conversionWrap.append(conversion);
+    const conversionLabel = document.createElement("label");
+    conversionLabel.className = "ingredient-conversion-label";
+    const conversionLabelText = document.createElement("span");
+    conversionLabel.append(conversionLabelText, conversion);
+    conversionWrap.append(conversionLabel);
     const removeButton = makeButton("", "x", "secondary ingredient-remove", () => { row.remove(); renderMacroPreview(); });
     removeButton.setAttribute("aria-label", "Ingrediënt verwijderen");
     removeButton.title = "Ingrediënt verwijderen";
@@ -1671,28 +1602,31 @@ function addIngredientRow(initial = null) {
     row.classList.toggle("needs-product", Boolean(initial?.name && !initial?.product));
     unit.value = initial?.unit || row._product?.basisUnit || "g";
     conversion.value = initial?.gramsPerUnit ?? "";
-    let conversionWasEdited = initial?.gramsPerUnit !== undefined && initial?.gramsPerUnit !== null && initial?.gramsPerUnit !== "";
+    let conversionWasEdited = Number(initial?.gramsPerUnit) > 0;
     let unitWasExplicitlyChosen = Boolean(initial?.unit);
     const updateConversionVisibility = () => {
         const basisUnit = row._product?.basisUnit || "g";
         const needsConversion = unit.value !== basisUnit;
         const volumeMassConversion = (unit.value === "ml" && basisUnit === "g") || (unit.value === "g" && basisUnit === "ml");
         conversionWrap.hidden = !needsConversion;
-        conversion.hidden = volumeMassConversion;
+        conversion.hidden = !needsConversion;
         row.classList.toggle("needs-conversion", needsConversion);
-        conversion.placeholder = `g/ml per ${unit.value}`;
-        conversion.setAttribute("aria-label", `Gram of milliliter per ${unit.value}`);
+        conversion.placeholder = `${basisUnit} per ${unit.value}`;
+        conversionLabelText.textContent = `${basisUnit} per ${unit.value}`;
+        conversion.setAttribute("aria-label", `${basisUnit} productbasis per ${unit.value}`);
         if (!needsConversion) {
             conversion.value = "";
             conversionNote.textContent = "";
             return;
         }
-        if (volumeMassConversion) conversionWasEdited = false;
         if (!conversionWasEdited) {
-            const estimate = row._product ? estimateUnitConversion(row._product, unit.value) : null;
+            const previewProduct = row._product || { name: search.value.trim(), basisUnit: "g" };
+            const estimate = estimateUnitConversion(previewProduct, unit.value);
             conversion.value = estimate ? String(Math.round(estimate.value * 1000) / 1000) : "";
             if (!row._product) {
-                conversionNote.textContent = "Kies eerst een product; daarna bepaalt de app de omrekening.";
+                conversionNote.textContent = estimate
+                    ? `Voorlopige omrekening uit de instellingen: ${estimate.label} Kies een product voor de voedingswaarden.`
+                    : "Vul een ingrediëntnaam in voor een geschatte omrekening.";
             } else if (volumeMassConversion && estimate) {
                 const amountValue = safeNumber(amount.value, null);
                 const convertedValue = Number.isFinite(amountValue) ? ` ${formatNumber(amountValue * estimate.value, 1)} ${basisUnit}` : "";
@@ -1706,6 +1640,7 @@ function addIngredientRow(initial = null) {
             conversionNote.classList.remove("is-estimate");
         }
     };
+    row._refreshConversion = updateConversionVisibility;
     unit.addEventListener("change", () => { unitWasExplicitlyChosen = true; conversionWasEdited = false; updateConversionVisibility(); renderMacroPreview(); });
     conversion.addEventListener("input", () => { conversionWasEdited = true; conversionNote.textContent = "Eigen omrekening (g/ml per eenheid)."; conversionNote.classList.remove("is-estimate"); renderMacroPreview(); });
     updateConversionVisibility();
@@ -1771,6 +1706,7 @@ function addIngredientRow(initial = null) {
     });
     search.addEventListener("input", () => {
         row._product = null;
+        conversionWasEdited = false;
         row.classList.toggle("needs-product", Boolean(search.value.trim()));
         results.replaceChildren();
         aiStatus.textContent = "";
@@ -1828,7 +1764,11 @@ function addIngredientRow(initial = null) {
         results.classList.toggle("opens-up", spaceBelow < 260 && spaceAbove > spaceBelow);
     });
     search.addEventListener("blur", () => {
-        if (!row._product) search.value = capitalizeProductName(search.value);
+        if (!row._product) {
+            search.value = capitalizeProductName(search.value);
+            const match = findUniqueExactProductMatch(search.value, [...(state.nevoProducts || []), ...(state.customFoods || [])]);
+            if (match) row._selectProduct(match, true);
+        }
         setTimeout(() => { results.hidden = true; }, 120);
     });
     amount.addEventListener("input", () => { updateConversionVisibility(); renderMacroPreview(); });
@@ -2205,6 +2145,10 @@ export function initializeRecipesUI() {
     const newButton = document.getElementById("newRecipeBtn");
     if (!newButton || newButton.dataset.bound) return;
     newButton.dataset.bound = "true";
+    window.addEventListener("instellingen-bijgewerkt", () => {
+        document.querySelectorAll(".recipe-ingredient-row").forEach(row => row._refreshConversion?.());
+        renderMacroPreview();
+    });
     newButton.addEventListener("click", resetEditor);
     document.getElementById("closeRecipeEditor").addEventListener("click", closeEditor);
     document.getElementById("cancelRecipeBtn").addEventListener("click", closeEditor);

@@ -7,12 +7,13 @@ import { updateDoelUI, toonDagTabel, updateDailyKcalSummary, loadDagFormulier } 
 import { updateDashboard } from "./dashboard.js";
 import { NUTRITION_KEYS as keys, sumNutritionValues } from "./nutrition.js";
 import { createDayFoodEntryId, updateDayFoodEntries } from "./dayFoodStorage.js";
+import { FOOD_UNITS as units } from "./foodConversions.js";
 
-const units = ["g", "ml", "stuk", "eetlepel", "theelepel"];
 const fmt = value => formatNumber(Number(value) || 0, 1);
 const n = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 let builderProduct = null;
 let builderUnitWasChosen = false;
+let builderConversionEdited = false;
 let editingEntries = null;
 let editorDate = "";
 let dirty = false;
@@ -135,15 +136,20 @@ function setupBuilder() {
     const aiProposal = document.getElementById("dayFoodAiProposal");
     const updateAiSearchState = () => { aiSearch.disabled = !aiOptIn.checked || !search.value.trim() || Boolean(builderProduct); };
     const updateConversion = () => {
-        if (!builderProduct) { conversionWrap.hidden = true; return; }
-        const basisUnit = builderProduct.basisUnit || "g";
+        const basisUnit = builderProduct?.basisUnit || "g";
         const needs = unit.value !== basisUnit;
         conversionWrap.hidden = !needs;
         if (!needs) { conversion.value = ""; return; }
-        if (!builderUnitWasChosen) conversion.value = convertFoodUnit(builderProduct, unit.value)?.value || "";
+        if (!builderConversionEdited) {
+            const product = builderProduct || { name: search.value.trim(), basisUnit };
+            conversion.value = Math.round((convertFoodUnit(product, unit.value)?.value || 0) * 1000) / 1000 || "";
+        }
     };
+    window.addEventListener("instellingen-bijgewerkt", updateConversion);
+    conversion.addEventListener("input", () => { builderConversionEdited = Number(conversion.value) > 0; });
     createSearchPicker(search, results, null, product => {
         builderProduct = product;
+        builderConversionEdited = false;
         aiProposal.hidden = true;
         aiStatus.textContent = "";
         if (!builderUnitWasChosen) unit.value = product.basisUnit || "g";
@@ -152,6 +158,7 @@ function setupBuilder() {
     }, "Zoek een NEVO- of eigen product");
     search.addEventListener("input", () => {
         if (builderProduct && search.value.trim() !== builderProduct.name) builderProduct = null;
+        builderConversionEdited = false;
         aiProposal.hidden = true;
         aiStatus.textContent = "";
         updateConversion();
@@ -185,6 +192,7 @@ function setupBuilder() {
             const use = document.createElement("button"); use.type = "button"; use.className = "secondary"; use.textContent = "Gebruik voorstel";
             use.addEventListener("click", () => {
                 builderProduct = product;
+                builderConversionEdited = false;
                 search.value = product.name;
                 if (!builderUnitWasChosen) unit.value = "g";
                 updateConversion();
@@ -199,7 +207,7 @@ function setupBuilder() {
             aiStatus.textContent = error.message || "Online zoeken is mislukt. Probeer het later opnieuw.";
         } finally { updateAiSearchState(); }
     });
-    unit.addEventListener("change", () => { builderUnitWasChosen = true; updateConversion(); });
+    unit.addEventListener("change", () => { builderUnitWasChosen = true; builderConversionEdited = false; updateConversion(); });
     document.getElementById("dayFoodAddProduct").addEventListener("click", async () => {
         const date = dailyDate();
         const quantity = n(amount.value);
@@ -216,7 +224,7 @@ function setupBuilder() {
                 entries[id] = { id, source: "product", title: item.name, items, ...entryTotals(items), addedAt: Date.now() };
                 return entries;
             });
-            search.value = ""; amount.value = ""; conversion.value = ""; builderProduct = null; builderUnitWasChosen = false; unit.value = "g"; conversionWrap.hidden = true; aiProposal.hidden = true; aiStatus.textContent = ""; updateAiSearchState();
+            search.value = ""; amount.value = ""; conversion.value = ""; builderProduct = null; builderUnitWasChosen = false; builderConversionEdited = false; unit.value = "g"; conversionWrap.hidden = true; aiProposal.hidden = true; aiStatus.textContent = ""; updateAiSearchState();
         } catch (error) { alert(error.message || "Product toevoegen is mislukt."); }
     });
 }

@@ -531,6 +531,14 @@
     </div>
 
     <div class="card settings-card">
+        <h3>Omrekening van ingrediënten</h3>
+        <p>Deze standaardmaten en geschatte dichtheden worden gebruikt bij recepten en dagregistraties. De app kiest automatisch een passende groep. Werkelijke gewichten kunnen afwijken.</p>
+        <div id="foodConversionSettings" class="nutrition-target-grid"></div>
+        <button type="button" class="secondary" id="resetFoodConversions">Standaardwaarden herstellen</button>
+        <p class="settings-note">Sla wijzigingen onderaan op met Instellingen opslaan. Bestaande opgeslagen hoeveelheden blijven ongewijzigd.</p>
+    </div>
+
+    <div class="card settings-card">
         <h3>Verbruik door stappen</h3>
         <p>Deze waarde wordt vermenigvuldigd met het aantal stappen dat je per dag invoert.</p>
         <label for="kcalPerStap">Kcal per stap</label>
@@ -698,7 +706,7 @@
 					<div class="day-food-builder">
 						<div class="day-food-product-picker"><label for="dayFoodProductSearch">NEVO- of eigen product</label><div class="day-food-product-search-wrap"><input type="search" id="dayFoodProductSearch" placeholder="Zoek een product" autocomplete="off"><div id="dayFoodProductResults" class="ingredient-search-results" hidden></div></div></div>
 						<label>Hoeveelheid<input type="number" id="dayFoodProductAmount" min="0.1" step="0.1" placeholder="Hoeveel"></label>
-						<label>Eenheid<select id="dayFoodProductUnit"><option>g</option><option>ml</option><option>stuk</option><option>eetlepel</option><option>theelepel</option></select></label>
+						<label>Eenheid<select id="dayFoodProductUnit"><option>g</option><option>ml</option><option>cup</option><option>Britse cup</option><option>stuk</option><option>eetlepel</option><option>theelepel</option></select></label>
 						<label id="dayFoodProductConversionWrap" hidden>g/ml per eenheid<input type="number" id="dayFoodProductConversion" min="0.001" step="0.1" placeholder="Omrekening"></label>
 						<button class="secondary" type="button" id="dayFoodAddProduct">Product toevoegen</button>
 					</div>

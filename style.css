@@ -3131,6 +3131,8 @@ body.recipe-category-dragging { cursor: grabbing; user-select: none; }
 .ingredient-product-search,.ingredient-amount,.ingredient-unit-select,.ingredient-conversion { min-height: 39px; padding: 7px; font-size: 12px; }
 .ingredient-conversion-wrap { display: grid; min-width: 0; gap: 3px; }
 .ingredient-conversion-wrap[hidden] { display: none; }
+.ingredient-conversion-label { display: grid; gap: 3px; min-width: 0; font-size: 10px; color: var(--muted); }
+.ingredient-conversion-label input[aria-invalid="true"] { border-color: #d64545; }
 .ingredient-conversion-note { grid-column: 1 / -1; margin: -2px 0 0; color: var(--muted); font-size: 10px; line-height: 1.35; }
 .ingredient-conversion-note:empty { display: none; }
 .ingredient-conversion-note.is-estimate { color: #80621b; }

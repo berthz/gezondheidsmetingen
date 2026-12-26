@@ -8,6 +8,39 @@ import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/fireba
 import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount, sumNutritionValues } from "./nutrition.js";
 import { buildDayFoodRecord, writeDayFoodBatch } from "./dayFoodStorage.js";
 import { findDuplicateOwnProduct, normalizeProductName, sameProductName } from "./productSearch.js";
+import { CONVERSION_FIELDS, getFoodConversions } from "./foodConversions.js";
+
+let foodConversionsDirty = false;
+let foodConversionsUserId = null;
+
+function renderFoodConversionSettings() {
+    const container = document.getElementById("foodConversionSettings");
+    if (!container) return;
+    const userId = state.currentUser?.uid || null;
+    if (userId !== foodConversionsUserId) {
+        foodConversionsUserId = userId;
+        foodConversionsDirty = false;
+    }
+    if (!container.children.length) {
+        for (const [key, title] of CONVERSION_FIELDS) {
+            const label = document.createElement("label");
+            label.textContent = title;
+            const input = document.createElement("input");
+            input.type = "number"; input.min = "0.001"; input.step = "any";
+            input.dataset.conversionKey = key;
+            input.addEventListener("input", () => { foodConversionsDirty = true; });
+            label.append(input); container.append(label);
+        }
+        document.getElementById("resetFoodConversions")?.addEventListener("click", () => {
+            for (const [key, , fallback] of CONVERSION_FIELDS) container.querySelector(`[data-conversion-key="${key}"]`).value = String(fallback);
+            foodConversionsDirty = true;
+        });
+    }
+    if (!foodConversionsDirty) {
+        const values = getFoodConversions();
+        for (const [key] of CONVERSION_FIELDS) container.querySelector(`[data-conversion-key="${key}"]`).value = String(values[key]);
+    }
+}
 
 let successMessageTimeout = null;
 let googleHealthControlsInitialized = false;
@@ -668,6 +701,7 @@ export function getNutritionTargets(){
 }
 
 export function updateInstellingenUI(){
+    renderFoodConversionSettings();
     const settings = getCalorieSettings();
     const stepInput = document.getElementById("kcalPerStap");
     const sportInput = document.getElementById("sportKcalPerSessie");
@@ -995,12 +1029,21 @@ window.slaInstellingenOp = async function(){
         return;
     }
 
+    const foodConversions = Object.fromEntries(CONVERSION_FIELDS.map(([key]) => {
+        const raw = document.querySelector(`[data-conversion-key="${key}"]`)?.value;
+        const value = Number(raw);
+        return [key, raw && Number.isFinite(value) && value > 0 ? value : null];
+    }));
+    if (Object.values(foodConversions).some(value => value === null)) {
+        alert("Vul voor alle omrekeningen een waarde groter dan nul in.");
+        return;
+    }
     const button = document.getElementById("saveSettingsBtn");
     button.disabled = true;
-    const settings = { ...(state.instellingenData || {}), kcalPerStap, sportKcalPerSessie, ...nutritionTargets };
     try {
-        await update(ref(db, `instellingen/${userId}`), { kcalPerStap, sportKcalPerSessie, ...nutritionTargets });
-        state.instellingenData = settings;
+        await update(ref(db, `instellingen/${userId}`), { kcalPerStap, sportKcalPerSessie, ...nutritionTargets, foodConversions });
+        state.instellingenData = { ...(state.instellingenData || {}), kcalPerStap, sportKcalPerSessie, ...nutritionTargets, foodConversions };
+        foodConversionsDirty = false;
         updateInstellingenUI();
         saveMessage.textContent = "Instellingen opgeslagen.";
         successMessageTimeout = setTimeout(() => {

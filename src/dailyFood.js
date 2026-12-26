@@ -2,6 +2,7 @@ import { state } from "./state.js";
 import { db, functions } from "./firebase.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { findFoodProductMatches, convertFoodUnit, calculateFoodNutrition } from "./recipes.js";
+import { FOOD_UNITS } from "./foodConversions.js";
 import { updateDoelUI, toonDagTabel, updateDailyKcalSummary } from "./daily.js";
 import { updateDashboard } from "./dashboard.js";
 import { meldOpslagfout } from "./errors.js";
@@ -29,9 +30,6 @@ const confidenceLabel = value => ({ high: "hoog", medium: "gemiddeld", low: "laa
 const formatApiCost = value => `$${Number(value).toFixed(Number(value) < 0.01 ? 5 : 4)}`;
 function itemConversion(item) {
     if (!item.product) return null;
-    if (item.onlineProposal && item.unit === "stuk" && number(item.onlineProposal.gramsPerPiece) > 0) return { value: number(item.onlineProposal.gramsPerPiece), label: "AI-voorstel gewicht per stuk; controleer de bron." };
-    if (item.onlineProposal && item.unit === "ml" && number(item.onlineProposal.gramsPerMl) > 0) return { value: number(item.onlineProposal.gramsPerMl), label: "AI-voorstel dichtheid; controleer de bron." };
-    if (item.onlineProposal && ["stuk", "ml"].includes(item.unit)) return null;
     return convertFoodUnit(item.product, item.unit);
 }
 const nutritionFor = item => {
@@ -363,7 +361,7 @@ function renderDraft() {
         else if (item.product) { const existing = candidates.findIndex(product => product.name === item.product.name); if (existing >= 0) select.value = String(existing); else item.product = null; }
         const amount = document.createElement("input"); amount.type = "number"; amount.min = "0"; amount.step = "0.1"; amount.inputMode = "decimal"; amount.value = item.amount || ""; amount.placeholder = "Hoeveel"; amount.setAttribute("aria-label", `Hoeveelheid ${item.name}`);
         const unit = document.createElement("select"); unit.setAttribute("aria-label", `Eenheid ${item.name}`);
-        ["g", "ml", "stuk", "eetlepel", "theelepel"].forEach(value => { const option = document.createElement("option"); option.value = value; option.textContent = value; unit.append(option); }); unit.value = item.unit || "g";
+        FOOD_UNITS.forEach(value => { const option = document.createElement("option"); option.value = value; option.textContent = value; unit.append(option); }); unit.value = item.unit || "g";
         const remove = document.createElement("button"); remove.type = "button"; remove.className = "icon-button"; remove.textContent = "×"; remove.setAttribute("aria-label", `Verwijder ${item.name}`);
         const note = document.createElement("small"); note.className = "daily-food-row-note";
         const result = document.createElement("div"); result.className = "daily-food-row-result";

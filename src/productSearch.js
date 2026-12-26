@@ -26,11 +26,48 @@ export function sameProductName(left, right) {
     return Boolean(key) && key === normalizeProductName(right);
 }
 
+// NEVO sometimes separates or reverses parts of Dutch compounds (kool bloem).
+// Keep other words such as raw/cooked qualifiers in the comparison.
+const adjectiveForms = new Map([
+    ["zwarte", "zwart"], ["witte", "wit"], ["rode", "rood"], ["groene", "groen"],
+    ["gele", "geel"], ["verse", "vers"], ["gedroogde", "gedroogd"], ["gemalen", "gemalen"]
+]);
+const adjectiveWordsSet = new Set(adjectiveForms.values());
+
+function compoundNameVariants(normalized) {
+    const words = normalized.split(" ");
+    const variants = new Set([normalized]);
+    const adjectiveWords = words.map(word => adjectiveForms.get(word) || word);
+    variants.add(adjectiveWords.join(" "));
+    for (let index = 0; index < adjectiveWords.length - 1; index += 1) {
+        if (!adjectiveWordsSet.has(adjectiveWords[index]) && !adjectiveWordsSet.has(adjectiveWords[index + 1])) continue;
+        const swapped = [...adjectiveWords];
+        [swapped[index], swapped[index + 1]] = [swapped[index + 1], swapped[index]];
+        variants.add(swapped.join(" "));
+    }
+    for (let index = 0; index < words.length - 1; index += 1) {
+        const [first, second] = words.slice(index, index + 2);
+        if (first.length < 2 || second.length < 2) continue;
+        for (const joined of [first + second, second + first]) {
+            variants.add([...words.slice(0, index), joined, ...words.slice(index + 2)].join(" "));
+        }
+    }
+    return variants;
+}
+
+function equivalentProductNames(left, right) {
+    const a = normalizeProductName(left);
+    const b = normalizeProductName(right);
+    if (!a || !b) return false;
+    const variants = compoundNameVariants(a);
+    return [...compoundNameVariants(b)].some(value => variants.has(value));
+}
+
 export function findExactProductMatches(name, products = [], { basisUnit, source } = {}) {
     const key = normalizeProductName(name);
     if (!key) return [];
     return products.filter(product =>
-        [product?.name, ...(product?.aliases || [])].some(value => normalizeProductName(value) === key) &&
+        [product?.name, ...(product?.aliases || [])].some(value => equivalentProductNames(value, key)) &&
         (basisUnit === undefined || productBasisUnit(product) === productBasisUnit({ basisUnit })) &&
         (source === undefined || product?.source === source)
     );
@@ -82,11 +119,14 @@ export function findFoodProductMatches(query, products = []) {
         token.length > 5 && /(?:tje|pje|je)$/.test(token) ? token.replace(/(?:tje|pje|je)$/, "") : token
     );
     const namedProducts = source.map(product => ({ product, name: normalizeProductName(product?.name), aliases: (product?.aliases || []).map(normalizeProductName).filter(Boolean) }));
-    const directMatches = namedProducts.filter(item => [item.name, ...item.aliases].some(name => name.includes(term)));
+    const queryVariants = [...compoundNameVariants(term)];
+    const directMatches = namedProducts.filter(item => [item.name, ...item.aliases].some(name =>
+        [...compoundNameVariants(name)].some(variant => queryVariants.some(queryVariant => variant.includes(queryVariant)))
+    ));
     if (directMatches.length) {
         return directMatches
             .sort((a, b) => {
-                const rank = item => item.name === term ? 0 : item.aliases.includes(term) ? 1 : [item.name, ...item.aliases].some(name => name.startsWith(term)) ? 2 : 3;
+                const rank = item => item.name === term ? 0 : item.aliases.includes(term) ? 1 : equivalentProductNames(item.name, term) ? 2 : [item.name, ...item.aliases].some(name => name.startsWith(term)) ? 3 : 4;
                 return rank(a) - rank(b) || a.name.localeCompare(b.name, "nl") || String(a.product.code || a.product.id || "").localeCompare(String(b.product.code || b.product.id || ""), "nl");
             })
             .map(item => item.product);
