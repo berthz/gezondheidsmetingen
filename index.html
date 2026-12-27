@@ -402,16 +402,24 @@
             <label for="recipeDescription">Beschrijving<textarea id="recipeDescription" rows="2" maxlength="500" placeholder="Korte omschrijving van het gerecht"></textarea></label>
             <div class="recipe-editor-columns">
                 <section class="recipe-editor-section">
-                    <div class="section-heading"><div><h4>Ingrediënten</h4><p>Zoek een product en vul de hoeveelheid in. Stuks en lepels krijgen waar mogelijk een aanpasbare omrekening; ml reken ik automatisch om als dat nodig is.</p></div><button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Ingrediënt toevoegen</button></div>
+                    <div class="section-heading"><div><h4>Ingrediënten</h4><p>Voeg losse producten toe of gebruik een ander opgeslagen recept als ingrediënt.</p></div></div>
                     <div class="recipe-component-picker">
+                        <div class="recipe-component-picker-heading"><i data-lucide="book-open" aria-hidden="true"></i><div><strong>Opgeslagen recept toevoegen</strong><small>Gebruik een deel van een ander recept. Kies het aantal porties na toevoegen.</small></div></div>
                         <label for="recipeComponentSearch">Zoek een eigen recept als ingrediënt</label>
                         <input id="recipeComponentSearch" type="search" placeholder="Zoek op receptnaam…" autocomplete="off">
                         <label for="recipeComponentSelect" class="recipe-component-select-label">Kies het gevonden recept</label>
                         <select id="recipeComponentSelect"><option value="">Kies een opgeslagen recept</option></select>
-                        <button class="secondary" id="addRecipeComponent" type="button">Recept toevoegen</button>
+                        <button class="secondary" id="addRecipeComponent" type="button"><i data-lucide="book-plus" aria-hidden="true"></i> Recept toevoegen</button>
                         <small id="recipeComponentHint" role="status"></small>
                     </div>
+                    <div class="recipe-product-actions">
+                        <button class="secondary" id="addIngredientBtn" type="button"><i data-lucide="plus" aria-hidden="true"></i> Product toevoegen</button>
+                        <small>Zoek een product en vul de hoeveelheid in.</small>
+                    </div>
                     <div id="recipeIngredients" class="recipe-ingredients"></div>
+                    <div class="recipe-product-actions recipe-product-actions-bottom">
+                        <button class="secondary" data-add-ingredient type="button"><i data-lucide="plus" aria-hidden="true"></i> Product toevoegen</button>
+                    </div>
                     <details class="custom-product-details">
                         <summary>Product niet gevonden? Zelf invoeren</summary>
                         <div class="custom-product-grid">

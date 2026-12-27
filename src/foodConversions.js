@@ -14,8 +14,7 @@ export const CONVERSION_FIELDS = [
     ["flourDensity", "Luchtige droge stoffen zoals bloem (g/ml)", 0.55],
     ["grainDensity", "Droge granen en suiker (g/ml)", 0.8],
     ["spreadDensity", "Smeerbare producten (g/ml)", 0.95],
-    ["defaultDensity", "Overige producten (g/ml)", 1],
-    ["defaultPieceG", "Onbekend gewicht per stuk (g)", 100]
+    ["defaultDensity", "Overige producten (g/ml)", 1]
 ];
 
 export function getFoodConversions() {
@@ -49,8 +48,9 @@ export function estimateFoodConversion(product, unit, knownPieceWeight = null) {
     const gramsPerMl = Number.isFinite(proposedDensity) && proposedDensity > 0 ? proposedDensity : density;
     if (unit === "stuk") {
         const proposedWeight = Number(proposal?.gramsPerPiece);
-        const weight = proposedWeight > 0 ? proposedWeight : knownPieceWeight || settings.defaultPieceG;
-        return { value: basis === "ml" ? weight / gramsPerMl : weight, label: `Schatting per stuk: ${weight} g${!proposedWeight && !knownPieceWeight ? " (algemeen gemiddelde)" : ""}. Aanpasbaar.` };
+        const weight = Number.isFinite(proposedWeight) && proposedWeight > 0 ? proposedWeight : Number(knownPieceWeight);
+        if (!Number.isFinite(weight) || weight <= 0) return null;
+        return { value: basis === "ml" ? weight / gramsPerMl : weight, label: `Schatting per stuk: ${weight} g. Aanpasbaar.` };
     }
     if (unit === "g" && basis === "ml") return { value: 1 / gramsPerMl, label: `Geschatte dichtheid: ${gramsPerMl} g/ml. Aanpasbaar.` };
     const volume = { ml: 1, cup: settings.cupMl, "Britse cup": settings.ukCupMl, eetlepel: settings.tablespoonMl, theelepel: settings.teaspoonMl }[unit];

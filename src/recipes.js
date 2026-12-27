@@ -1075,17 +1075,40 @@ async function moveRecipeCategory(id, direction) {
     }
 }
 
+function filteredRecipes() {
+    const query = normalizeText(document.getElementById("recipeSearch")?.value || "").trim();
+    return (state.recipeData || []).filter(recipe =>
+        (selectedCategory === "alle" || recipe.category === selectedCategory)
+        && (!query || normalizeText(`${recipe.title} ${recipe.description || ""}`).includes(query)));
+}
+
+function selectSavedRecipe(recipe) {
+    const existingIndex = (state.recipeData || []).findIndex(item => item.id === recipe.id);
+    if (existingIndex < 0) {
+        state.recipeData.push(recipe);
+    } else if ((state.recipeData[existingIndex].updatedAt || 0) <= recipe.updatedAt) {
+        state.recipeData[existingIndex] = recipe;
+    }
+    state.recipeData.sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "nl"));
+    selectedRecipeId = recipe.id;
+    if (!filteredRecipes().some(item => item.id === recipe.id)) {
+        selectedCategory = "alle";
+        const search = document.getElementById("recipeSearch");
+        if (search) search.value = "";
+    }
+    const index = filteredRecipes().findIndex(item => item.id === recipe.id);
+    recipeListPage = Math.max(1, Math.floor(index / RECIPE_PAGE_SIZE) + 1);
+    renderRecipeCategoryFilters();
+    renderRecipeList();
+    renderRecipeDetail();
+}
+
 function renderRecipeList() {
     const list = document.getElementById("recipeList");
     if (!list) return;
     const pagination = document.getElementById("recipePagination");
     list.replaceChildren();
-    const query = normalizeText(document.getElementById("recipeSearch")?.value || "").trim();
-    const filtered = (state.recipeData || []).filter(recipe => {
-        const matchesCategory = selectedCategory === "alle" || recipe.category === selectedCategory;
-        const matchesQuery = !query || normalizeText(`${recipe.title} ${recipe.description || ""}`).includes(query);
-        return matchesCategory && matchesQuery;
-    });
+    const filtered = filteredRecipes();
     const count = document.getElementById("recipeCount");
     if (count) count.textContent = `${filtered.length} ${filtered.length === 1 ? "recept" : "recepten"}`;
     const pageCount = Math.ceil(filtered.length / RECIPE_PAGE_SIZE);
@@ -2224,9 +2247,9 @@ async function saveRecipe(event) {
         for (const image of editorExistingImages.filter(item => item.path && editorRemovedImages.includes(item.path))) {
             await deleteObject(storageRef(storage, image.path)).catch(error => console.warn("Een oude receptfoto kon niet worden verwijderd:", error));
         }
-        selectedRecipeId = recipeId;
         setRecipeStatus("Recept opgeslagen.");
         closeEditor();
+        selectSavedRecipe(recipe);
         showToast("Recept opgeslagen.");
     } catch (error) {
         console.error("Recept kon niet worden opgeslagen:", error);
@@ -2341,7 +2364,12 @@ export function initializeRecipesUI() {
     document.getElementById("recipeForm").addEventListener("submit", saveRecipe);
     document.getElementById("importRecipeFromUrl")?.addEventListener("click", createRecipeDraftFromUrl);
     initializeRecipeSpeech();
-    document.getElementById("addIngredientBtn").addEventListener("click", () => addIngredientRow());
+    document.querySelectorAll("#addIngredientBtn, [data-add-ingredient]").forEach(button => {
+        button.addEventListener("click", () => {
+            const row = addIngredientRow();
+            row.querySelector(".ingredient-product-search")?.focus();
+        });
+    });
     document.getElementById("recipeServings").addEventListener("input", renderMacroPreview);
     document.getElementById("recipeImagePreview").addEventListener("change", renderImagePreview);
     document.getElementById("recipeImages").addEventListener("change", renderImagePreview);

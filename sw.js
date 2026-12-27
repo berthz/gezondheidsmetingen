@@ -1,10 +1,10 @@
-const CACHE_NAME = "gezondheidsmetingen-v29";
+const CACHE_NAME = "gezondheidsmetingen-v30";
 
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => {
     event.waitUntil((async () => {
         const keys = await caches.keys();
-        await Promise.all(keys.filter(key => key === "app-cache-v28" ||
+        await Promise.all(keys.filter(key => ["app-cache-v28", "app-cache-v29", "app-cache-v30"].includes(key) ||
             (key.startsWith("gezondheidsmetingen-v") && key !== CACHE_NAME))
             .map(key => caches.delete(key)));
         await self.clients.claim();
