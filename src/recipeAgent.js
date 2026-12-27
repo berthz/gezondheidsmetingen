@@ -1,6 +1,8 @@
 import { state } from "./state.js";
 import { functions } from "./firebase.js";
 import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { trackedAiCallable } from "./trackedAi.js";
+import { recordAgentRuns } from "./systemStatusStore.js";
 import { openAgentRecipeInEditor } from "./recipes.js";
 
 let initialized = false;
@@ -361,6 +363,7 @@ async function loadDashboard() {
         renderFilterControls("recipeAgentRunFilters", "recipeAgentFilter");
         renderSchedule(response.data?.schedule || {});
         renderRuns(response.data?.recentRuns || []);
+        recordAgentRuns(response.data?.recentRuns || [], userId);
         document.getElementById("receptenAgent").dataset.loaded = "true";
         setStatus("recipeAgentRunStatus", usingLocalFilterDefaults ? "Standaardfilters getoond. Eigen filterinstellingen werken nadat de nieuwste Firebase-functies zijn gedeployed." : "");
     } catch (error) {
@@ -444,7 +447,7 @@ async function runNow() {
     button.disabled = true;
     setStatus("recipeAgentRunStatus", "De agent zoekt recepten en controleert bronlinks en afbeeldingen. Dit kan even duren…");
     try {
-        const result = await httpsCallable(functions, "runRecipeAgentNow", { timeout: 300000 })({ prompt, count, filters });
+        const result = await trackedAiCallable(functions, "runRecipeAgentNow", { timeout: 300000 })({ prompt, count, filters });
         if (state.currentUser) {
             await refreshDashboard();
             setStatus("recipeAgentRunStatus", `${Number(result.data?.proposalCount) || 0} voorstellen gevonden. Ze staan alleen op deze pagina; jij bepaalt wat naar Mijn recepten gaat.`);

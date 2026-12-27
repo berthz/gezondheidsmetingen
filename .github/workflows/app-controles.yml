@@ -1,0 +1,25 @@
+name: App-controles
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript-syntax controleren
+        run: |
+          node --check sw.js
+          node --check javascript.js
+          find src -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Berekeningen en gegevensbehoud testen
+        run: node --test tests/*.test.mjs

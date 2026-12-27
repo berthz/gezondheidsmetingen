@@ -1,4 +1,4 @@
-const CACHE_NAME = "gezondheidsmetingen-v30";
+const CACHE_NAME = "gezondheidsmetingen-v33";
 
 self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => {

@@ -539,7 +539,7 @@ export function toonDagTabel(){
     }, "Paginering dagoverzicht");
 
     div.replaceChildren(table, pagination);
-	lucide.createIcons();
+	window.lucide?.createIcons();
 
 	// 🔥 dag bewerken
 	document.querySelectorAll(".editDagBtn").forEach(btn => {
@@ -826,5 +826,5 @@ export function updateInzichten(){
         "calendar-days"
     );
     voegInzichtToe("Gewichtsverandering", gewichtTekst, "", gewichtKleur, "scale");
-    lucide.createIcons();
+    window.lucide?.createIcons();
 }

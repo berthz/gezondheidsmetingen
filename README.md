@@ -24,6 +24,8 @@ Een Nederlandstalige webapp om gezondheidsmetingen en dagelijkse voedings- en ac
 
 ## De app lokaal openen
 
+Via **Instellingen → Systeemstatus bekijken** zie je de laatste bekende verbindingsstatus, lokale testdetails en waarschuwingen. Zie [Systeemstatus en automatische controles](docs/systeemstatus.md) voor de beperkingen en het instellen van de publicatiecontrole.
+
 Open de repository in Visual Studio Code en start de map met de extensie **Live Server**. Open de URL die Live Server toont. Open `index.html` niet rechtstreeks als lokaal bestand: Firebase-aanmelding en ES-modules hebben een webserver nodig.
 
 Voor Google-inloggen moet de gebruikte host zijn toegestaan in **Firebase Console → Authentication → Settings → Authorized domains**. De toegang tot meetgegevens wordt daarnaast bepaald door de Realtime Database Security Rules. Houd die regels beperkt tot de ingelogde gebruiker; een toegestane domeinnaam geeft op zichzelf geen toegang tot de database.

@@ -1496,6 +1496,7 @@ label {
 /* Instellingen */
 #instellingen.active-tab {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
 }
 
 #voedingsmiddelen.active-tab { grid-template-columns: minmax(0, 1fr); }
@@ -1505,6 +1506,28 @@ label {
     grid-column: 1 / -1;
     padding: 2px 2px 4px;
 }
+
+.system-status-link { grid-column: 1 / -1; align-self: start; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+.system-status-link h3, .system-status-link p { margin: 0; }
+.system-status-page.active-tab { display: grid; gap: 16px; }
+.system-status-actions, .system-status-budget { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.system-status-actions [role="status"], .system-status-budget label { color: var(--muted); font-size: 13px; }
+.system-status-budget label { display: grid; gap: 5px; }
+.system-status-budget input { width: 160px; }
+.system-status-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.system-status-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.system-status-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.system-status-card h3 { margin: 0; font-size: 16px; }
+.system-status-card p { margin: 9px 0; font-size: 13px; overflow-wrap: anywhere; }
+.system-status-card small, .system-status-card a { color: var(--muted); font-size: 12px; }
+.system-status-badge { border-radius: 20px; padding: 4px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; background: #e8edf4; color: #43536b; }
+.system-status-badge.is-ok { background: #dcf4e8; color: #166344; }
+.system-status-badge.is-warning, .status-alert-button { background: #fff1d2; color: #805000; }
+.system-status-badge.is-error { background: #fce4e4; color: #a42525; }
+.system-status-test-group { padding: 10px 0; border-top: 1px solid var(--border); }
+.system-status-test-group p, #statusHistory p { margin: 5px 0; font-size: 13px; }
+.system-status-test-group .test-passed { color: #166344; }
+.system-status-page summary { cursor: pointer; font-weight: 600; }
 
 .settings-heading h2 {
     margin: 0 0 5px;

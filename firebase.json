@@ -18,6 +18,7 @@
       ".github/**",
       "functions/**",
       "docs/**",
+      "tests/**",
       "node_modules/**",
       "firebase.json",
       ".firebaserc",

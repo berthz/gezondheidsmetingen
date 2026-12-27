@@ -15,6 +15,8 @@ import { initializeRecipeAgentUI } from "./recipeAgent.js";
 import { initializeHelpMode } from "./helpMode.js";
 import { initializeNevoAliasManager } from "./nevoAliasManager.js";
 import "./exports.js";
+import { initializeSystemStatus } from "./systemStatusPage.js";
+import { recordSystemStatus } from "./systemStatusStore.js";
 
 const databaseUnsubscribers = [];
 
@@ -51,6 +53,10 @@ onAuthStateChanged(auth, (user) => {
     window.dispatchEvent(new Event("auth-state-updated"));
 
     if (user) {
+        databaseUnsubscribers.push(onValue(ref(db, ".info/connected"), snapshot => {
+            recordSystemStatus("firebase", snapshot.val() === true ? "ok" : "warning",
+                snapshot.val() === true ? "Firebase Database is verbonden." : "Firebase Database is momenteel niet verbonden.", user.uid);
+        }));
 		document.body.classList.add("authenticated");
 		syncOfflineData();
         state.userName = user.displayName || user.email;
@@ -231,7 +237,7 @@ window.addEventListener("pageshow", () => {
     }
 });
 
-lucide.createIcons();
+window.lucide?.createIcons();
 
 window.addEventListener("load", () => {
     initializeHelpMode();
@@ -243,4 +249,6 @@ window.addEventListener("load", () => {
     initializeDailyFoodUI();
     initializeDayFoodManager();
     initializeRecipeAgentUI();
+    initializeSystemStatus();
+    if (window.appBootHealth) window.appBootHealth.ready = true;
 }, { once: true });

@@ -9,6 +9,7 @@ import { calculateFoodNutrition, calculateRecipeNutrition, getRecipePortionCount
 import { buildDayFoodRecord, writeDayFoodBatch } from "./dayFoodStorage.js";
 import { findDuplicateOwnProduct, normalizeProductName, sameProductName } from "./productSearch.js";
 import { CONVERSION_FIELDS, getFoodConversions } from "./foodConversions.js";
+import { recordSystemStatus } from "./systemStatusStore.js";
 
 let foodConversionsDirty = false;
 let foodConversionsUserId = null;
@@ -583,9 +584,12 @@ export async function updateGoogleHealthConnectionUI(){
 
     setGoogleHealthStatus("Verbindingsstatus wordt geladen…");
     try {
-        const getStatus = httpsCallable(functions, "getGoogleHealthConnectionStatus");
+        const getStatus = httpsCallable(functions, "getGoogleHealthConnectionStatus", { timeout: 15000 });
         const { data } = await getStatus();
         if(state.currentUser?.uid !== userId) return;
+        recordSystemStatus("googleHealth", !data.connected ? "unknown" : data.lastSyncError ? "error" : data.lastSyncAt ? "ok" : "warning",
+            !data.connected ? "Google Health is niet gekoppeld." : data.lastSyncError ? "Laatste synchronisatie meldde een fout." : data.lastSyncAt
+                ? `Gekoppeld · laatste synchronisatie ${formatGoogleHealthDate(data.lastSyncAt)}.` : "Gekoppeld · nog niet gesynchroniseerd.", userId);
         setGoogleHealthButtons(Boolean(data.connected));
         if(!data.connected){
             setGoogleHealthStatus("Nog niet verbonden. Verbind je Google-account dat met Fitbit is gekoppeld.");
@@ -598,6 +602,7 @@ export async function updateGoogleHealthConnectionUI(){
             setGoogleHealthStatus("Verbonden. Er is nog geen synchronisatie uitgevoerd.", "success");
         }
     } catch(error){
+        recordSystemStatus("googleHealth", "error", "Verbindingsstatus kon niet worden opgehaald.", userId);
         setGoogleHealthButtons(false);
         setGoogleHealthStatus(`Kan de verbindingsstatus niet ophalen: ${callableErrorMessage(error)}`, "error");
     }

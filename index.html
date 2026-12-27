@@ -3,6 +3,7 @@
 <head>
 
 <meta charset="UTF-8">
+<script src="./src/bootHealth.js"></script>
 <title>Berts gezondheidsmetingen</title>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -34,6 +35,7 @@
     </div>
     <div id="authBar" class="auth-bar">
         <span id="userInfo"></span>
+        <button id="statusAlertBtn" class="settings-nav-button status-alert-button" type="button" hidden onclick="showTab('systeemstatus')" title="Bekijk systeemstatus" aria-label="Systeemstatus heeft aandacht nodig"><i data-lucide="triangle-alert" aria-hidden="true"></i><span>Status</span></button>
         <button id="settingsBtn" class="settings-nav-button" onclick="showTab('instellingen')" style="display:none;" aria-label="Open instellingen">
             <i data-lucide="settings-2" aria-hidden="true"></i>
             <span>Instellingen</span>
@@ -545,6 +547,10 @@
         <h2>Instellingen</h2>
         <p>Beheer de waarden die de app gebruikt om je dagelijkse verbruik te schatten.</p>
     </div>
+    <div class="card settings-card system-status-link">
+        <div><h3>Systeemstatus</h3><p>Bekijk de laatste controles, koppelingen en testresultaten.</p></div>
+        <button type="button" class="secondary" onclick="showTab('systeemstatus')"><i data-lucide="shield-check" aria-hidden="true"></i> Systeemstatus bekijken</button>
+    </div>
 
     <div class="card settings-card">
         <h3>Omrekening van ingrediënten</h3>
@@ -612,6 +618,46 @@
         <button class="primary" id="saveSettingsBtn" onclick="slaInstellingenOp()">Instellingen opslaan</button>
         <p id="settingsSaveMessage" class="settings-save-message" role="status" aria-live="polite"></p>
     </div>
+</div>
+
+<!-- ================= SYSTEEMSTATUS ================= -->
+<div id="systeemstatus" class="tab system-status-page">
+    <div class="settings-heading">
+        <p class="eyebrow">APPBEHEER</p>
+        <h2>Systeemstatus</h2>
+        <p>Laatste bekende status van de app en je koppelingen.</p>
+    </div>
+    <div class="system-status-actions">
+        <button type="button" class="secondary" id="statusBack">Terug naar instellingen</button>
+        <button type="button" class="primary" id="statusCheckAll"><i data-lucide="refresh-cw" aria-hidden="true"></i> Controleer alles</button>
+        <span id="statusProgress" role="status" aria-live="polite"></span>
+    </div>
+    <div id="statusCards" class="system-status-cards"></div>
+    <section class="card settings-card">
+        <h3>OpenAI-budget</h3>
+        <p>Maandkosten en harde projectlimiet volgens OpenAI, voor het ingestelde project. Het prepaidtegoed staat in het OpenAI-dashboard.</p>
+        <button type="button" class="secondary" id="statusOpenAIRefresh">OpenAI-budget ophalen</button>
+        <p id="statusOpenAIBudget" role="status" aria-live="polite">Nog niet opgehaald.</p>
+        <details><summary>Lokale kostenschatting</summary>
+        <p>Alleen aanvragen met gerapporteerde kosten op dit apparaat tellen mee.</p>
+        <form id="statusBudgetForm" class="system-status-budget">
+            <label for="statusBudget">Eigen maandbudget (USD)<input id="statusBudget" type="number" min="0.01" step="0.01" placeholder="Optioneel"></label>
+            <button type="submit" class="secondary">Budget bewaren</button>
+        </form>
+        <p id="statusCost" role="status"></p>
+        </details>
+    </section>
+    <section class="card settings-card">
+        <h3>Automatische tests</h3>
+        <p>Dezelfde berekeningscontroles draaien lokaal en in GitHub Actions. De laatste GitHub-uitslag verschijnt na controle.</p>
+        <div id="statusCi" class="system-status-ci"></div>
+        <details><summary id="statusTestSummary">Bekijk testdetails</summary><div id="statusTests"></div></details>
+    </section>
+    <section class="card settings-card">
+        <h3>Geschiedenis</h3>
+        <p>Recente waarschuwingen en herstelmeldingen op dit apparaat.</p>
+        <div id="statusHistory"></div>
+    </section>
 </div>
 
 <!-- ================= VOEDINGSMIDDELEN ================= -->

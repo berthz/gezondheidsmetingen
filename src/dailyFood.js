@@ -12,7 +12,7 @@ import { findExactProductMatches, findDuplicateOwnProduct, normalizeProductName 
 import { compressImageFile } from "./imageProcessing.js";
 import { formatNumber } from "./domain.js";
 import { ref, push, set } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { trackedAiCallable } from "./trackedAi.js";
 
 let recognition = null;
 let recording = false;
@@ -180,7 +180,7 @@ async function resolveMealItems(identifiedItems, notes, { status, button, source
 
     if (estimatesNeeded.length) {
         status(onlineFailed ? "Online zoeken is niet gelukt; voedingswaarden als laatste stap schatten…" : "Geen betrouwbare bron gevonden; voedingswaarden als laatste stap schatten…");
-        const estimate = httpsCallable(functions, "estimateMealPhotoNutrition", { timeout: 90000 });
+        const estimate = trackedAiCallable(functions, "estimateMealPhotoNutrition", { timeout: 90000 });
         const result = await estimate({ items: estimatesNeeded.map(({ item }) => ({ name: item.name, note: item.note })), modelChoice });
         if (source === "photo" && Number.isFinite(result.data?.costUsd)) { apiCostUsd += result.data.costUsd; apiCostKnown = true; }
         estimatesNeeded.forEach(({ index }, position) => {
@@ -235,7 +235,7 @@ async function analyzeMealPhotos(files, button) {
         setPhotoStatus(`${files.length} ${files.length === 1 ? "foto verkleinen" : "foto’s verkleinen"} en met ${modelLabel} analyseren…`);
         const imageDataUrls = await Promise.all(files.map(compressMealImage));
         await waitForNevoList();
-        const analyze = httpsCallable(functions, "analyzeMealPhoto", { timeout: 180000 });
+        const analyze = trackedAiCallable(functions, "analyzeMealPhoto", { timeout: 180000 });
         const response = await analyze({ imageDataUrls, modelChoice });
         photoModelCostUsd = response.data?.costUsd;
         const parsed = response.data?.parsed;
@@ -439,7 +439,7 @@ async function analyzeTranscript() {
     try {
         await waitForNevoList();
         const nevoUnavailable = Boolean(state.nevoMeta?.productsPath && !state.nevoProducts?.length);
-        const parse = httpsCallable(functions, "parseDailyFood", { timeout: 60000 });
+        const parse = trackedAiCallable(functions, "parseDailyFood", { timeout: 60000 });
         const response = await parse({ transcript });
         draftItems = (response.data?.parsed?.items || []).map(item => ({ name: item.name, amount: number(item.amount), unit: item.unit || "g", note: item.note || "", product: null, localCandidates: [] }));
         if (!draftItems.length) { setStatus("Ik vond geen gegeten producten in deze tekst.", true); renderDraft(); return; }

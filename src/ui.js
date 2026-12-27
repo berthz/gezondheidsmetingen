@@ -110,7 +110,7 @@ export function showTab(tab){
     activeTab.classList.add("active-tab");
 
     if(tab === "recepten" || tab === "receptenAgent" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
-    else if(tab !== "instellingen") document.body.dataset.section = "health";
+    else if(tab !== "instellingen" && tab !== "systeemstatus") document.body.dataset.section = "health";
 
     // actieve knop highlight
     document.querySelectorAll(".tabs button").forEach(b=>{
@@ -125,7 +125,7 @@ export function showTab(tab){
     document.getElementById("sectionFoodBtn")?.classList.toggle("active", activeSection === "food");
 
     const settingsButton = document.getElementById("settingsBtn");
-    if(settingsButton) settingsButton.classList.toggle("active", tab === "instellingen");
+    if(settingsButton) settingsButton.classList.toggle("active", tab === "instellingen" || tab === "systeemstatus");
 
     // 🔥 scroll naar boven (UX!)
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -149,6 +149,7 @@ export function showTab(tab){
         window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     }
     if(tab === "receptenAgent") window.dispatchEvent(new Event("receptenagent-opened"));
+    if(tab === "systeemstatus") window.dispatchEvent(new Event("systeemstatus-geopend"));
 
 	// 🔥 mobile nav active state
 	document.querySelectorAll(".bottom-nav button").forEach(b=>{

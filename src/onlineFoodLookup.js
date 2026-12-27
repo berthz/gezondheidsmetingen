@@ -1,10 +1,10 @@
 import { functions } from "./firebase.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { trackedAiCallable } from "./trackedAi.js";
 
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 
 export async function lookupOnlineFoodNutrition(items, { includeCost = false } = {}) {
-    const lookup = httpsCallable(functions, "lookupDailyFoodNutrition", { timeout: 120000 });
+    const lookup = trackedAiCallable(functions, "lookupDailyFoodNutrition", { timeout: 120000 });
     const response = await lookup({ items });
     if (includeCost) return { items: response.data?.items || [], costUsd: response.data?.costUsd };
     return response.data?.items || [];

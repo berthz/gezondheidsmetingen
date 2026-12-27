@@ -5,6 +5,7 @@ import { getData } from "./measurements.js";
 import { getDagData } from "./daily.js";
 import { meldOpslagfout } from "./errors.js";
 import { getDayNutritionTotals, sumNutritionValues } from "./nutrition.js";
+import { mergeImportedDayTotals } from "./dayImport.js";
 import { writeDayFoodBatch } from "./dayFoodStorage.js";
 import { ref, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
@@ -559,31 +560,7 @@ window.importExcel = async function(file){
                     protein: readNutritionValue(entry, "eiwittenIn", date),
                     fat: readNutritionValue(entry, "vettenIn", date)
                 };
-                const existing = existingByDate.get(date) || { datum: date, foodEntries: {} };
-                const foodEntries = existing.foodEntries && typeof existing.foodEntries === "object" && !Array.isArray(existing.foodEntries)
-                    ? existing.foodEntries
-                    : {};
-                const registered = sumNutritionValues(Object.values(foodEntries));
-                const manual = {};
-                for (const [key, label] of [["kcal", "kcalIn"], ["carbs", "koolhydratenIn"], ["protein", "eiwittenIn"], ["fat", "vettenIn"]]) {
-                    if (totals[key] + 0.001 < registered[key]) {
-                        throw new Error(`${date}: ${label} (${totals[key]}) is lager dan de voeding die al geregistreerd staat (${registered[key]}). Pas eerst de product- of receptregistraties aan. Er zijn geen wijzigingen opgeslagen.`);
-                    }
-                    manual[key] = Math.max(0, totals[key] - registered[key]);
-                }
-                dayRecords.push({
-                    ...existing,
-                    datum: date,
-                    foodEntries,
-                    manualKcalIn: manual.kcal,
-                    manualCarbsIn: manual.carbs,
-                    manualProteinIn: manual.protein,
-                    manualFatIn: manual.fat,
-                    manualCarbsEntered: true,
-                    manualProteinEntered: true,
-                    manualFatEntered: true,
-                    manualMacrosComplete: true
-                });
+                dayRecords.push(mergeImportedDayTotals(existingByDate.get(date), date, totals));
             });
         }
 

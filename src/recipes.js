@@ -11,7 +11,7 @@ import {
 import {
     ref as storageRef, getBytes, uploadBytesResumable, getDownloadURL, deleteObject
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js";
-import { httpsCallable } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-functions.js";
+import { trackedAiCallable } from "./trackedAi.js";
 import { lookupOnlineFoodNutrition, createOnlineFoodProposal } from "./onlineFoodLookup.js";
 import { saveProposedOwnFood } from "./ownFoodStorage.js";
 import { applyNevoAliases } from "./nevoAliases.js";
@@ -332,7 +332,7 @@ async function createRecipeDraft() {
     setRecipeSpeechStatus("AI maakt een voorstel. Dit kan even duren…");
     if (panel) { panel.hidden = true; panel.replaceChildren(); }
     try {
-        const parseRecipe = httpsCallable(functions, "createRecipeDraft", { timeout: 60000 });
+        const parseRecipe = trackedAiCallable(functions, "createRecipeDraft", { timeout: 60000 });
         const result = await parseRecipe({ transcript });
         recipeDraft = normalizeDraft(result.data?.recipe);
         if (!recipeDraft.title || !recipeDraft.ingredients.length) throw new Error("Het voorstel bevat nog geen titel of ingrediënten. Voeg meer details toe en probeer opnieuw.");
@@ -376,7 +376,7 @@ async function createRecipeDraftFromUrl() {
     setRecipeSpeechStatus("AI zet de receptpagina om naar een controleerbaar concept…");
     if (panel) { panel.hidden = true; panel.replaceChildren(); }
     try {
-        const parseRecipe = httpsCallable(functions, "createRecipeDraftFromUrl", { timeout: 180000 });
+        const parseRecipe = trackedAiCallable(functions, "createRecipeDraftFromUrl", { timeout: 180000 });
         const result = await parseRecipe({ url: url.href });
         recipeDraftFromUrl = result.data?.sourceUrl || url.href;
         recipeDraftImageFile = null;
@@ -2125,7 +2125,7 @@ async function generateRecipeImage() {
     status.classList.remove("error-text");
     status.textContent = "AI-afbeelding wordt gemaakt… Dit kan even duren.";
     try {
-        const generate = httpsCallable(functions, "generateRecipeImage", { timeout: 120000 });
+        const generate = trackedAiCallable(functions, "generateRecipeImage", { timeout: 120000 });
         const result = await generate({ prompt });
         const { imageBase64, mimeType = "image/webp" } = result.data || {};
         if (typeof imageBase64 !== "string" || !imageBase64) throw new Error("De AI gaf geen afbeelding terug.");
