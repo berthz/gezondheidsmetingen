@@ -1525,7 +1525,8 @@ label {
 .system-status-badge.is-warning, .status-alert-button { background: #fff1d2; color: #805000; }
 .system-status-badge.is-error { background: #fce4e4; color: #a42525; }
 .system-status-test-group { padding: 10px 0; border-top: 1px solid var(--border); }
-.system-status-test-group p, #statusHistory p { margin: 5px 0; font-size: 13px; }
+.system-status-test-group p, #statusHistory p, #statusHistoryOlder p { margin: 5px 0; font-size: 13px; }
+#statusHistoryMore { margin-top: 10px; color: var(--muted); font-size: 13px; }
 .system-status-test-group .test-passed { color: #166344; }
 .system-status-page summary { cursor: pointer; font-weight: 600; }
 

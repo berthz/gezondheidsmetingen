@@ -117,8 +117,17 @@ function render() {
     ciBox.replaceChildren(make("p", ci?.message || "GitHub-uitslag nog niet opgehaald."), link("Bekijk GitHub Actions", workflowUrl));
     const history = el("statusHistory");
     history.replaceChildren();
+    const older = el("statusHistoryOlder");
+    const more = el("statusHistoryMore");
+    older.replaceChildren();
+    const entries = Array.isArray(data.history) ? data.history : [];
+    const historyLine = item => make("p", `${dateText(item.at)} · ${labels[item.key] || item.key} · ${item.message}`);
     if (!data.history?.length) history.append(make("p", "Nog geen waarschuwingen of herstelmeldingen op dit apparaat."));
-    else for (const item of data.history) history.append(make("p", `${dateText(item.at)} · ${labels[item.key] || item.key} · ${item.message}`));
+    else for (const item of entries.slice(0, 5)) history.append(historyLine(item));
+    for (const item of entries.slice(5)) older.append(historyLine(item));
+    more.hidden = entries.length <= 5;
+    if (more.hidden) more.open = false;
+    el("statusHistoryMoreLabel").textContent = `Toon eerdere meldingen (${Math.max(0, entries.length - 5)})`;
 }
 async function checkGithub() {
     try {
