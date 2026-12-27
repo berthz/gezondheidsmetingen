@@ -2,8 +2,16 @@ import { state } from "./state.js";
 import { velden, labels, formatDatum, formatNumber, getKleur, getWaarde, movingAverage } from "./domain.js";
 import { getData } from "./measurements.js";
 
-Chart.register(ChartDataLabels);
-Chart.register(window["chartjs-plugin-annotation"]);
+if (window.Chart && window.ChartDataLabels) {
+    window.Chart.register(window.ChartDataLabels);
+}
+// The annotation UMD bundle registers itself.
+function chartAvailable() {
+    if (window.Chart) return true;
+    const canvas = document.getElementById("grafiek");
+    if (canvas) canvas.replaceWith("Grafiek tijdelijk niet beschikbaar. Vernieuw de pagina om opnieuw te proberen.");
+    return false;
+}
 let chart;
 const eenheden = {
 	gewicht: "kg",
@@ -21,6 +29,7 @@ const eenheden = {
 };
 
 window.tekenGrafiek = function(){
+    if (!chartAvailable()) return;
 
 
     state.grafiekModus = "single";
@@ -158,6 +167,7 @@ window.tekenGrafiek = function(){
 
 // gecombineerde grafiek
 window.tekenCombi = function(){
+    if (!chartAvailable()) return;
     let data = [...getData()].sort((a,b) => new Date(a.datum) - new Date(b.datum));
     let datums = data.map(d => formatDatum(d.datum));
 

@@ -1,52 +1,36 @@
-const CACHE_NAME = "app-cache-v28"; // 👈 verhoog bij updates
+const CACHE_NAME = "gezondheidsmetingen-v29";
 
-
-// installeren
-self.addEventListener("install", event => {
-    self.skipWaiting();
-    event.waitUntil(Promise.resolve());
-});
-
-// activeren
+self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => {
-    clients.claim();
-
-    event.waitUntil(
-        caches.keys().then(keys => {
-            return Promise.all(
-                keys.map(key => {
-                    if (key !== CACHE_NAME) {
-                        return caches.delete(key);
-                    }
-                })
-            );
-        })
-    );
+    event.waitUntil((async () => {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter(key => key === "app-cache-v28" ||
+            (key.startsWith("gezondheidsmetingen-v") && key !== CACHE_NAME))
+            .map(key => caches.delete(key)));
+        await self.clients.claim();
+    })());
 });
 
-// fetch
 self.addEventListener("fetch", event => {
+    const request = event.request;
+    if (request.method !== "GET" || !request.url.startsWith(self.registration.scope)) return;
+    if (request.mode === "navigate" || !["script", "style", "image", "font", "manifest"].includes(request.destination)) return;
 
-    // HTML altijd vers
-    if (event.request.mode === "navigate") {
-        event.respondWith(fetch(event.request));
-        return;
-    }
-
-    // Cache API ondersteunt alleen GET-verzoeken via http(s), geen extensies of POST-verzoeken.
-    const requestUrl = new URL(event.request.url);
-    if (event.request.method !== "GET" || !["http:", "https:"].includes(requestUrl.protocol)) return;
-
-    // rest
-    event.respondWith(
-        fetch(event.request, { cache: "no-store" })
-            .then(response => {
-                if (!response.ok) return response;
-                return caches.open(CACHE_NAME).then(cache => {
-                    cache.put(event.request, response.clone());
-                    return response;
-                });
-            })
-            .catch(() => caches.match(event.request))
-    );
+    event.respondWith((async () => {
+        let response;
+        try {
+            response = await fetch(request, { cache: "no-cache" });
+        } catch {
+            return (await caches.match(request, { cacheName: CACHE_NAME }).catch(() => null)) || Response.error();
+        }
+        if (response.ok && response.status !== 206) {
+            try {
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(request, response.clone());
+            } catch (error) {
+                console.warn("Cache opslaan mislukt", error);
+            }
+        }
+        return response;
+    })());
 });
