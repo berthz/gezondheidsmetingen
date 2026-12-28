@@ -3892,6 +3892,43 @@ table.compact.daily-data-table tr:hover td {
 .custom-food-manager > .section-heading > svg { width: 20px; height: 20px; color: var(--teal, #0b8d84); }
 #voedingsmiddelen.active-tab > .custom-food-manager,
 #voedingsmiddelen.active-tab > .nevo-settings-card { grid-column: 1 / -1; }
+
+/* Settings cards use the full row for groups of related fields. */
+#instellingen.active-tab {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+#instellingen .settings-card { min-width: 0; }
+#instellingen .settings-targets,
+#instellingen .settings-conversions,
+#instellingen .google-health-card { grid-column: 1 / -1; }
+#instellingen .settings-targets .nutrition-target-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: none;
+}
+#instellingen .settings-conversions .nutrition-target-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: none;
+}
+#instellingen .settings-input-row { flex-wrap: wrap; }
+@media (max-width: 1100px) {
+    #instellingen .settings-conversions .nutrition-target-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@media (max-width: 900px) {
+    #instellingen.active-tab { grid-template-columns: minmax(0, 1fr); }
+    #instellingen .settings-targets .nutrition-target-grid,
+    #instellingen .settings-conversions .nutrition-target-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 400px) {
+    #instellingen .settings-targets .nutrition-target-grid,
+    #instellingen .settings-conversions .nutrition-target-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 .custom-food-manager-form { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(82px, .75fr)); align-items: end; gap: 9px; margin: 14px 0 7px; padding: 13px; border: 1px solid #dce5f0; border-radius: 11px; background: #f8faff; }
 .custom-food-manager-form > label, .custom-food-manager-search { display: grid; min-width: 0; gap: 5px; color: #40516a; font-size: 11px; font-weight: 650; }
 .custom-food-manager-form input, .custom-food-manager-form select, .custom-food-manager-search input { min-width: 0; width: 100%; min-height: 38px; margin: 0; padding: 7px 9px; font-size: 12px; }

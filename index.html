@@ -667,15 +667,19 @@
         <button type="button" class="secondary" onclick="showTab('systeemstatus')"><i data-lucide="shield-check" aria-hidden="true"></i> Systeemstatus bekijken</button>
     </div>
 
-    <div class="card settings-card">
-        <h3>Omrekening van ingrediënten</h3>
-        <p>Deze standaardmaten en geschatte dichtheden worden gebruikt bij recepten en dagregistraties. De app kiest automatisch een passende groep. Werkelijke gewichten kunnen afwijken.</p>
-        <div id="foodConversionSettings" class="nutrition-target-grid"></div>
-        <button type="button" class="secondary" id="resetFoodConversions">Standaardwaarden herstellen</button>
-        <p class="settings-note">Sla wijzigingen onderaan op met Instellingen opslaan. Bestaande opgeslagen hoeveelheden blijven ongewijzigd.</p>
+    <div class="card settings-card settings-targets">
+        <h3>Dagelijkse voedingsrichtwaarden</h3>
+        <p>Stel je persoonlijke daglimieten in. Het dagoverzicht vergelijkt je geregistreerde inname hiermee; dit zijn hulpmiddelen voor je eigen tracking, geen medisch advies.</p>
+        <div class="nutrition-target-grid">
+            <label for="kcalTarget">Max. calorieën (kcal)<input type="number" id="kcalTarget" min="0" step="1" inputmode="numeric"></label>
+            <label for="carbsTargetG">Max. koolhydraten (g)<input type="number" id="carbsTargetG" min="0" step="1" inputmode="numeric"></label>
+            <label for="proteinTargetG">Max. eiwitten (g)<input type="number" id="proteinTargetG" min="0" step="1" inputmode="numeric"></label>
+            <label for="fatTargetG">Max. vetten (g)<input type="number" id="fatTargetG" min="0" step="1" inputmode="numeric"></label>
+        </div>
+        <p class="settings-note">Beginwaarden: 2.000 kcal, 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
     </div>
 
-    <div class="card settings-card">
+    <div class="card settings-card settings-steps">
         <h3>Verbruik door stappen</h3>
         <p>Deze waarde wordt vermenigvuldigd met het aantal stappen dat je per dag invoert.</p>
         <label for="kcalPerStap">Kcal per stap</label>
@@ -683,6 +687,17 @@
             <input type="number" id="kcalPerStap" min="0" step="0.001" inputmode="decimal">
             <span>kcal per stap</span>
         </div>
+    </div>
+
+    <div class="card settings-card settings-sport">
+        <h3>Verbruik door sport</h3>
+        <p>Deze standaardwaarde wordt gebruikt voor nieuwe dagregistraties waarop je sport aanvinkt.</p>
+        <label for="sportKcalPerSessie">Kcal per sportsessie</label>
+        <div class="settings-input-row">
+            <input type="number" id="sportKcalPerSessie" min="0" step="1" inputmode="numeric">
+            <span>kcal per sessie</span>
+        </div>
+        <p id="sportInstellingInfo" class="settings-note"></p>
     </div>
 
     <div class="card settings-card google-health-card">
@@ -700,27 +715,12 @@
         <p class="settings-note">Automatisch ophalen staat gepland om 23:55 en wordt de volgende ochtend om 03:15 nogmaals bijgewerkt. Je kunt ook zelf synchroniseren.</p>
     </div>
 
-    <div class="card settings-card">
-        <h3>Verbruik door sport</h3>
-        <p>Deze standaardwaarde wordt gebruikt voor nieuwe dagregistraties waarop je sport aanvinkt.</p>
-        <label for="sportKcalPerSessie">Kcal per sportsessie</label>
-        <div class="settings-input-row">
-            <input type="number" id="sportKcalPerSessie" min="0" step="1" inputmode="numeric">
-            <span>kcal per sessie</span>
-        </div>
-        <p id="sportInstellingInfo" class="settings-note"></p>
-    </div>
-
-    <div class="card settings-card">
-        <h3>Dagelijkse voedingsrichtwaarden</h3>
-        <p>Stel je persoonlijke daglimieten in. Het dagoverzicht vergelijkt je geregistreerde inname hiermee; dit zijn hulpmiddelen voor je eigen tracking, geen medisch advies.</p>
-        <div class="nutrition-target-grid">
-            <label for="kcalTarget">Max. calorieën (kcal)<input type="number" id="kcalTarget" min="0" step="1" inputmode="numeric"></label>
-            <label for="carbsTargetG">Max. koolhydraten (g)<input type="number" id="carbsTargetG" min="0" step="1" inputmode="numeric"></label>
-            <label for="proteinTargetG">Max. eiwitten (g)<input type="number" id="proteinTargetG" min="0" step="1" inputmode="numeric"></label>
-            <label for="fatTargetG">Max. vetten (g)<input type="number" id="fatTargetG" min="0" step="1" inputmode="numeric"></label>
-        </div>
-        <p class="settings-note">Beginwaarden: 2.000 kcal, 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
+    <div class="card settings-card settings-conversions">
+        <h3>Omrekening van ingrediënten</h3>
+        <p>Deze standaardmaten en geschatte dichtheden worden gebruikt bij recepten en dagregistraties. De app kiest automatisch een passende groep. Werkelijke gewichten kunnen afwijken.</p>
+        <div id="foodConversionSettings" class="nutrition-target-grid"></div>
+        <button type="button" class="secondary" id="resetFoodConversions">Standaardwaarden herstellen</button>
+        <p class="settings-note">Sla wijzigingen onderaan op met Instellingen opslaan. Bestaande opgeslagen hoeveelheden blijven ongewijzigd.</p>
     </div>
 
     <div class="card settings-card settings-readonly-card">
