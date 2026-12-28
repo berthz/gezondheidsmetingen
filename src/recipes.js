@@ -893,8 +893,16 @@ function categoryName(category) {
     return recipeCategories[category] || "Maaltijd";
 }
 
+export function getRecipeCategoryLabel(category) {
+    return recipeCategories[category] || category || "";
+}
+
 function orderedCategoryEntries() {
     return recipeCategoryOrder.filter(id => Object.hasOwn(recipeCategories, id)).map(id => [id, recipeCategories[id]]);
+}
+
+export function getRecipeCategoryOptions() {
+    return orderedCategoryEntries();
 }
 
 function renderRecipeCategoryFilters() {

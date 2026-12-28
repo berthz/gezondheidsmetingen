@@ -299,6 +299,7 @@ function makeFoodProfileSummary() {
         "Gebruik dit smaakprofiel om recepten te zoeken en voor te stellen. Volg uitsluitingen strikt, geef voorkeur aan wat ik lekker vind en gebruik minder geliefde ingrediënten zo min mogelijk.",
         "",
         `Ingrediënten die ik lekker vind: ${liked.length ? liked.join(", ") : "geen opgegeven"}.`,
+        `Fruit dat ik graag eet: ${document.getElementById("profileLikedFruit")?.value.trim() || "geen opgegeven"}.`,
         `Voedingsgroepen die ik graag eet: ${readGroups("liked").join(", ") || "geen opgegeven"}.`,
         `Ingrediënten die ik liever minder zie: ${disliked.length ? disliked.join(", ") : "geen opgegeven"}.`,
         `Voedingsgroepen die ik minder graag eet: ${readGroups("disliked").join(", ") || "geen opgegeven"}.`,
@@ -388,13 +389,14 @@ export function updateFoodProfileUI() {
     if (foodProfileDirty) return;
     const profile = state.instellingenData?.foodProfile || {};
     const values = {
+        profileLikedFruit: profile.likedFruit ?? state.instellingenData?.weekmenuFruit,
         profileLikedIngredients: profile.likedIngredients,
         profileDislikedIngredients: profile.dislikedIngredients,
         profileExcludedIngredients: profile.excludedIngredients
     };
     for (const [id, value] of Object.entries(values)) {
         const input = document.getElementById(id);
-        if (input && document.activeElement !== input) input.value = Array.isArray(value) ? value.join(", ") : "";
+        if (input && document.activeElement !== input) input.value = Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : "";
     }
     refreshFoodProfileIngredientPalette();
     updateFoodProfileGroupPickers(profile);
@@ -512,6 +514,7 @@ export function initializeFoodProfileControls() {
             likedIngredients: profileList(document.getElementById("profileLikedIngredients").value),
             dislikedIngredients: profileList(document.getElementById("profileDislikedIngredients").value),
             excludedIngredients: profileList(document.getElementById("profileExcludedIngredients").value),
+            likedFruit: profileList(document.getElementById("profileLikedFruit").value).join(", "),
             likedIngredientGroups: [...document.querySelectorAll('input[name="profileLikedIngredientGroups"]:checked')].map(input => input.value),
             dislikedIngredientGroups: [...document.querySelectorAll('input[name="profileDislikedIngredientGroups"]:checked')].map(input => input.value),
             excludedIngredientGroups: [...document.querySelectorAll('input[name="profileExcludedIngredientGroups"]:checked')].map(input => input.value),
@@ -699,6 +702,7 @@ export function getCalorieSettings(){
 export function getNutritionTargets(){
     const settings = state.instellingenData || {};
     return {
+        kcalTarget: getNonNegativeNumber(settings.kcalTarget, 2000),
         carbsTargetG: getNonNegativeNumber(settings.carbsTargetG, 275),
         proteinTargetG: getNonNegativeNumber(settings.proteinTargetG, 130),
         fatTargetG: getNonNegativeNumber(settings.fatTargetG, 75)
@@ -728,7 +732,7 @@ export function updateInstellingenUI(){
     if(hasSavedSessionValue){
         sportInfo.textContent = "Deze standaard geldt alleen voor nieuwe dagregistraties; bestaande resultaten blijven ongewijzigd.";
     } else if(hasLegacySessionValue){
-        sportInfo.textContent = "Je bestaande sportwaarde uit Doelstellingen is overgenomen. Na opslaan wordt deze hier bewaard.";
+        sportInfo.textContent = "Je bestaande sportwaarde uit Dagregistratie en doelen is overgenomen. Na opslaan wordt deze hier bewaard.";
     } else {
         sportInfo.textContent = "Er is nog geen sportwaarde ingesteld. Totdat je er een opslaat, rekent de app met 0 kcal per sessie.";
     }
@@ -1024,13 +1028,13 @@ window.slaInstellingenOp = async function(){
         return;
     }
 
-    const nutritionTargets = Object.fromEntries(["carbsTargetG", "proteinTargetG", "fatTargetG"].map(id => {
+    const nutritionTargets = Object.fromEntries(["kcalTarget", "carbsTargetG", "proteinTargetG", "fatTargetG"].map(id => {
         const raw = document.getElementById(id).value.trim();
         const value = Number(raw);
         return [id, raw !== "" && Number.isFinite(value) && value >= 0 ? value : null];
     }));
     if(Object.values(nutritionTargets).some(value => value === null)){
-        alert("Vul voor koolhydraten, eiwitten en vetten een geldige, niet-negatieve dagrichtwaarde in.");
+        alert("Vul voor kcal, koolhydraten, eiwitten en vetten een geldige, niet-negatieve dagrichtwaarde in.");
         return;
     }
 

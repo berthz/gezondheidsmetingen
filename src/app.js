@@ -16,6 +16,7 @@ import { initializeHelpMode } from "./helpMode.js";
 import { initializeNevoAliasManager } from "./nevoAliasManager.js";
 import "./exports.js";
 import { initializeSystemStatus } from "./systemStatusPage.js";
+import { initializeWeekMenu } from "./weekMenu.js";
 import { recordSystemStatus } from "./systemStatusStore.js";
 
 const databaseUnsubscribers = [];
@@ -250,5 +251,6 @@ window.addEventListener("load", () => {
     initializeDayFoodManager();
     initializeRecipeAgentUI();
     initializeSystemStatus();
+    initializeWeekMenu();
     if (window.appBootHealth) window.appBootHealth.ready = true;
 }, { once: true });

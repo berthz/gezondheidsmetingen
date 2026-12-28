@@ -58,7 +58,7 @@
         <i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>Analyse</span>
     </button>
     <button onclick="showTab('doel')" id="tabBtnDoel">
-        <i data-lucide="target" aria-hidden="true"></i><span>Doelstelling</span>
+        <i data-lucide="target" aria-hidden="true"></i><span>Dagregistratie en doelen</span>
     </button>
     <span class="nav-caption nav-caption-spaced">VOEDING</span>
     <button onclick="showTab('recepten')" id="tabBtnRecepten">
@@ -66,6 +66,9 @@
     </button>
     <button onclick="showTab('receptenAgent')" id="tabBtnReceptenAgent">
         <i data-lucide="sparkles" aria-hidden="true"></i><span>Recepten ontdekken</span>
+    </button>
+    <button onclick="showTab('weekmenu')" id="tabBtnWeekmenu">
+        <i data-lucide="calendar-days" aria-hidden="true"></i><span>Weekmenu</span>
     </button>
     <button onclick="showTab('smaakprofiel')" id="tabBtnSmaakprofiel">
         <i data-lucide="heart" aria-hidden="true"></i><span>Smaakprofiel</span>
@@ -482,6 +485,115 @@
     </section>
 </div>
 
+<div id="weekmenu" class="tab week-menu-page">
+    <div class="settings-heading" data-help="Plan per dag je maaltijden, snacks en fruit. Sleep recepten naar een plek of laat AI lege plekken voorstellen. Keur alle plekken goed om de boodschappenlijst en het receptenboek te openen.">
+        <p class="eyebrow">JOUW VOEDING</p><h2>Weekmenu</h2>
+        <p>Plan je maaltijden, bereid vooruit en stel zelf je boodschappen samen.</p>
+    </div>
+    <section class="card week-settings">
+        <div class="week-settings-fields">
+            <label>Week van<input type="date" id="weekMenuWeek"></label>
+            <label class="week-check"><input type="checkbox" id="weekMenuFoodprep" checked> Voorkeur voor foodprep en invriezen</label>
+        </div>
+        <h3>Wat wil je per dag voorbereiden?</h3>
+        <p>Vink per dag aan wat je wilt plannen. Via het vakje bij het eetmoment selecteer of deselecteer je alle zeven dagen tegelijk. Stel daarna per plek het aantal porties in.</p>
+        <div id="weekMenuChoices" class="week-choice-grid"></div>
+        <details class="week-category-settings">
+            <summary>Categorieën per eetmoment instellen</summary>
+            <p>Kies receptcategorieën voor ontbijt, lunch, diner en snack. Fruit komt uit je smaakprofiel. Je keuzes blijven voor volgende weken bewaard.</p>
+            <div id="weekCategoryChoices" class="week-category-choices"></div>
+            <button type="button" class="secondary" id="weekCategorySave" disabled>Categorieën opslaan</button>
+            <span id="weekCategoryStatus" role="status" aria-live="polite"></span>
+        </details>
+        <p class="settings-note">Fruitvoorkeuren worden geladen uit je smaakprofiel. <button type="button" class="secondary" onclick="showTab('smaakprofiel')">Smaakprofiel aanpassen</button></p>
+        <label>Extra wensen voor AI<textarea id="weekMenuNotes" rows="2" maxlength="1200" placeholder="Bijvoorbeeld: kook in het weekend voor meerdere dagen, gebruik restjes of plan twee diners om in te vriezen."></textarea></label>
+        <div class="week-slot-actions">
+            <button type="button" class="primary" id="weekMenuGenerate">Vul lege plekken met AI</button>
+            <button type="button" class="secondary" id="weekMenuSave">Concept opslaan</button>
+        </div>
+        <p class="settings-note">AI-aanvragen worden per vijf lege plekken uitgevoerd en kunnen kosten maken. Je kunt ook alles zelf invullen.</p>
+        <p id="weekMenuStatus" role="status" aria-live="polite"></p>
+    </section>
+    <div class="week-workspace">
+        <details class="card week-catalog">
+            <summary>Mijn recepten</summary><p>Open om recepten te zoeken en naar een maaltijd te slepen. Je kunt ook bij de maaltijd een recept kiezen.</p>
+            <input id="weekCatalogSearch" type="search" placeholder="Zoek een recept…" aria-label="Zoek in recepten voor weekmenu">
+            <div id="weekCatalog"></div>
+        </details>
+        <details class="card week-catalog">
+            <summary>Losse producten zoeken</summary>
+            <p>Zoek een NEVO- of eigen product. Sleep het naar een eetmoment of naar Losse producten.</p>
+            <input id="weekProductSearch" type="search" placeholder="Zoek bijvoorbeeld paprika of komkommer">
+            <div id="weekProductResults" class="week-product-results"></div>
+        </details>
+        <div class="week-slot-actions">
+            <button type="button" class="secondary" id="weekConsolidate">Bereidingen samenvoegen en herberekenen</button>
+            <button type="button" class="secondary" id="weekApproveFilled">Alle ingevulde vakjes goedgekeurd aanvinken</button>
+            <span class="settings-note">Voegt automatisch geplande exemplaren van hetzelfde recept samen en schaalt de ingrediënten.</span>
+        </div>
+        <div id="weekMenuDays" class="week-days"></div>
+    </div>
+    <section class="card week-approval-card">
+        <h3>Weekmenu goedkeuren</h3>
+        <p>Controleer de ingrediënten en porties. Met één klik keur je alle ingevulde plekken en extra’s goed en voeg je ze toe aan de daginvoer. De dagrichtwaarden geven alleen een waarschuwing.</p>
+        <button type="button" class="primary" id="weekMenuApprove">Hele week goedkeuren en dagen vullen</button>
+        <p id="weekApprovalHint" role="status" aria-live="polite"></p>
+    </section>
+    <section id="weekMenuOutputs" class="week-outputs" hidden>
+        <h2 class="week-print-heading" id="weekPrintHeading"></h2>
+        <div class="card"><h3>Foodprep-overzicht</h3><p>Gezamenlijke porties van terugkerende maaltijden. Controleer bewaarinstructies per recept.</p><div id="weekPrepList"></div></div>
+        <div class="card"><h3>Boodschappenlijst</h3><p>Gegroepeerd per supermarktgroep en opgeteld voor de geplande porties.</p><button type="button" class="secondary" id="weekCopyShopping">Hele lijst kopiëren voor Google Keep</button><span id="weekCopyStatus" role="status" aria-live="polite"></span><div id="weekShoppingList"></div></div>
+        <div class="card"><h3>Receptenboek voor deze week</h3><p>Ingrediënten en bereidingsstappen voor de geplande porties.</p><div id="weekRecipeBook"></div></div>
+        <button type="button" class="secondary" id="weekPrint">Print boodschappen en recepten</button>
+    </section>
+</div>
+<dialog id="weekPickerDialog" class="week-dialog" aria-label="Kies een recept">
+    <h3 id="weekPickerHeading">Kies een recept</h3><input id="weekPickerSearch" type="search" placeholder="Zoek in Mijn recepten">
+    <div id="weekPickerList"></div><button type="button" class="secondary" id="weekPickerClose">Sluiten</button>
+</dialog>
+<dialog id="weekBatchDialog" class="week-dialog" aria-label="Bereiding verdelen">
+    <form id="weekBatchForm">
+        <h3>Bereiding over dagen verdelen</h3>
+        <p id="weekBatchTitle"></p>
+        <label>Bereiden op<select id="weekBatchDay"></select></label>
+        <label>Totaal aantal bereide porties<input id="weekBatchYield" type="number" min="1" max="200" step="1" required></label>
+        <p>Kies wanneer je ervan eet en hoeveel porties. Ingrediënten worden naar het totaal omgerekend.</p>
+        <div id="weekBatchSlots"></div><p id="weekBatchError" role="status"></p>
+        <div class="week-slot-actions"><button type="button" class="secondary" id="weekBatchClose">Annuleren</button><button type="submit" class="primary">Verdeling gebruiken</button></div>
+    </form>
+</dialog>
+<dialog id="weekExtraDialog" class="week-dialog" aria-label="Extra onderdeel toevoegen">
+    <form id="weekExtraForm">
+        <h3 id="weekExtraTitle">Extra toevoegen</h3>
+        <label>Toevoegen aan<select id="weekExtraDestination"></select></label>
+        <label>Soort<select id="weekExtraType"><option value="product">Los product</option><option value="recipe">Opgeslagen recept</option></select></label>
+        <label>Zoek<input id="weekExtraSearch" type="search" placeholder="Zoek een product of recept"></label>
+        <label>Resultaat<select id="weekExtraResult" required></select></label>
+        <label id="weekExtraAmountLabel">Hoeveelheid<input id="weekExtraAmount" type="number" min="0.01" step="any" value="1" required></label>
+        <p id="weekExtraUnit"></p><p id="weekExtraError" role="status"></p>
+        <div class="week-slot-actions"><button type="button" class="secondary" id="weekExtraClose">Annuleren</button><button type="submit" class="primary">Toevoegen</button></div>
+    </form>
+</dialog>
+<dialog id="weekEditDialog" class="week-dialog" aria-label="Maaltijd bewerken">
+    <form id="weekEditForm">
+        <h3>Maaltijd invullen of bewerken</h3>
+        <label>Naam<input id="weekEditTitle" maxlength="120" required></label>
+        <label>Porties van dit recept<input id="weekEditServings" type="number" min="1" max="100" step="1" required></label>
+        <h4>Ingrediënten voor het hele recept</h4><div id="weekIngredientRows"></div>
+        <button id="weekAddIngredient" type="button" class="secondary">Ingrediënt toevoegen</button>
+        <label>Bereidingsstappen<textarea id="weekEditSteps" rows="4" placeholder="Eén stap per regel"></textarea></label>
+        <label>Foodprep- of bewaarnotities<textarea id="weekEditNotes" rows="2"></textarea></label>
+        <fieldset><legend>Voedingswaarden per gegeten portie</legend>
+            <label>Kcal<input id="weekEditKcal" type="number" min="0" step="any"></label>
+            <label>Koolhydraten (g)<input id="weekEditCarbs" type="number" min="0" step="any"></label>
+            <label>Eiwitten (g)<input id="weekEditProtein" type="number" min="0" step="any"></label>
+            <label>Vetten (g)<input id="weekEditFat" type="number" min="0" step="any"></label>
+        </fieldset>
+        <label class="week-check"><input id="weekEditFreezer" type="checkbox"> Geschikt voor invriezen</label>
+        <p id="weekEditError" role="status"></p>
+        <div class="week-slot-actions"><button type="button" class="secondary" id="weekEditClose">Annuleren</button><button type="submit" class="primary">Maaltijd gebruiken</button></div>
+    </form>
+</dialog>
 <div id="smaakprofiel" class="tab">
     <div class="settings-heading" data-help="Beheer je smaakvoorkeuren voor ingrediënten, voedingsgroepen en keukens. Maak ook een samenvatting om te gebruiken bij receptzoeken.">
         <h2>Mijn smaakprofiel</h2>
@@ -501,6 +613,9 @@
                 <div class="food-profile-preference">
                     <label for="profileExcludedIngredients">Andere ingrediënten die ik wil uitsluiten<textarea id="profileExcludedIngredients" rows="2" maxlength="12000" placeholder="Bijvoorbeeld: koriander, geitenkaas"></textarea><small>Scheid losse ingrediënten met komma’s.</small></label>
                     <details class="food-profile-group-picker"><summary>Groepen die ik wil uitsluiten <span id="excludedIngredientGroupCount">Geen gekozen</span></summary><input class="food-profile-group-search" type="search" placeholder="Zoek een voedingsgroep…" aria-label="Zoek voedingsgroepen die ik wil uitsluiten"><div class="food-profile-group-options" data-profile-groups="excluded"></div><p class="food-profile-field-hint">Dit zijn voorkeuren, geen medische allergie-instellingen.</p></details>
+                </div>
+                <div class="food-profile-preference">
+                    <label for="profileLikedFruit">Fruit dat ik graag eet<textarea id="profileLikedFruit" rows="2" maxlength="1200" placeholder="Bijvoorbeeld: appel, banaan, aardbeien, mandarijn"></textarea><small>Deze voorkeuren worden gebruikt bij het samenstellen van je weekmenu.</small></label>
                 </div>
                 <section class="food-profile-ingredient-palette" aria-labelledby="foodProfileIngredientPaletteTitle">
                     <div class="food-profile-palette-heading"><h4 id="foodProfileIngredientPaletteTitle">Ingrediënten om in te delen</h4><span id="foodProfilePaletteCount"></span></div>
@@ -600,11 +715,12 @@
         <h3>Dagelijkse voedingsrichtwaarden</h3>
         <p>Stel je persoonlijke daglimieten in. Het dagoverzicht vergelijkt je geregistreerde inname hiermee; dit zijn hulpmiddelen voor je eigen tracking, geen medisch advies.</p>
         <div class="nutrition-target-grid">
+            <label for="kcalTarget">Max. calorieën (kcal)<input type="number" id="kcalTarget" min="0" step="1" inputmode="numeric"></label>
             <label for="carbsTargetG">Max. koolhydraten (g)<input type="number" id="carbsTargetG" min="0" step="1" inputmode="numeric"></label>
             <label for="proteinTargetG">Max. eiwitten (g)<input type="number" id="proteinTargetG" min="0" step="1" inputmode="numeric"></label>
             <label for="fatTargetG">Max. vetten (g)<input type="number" id="fatTargetG" min="0" step="1" inputmode="numeric"></label>
         </div>
-        <p class="settings-note">Beginwaarden: 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
+        <p class="settings-note">Beginwaarden: 2.000 kcal, 275 g koolhydraten, 130 g eiwitten en 75 g vetten. Pas ze aan wanneer je dat wilt.</p>
     </div>
 
     <div class="card settings-card settings-readonly-card">
@@ -720,7 +836,7 @@
 <div id="doel" class="tab">
 	<div class="goal-page-heading" data-help="Stel je gewichtsdoel in, registreer voeding en activiteit per dag en volg je voortgang.">
 		<p class="eyebrow">JOUW DAGELIJKSE BALANS</p>
-		<h2>Doelen en voortgang</h2>
+		<h2>Dagregistratie en doelen</h2>
 		<p>Volg je dagelijkse balans en zie hoe je richting je doel beweegt.</p>
 	</div>
 
@@ -890,6 +1006,9 @@
     <button onclick="showTab('receptenAgent')" id="navReceptenAgent" data-section="food">
         <i data-lucide="sparkles" aria-hidden="true"></i>
         <span>Ontdekken</span>
+    </button>
+    <button onclick="showTab('weekmenu')" id="navWeekmenu" data-section="food">
+        <i data-lucide="calendar-days" aria-hidden="true"></i><span>Weekmenu</span>
     </button>
     <button onclick="showTab('smaakprofiel')" id="navSmaakprofiel" data-section="food">
         <i data-lucide="heart" aria-hidden="true"></i>

@@ -192,7 +192,8 @@ export function updateDailyKcalSummary(){
 	Object.entries(metricValues).forEach(([id, value]) => { const metric = document.getElementById(id); if (metric) metric.textContent = value; });
 	const entries = Object.values(day?.foodEntries || {});
 	const foodKcal = getDayNutritionTotals(day || {}).registered.kcal;
-	element.textContent = `${formatKcal(totalKcal)} kcal totaal voor deze dag, inclusief ${formatKcal(foodKcal)} kcal uit geregistreerde voeding.`;
+	const kcalTarget = getNutritionTargets().kcalTarget;
+	element.textContent = `${formatKcal(totalKcal)} / ${formatKcal(kcalTarget)} kcal daglimiet, inclusief ${formatKcal(foodKcal)} kcal uit geregistreerde voeding.${totalKcal > kcalTarget ? " Daglimiet overschreden." : ""}`;
 	const macroSummary = document.getElementById("dailyMacroSummary");
 	if(macroSummary){
 		const manualComplete = totalKcal === 0 || ["manualCarbsIn", "manualProteinIn", "manualFatIn"].every(id => document.getElementById(id)?.value.trim() !== "");

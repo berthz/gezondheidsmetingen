@@ -1,5 +1,6 @@
 import { db } from "./firebase.js";
 import { getManualDayNutrition, dayNutritionFields } from "./nutrition.js";
+import { reconcileWeekMenuDay } from "./weekMenuDaily.js";
 import { ref, push, runTransaction, update } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-database.js";
 
 function dayFoodPath(userId, date) {
@@ -56,6 +57,19 @@ export function removeDayFoodEntry(userId, date, entryId, decorateDay) {
         delete entries[entryId];
         return entries;
     }, decorateDay);
+}
+
+// Reconcile each day in a transaction, preserving manual values and edits made
+// in daily input. Stable IDs make a retry safe after a partial network failure.
+export function importWeekMenuDay(userId, date, week, desired, decorateDay) {
+    return runTransaction(ref(db, dayFoodPath(userId, date)), currentValue => {
+        const current = currentValue && typeof currentValue === "object" ? currentValue : {};
+        // Returning the current value lets Firebase retry with server data even
+        // when the first transaction callback receives an empty local cache.
+        if (!Object.keys(desired).length && !Object.keys(current.weekMenuImports || {}).some(id => id.startsWith(`wm_${week}_`))) return currentValue ?? null;
+        const { entries, imports } = reconcileWeekMenuDay(current.foodEntries || {}, current.weekMenuImports || {}, desired, week);
+        return { ...buildDayFoodRecord(current, date, entries, decorateDay), weekMenuImports: imports };
+    }, { applyLocally: true });
 }
 
 // Used by bulk maintenance flows (product edits and spreadsheet imports). It

@@ -109,7 +109,7 @@ export function showTab(tab){
     if(!activeTab) return;
     activeTab.classList.add("active-tab");
 
-    if(tab === "recepten" || tab === "receptenAgent" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
+    if(tab === "recepten" || tab === "receptenAgent" || tab === "weekmenu" || tab === "smaakprofiel" || tab === "voedingsmiddelen") document.body.dataset.section = "food";
     else if(tab !== "instellingen" && tab !== "systeemstatus") document.body.dataset.section = "health";
 
     // actieve knop highlight
@@ -149,6 +149,7 @@ export function showTab(tab){
         window.dispatchEvent(new Event("voedingslijst-bijgewerkt"));
     }
     if(tab === "receptenAgent") window.dispatchEvent(new Event("receptenagent-opened"));
+    if(tab === "weekmenu") window.dispatchEvent(new Event("weekmenu-geopend"));
     if(tab === "systeemstatus") window.dispatchEvent(new Event("systeemstatus-geopend"));
 
 	// 🔥 mobile nav active state

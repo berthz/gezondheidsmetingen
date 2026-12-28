@@ -6,12 +6,14 @@ const { defineSecret } = require("firebase-functions/params");
 const { lookup } = require("node:dns/promises");
 const { isIP } = require("node:net");
 const { getOpenAIBudgetStatus } = require("./openaiBudget");
+const { generateWeekMenuBatch } = require("./weekMenu");
 
 initializeApp({
     databaseURL: "https://gezondheidsmetingen-default-rtdb.europe-west1.firebasedatabase.app"
 });
 
 exports.getOpenAIBudgetStatus = getOpenAIBudgetStatus;
+exports.generateWeekMenuBatch = generateWeekMenuBatch;
 
 const OPENAI_API_KEY = defineSecret("OPENAI_API_KEY");
 const DAILY_DRAFT_LIMIT = 50;
