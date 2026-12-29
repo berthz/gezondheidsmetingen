@@ -52,26 +52,42 @@ export function weekMenuDayEntries(plan, recipes = [], addedAt = Date.now()) {
     const add = (day, key, entry, portions) => {
         const date = addDays(plan.week, day);
         if (!days.has(date)) days.set(date, {});
-        const id = `wm_${plan.week}_${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+        const id = weekMenuEntryId(plan.week, key);
         days.get(date)[id] = { ...dayEntry(entry, Number(portions), recipes, addedAt), id };
     };
     for (const [key, slot] of Object.entries(plan.slots || {})) {
         if (slot.enabled && slot.entry && Number(slot.portions) > 0) add(Number(key[0]), key, slot.entry, slot.portions);
     }
     for (const item of plannedAdditions(plan)) {
-        const index = (plan.additions[item.key] || []).findIndex(x => x === item || x.id && x.id === item.id);
-        add(item.day, `${item.key}_extra_${item.id || index}`, item.entry, item.portions);
+        add(item.day, weekMenuExtraKey(item.key, item, item.index), item.entry, item.portions);
     }
     return days;
 }
 
 // Firebase may reorder object keys and omit empty fields. Compare the editable
 // content only, with rounded numbers, to recognize changes made in daily input.
+export function weekMenuEntryId(week, key) {
+    return `wm_${week}_${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+}
+
+export function weekMenuExtraKey(key, item, index) {
+    return `${key}_extra_${item.id || index}`;
+}
+
 function fingerprint(entry) {
     const round = x => Math.round((Number(x) || 0) * 1e8) / 1e8;
     return JSON.stringify([entry.title, entry.source, entry.recipeId || "", round(entry.portions),
         ...NUTRITION_KEYS.map(k => round(entry[k])), (entry.items || []).map(i => [i.name, i.product?.id || "", i.unit,
             round(i.amount), round(i.gramsPerUnit), ...NUTRITION_KEYS.map(k => round(i[k]))])]);
+}
+
+// Planning remains intact when actual intake changes.
+export function weekMenuRegistrationStatus({ entry, marker, planned, wasSynced = false, loaded = true }) {
+    if (!loaded) return "unknown";
+    if (!entry) return marker?.active || wasSynced && !marker ? "removed" : "pending";
+    if (!marker?.active) return "changed";
+    if (fingerprint(entry) !== marker.fingerprint || planned && fingerprint(planned) !== marker.fingerprint) return "changed";
+    return "registered";
 }
 
 export function reconcileWeekMenuDay(currentEntries, currentImports, desired, week) {

@@ -535,8 +535,12 @@
     </div>
     <section class="card week-approval-card">
         <h3>Weekmenu goedkeuren</h3>
-        <p>Controleer de ingrediënten en porties. Met één klik keur je alle ingevulde plekken en extra’s goed en voeg je ze toe aan de daginvoer. De dagrichtwaarden geven alleen een waarschuwing.</p>
-        <button type="button" class="primary" id="weekMenuApprove">Hele week goedkeuren en dagen vullen</button>
+        <p>Controleer de ingrediënten en porties. Kies of je het goedgekeurde menu ook naar de dagelijkse invoer wilt sturen. De dagrichtwaarden geven alleen een waarschuwing.</p>
+        <div class="week-slot-actions">
+            <button type="button" class="primary" id="weekMenuApprove">Goedkeuren en dagregistratie vullen</button>
+            <button type="button" class="secondary" id="weekMenuApproveOnly">Goedkeuren zonder dagregistratie</button>
+        </div>
+        <p class="settings-note">Zonder dagregistratie blijven bestaande daggegevens ongewijzigd. Je kunt later zelf invoeren wat je hebt gegeten.</p>
         <p id="weekApprovalHint" role="status" aria-live="polite"></p>
     </section>
     <section id="weekMenuOutputs" class="week-outputs" hidden>

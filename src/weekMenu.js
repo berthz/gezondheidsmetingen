@@ -8,7 +8,7 @@ import { getNutritionTargets, getCalorieSettings } from "./settings.js";
 import { getBehoefteVoorDatum } from "./measurements.js";
 import { findFoodProductMatches } from "./productSearch.js";
 import { calculateFoodNutrition } from "./nutrition.js";
-import { weekMenuDayEntries } from "./weekMenuDaily.js";
+import { weekMenuDayEntries, weekMenuEntryId, weekMenuExtraKey, weekMenuRegistrationStatus } from "./weekMenuDaily.js";
 import { importWeekMenuDay } from "./dayFoodStorage.js";
 import { fruitMenuEntry, preferredFruitEntries } from "./weekMenuFruit.js";
 import { groupShoppingItems, shoppingText, weekRecipeBook } from "./weekMenuOutputs.js";
@@ -28,6 +28,36 @@ const button = (text, fn, cls = "secondary") => {
 };
 const fmt = n => new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 }).format(n);
 const status = text => { el("weekMenuStatus").textContent = text; };
+const registrationLabels = {
+    registered: "Geregistreerd",
+    changed: "Afwijkend van dagregistratie",
+    removed: "Verwijderd uit dagregistratie",
+    pending: "Nog niet geregistreerd",
+    unknown: "Dagregistratie wordt geladen"
+};
+function registrationBadge(day, key) {
+    const badge = node("small", "", "week-registration-status");
+    badge.dataset.date = addDays(plan.week, day);
+    badge.dataset.entryId = weekMenuEntryId(plan.week, key);
+    return badge;
+}
+function refreshRegistrationBadges() {
+    if (!plan) return;
+    const planned = weekMenuDayEntries(plan, state.recipeData || []);
+    const days = new Map(state.dagDataFirebase.map(day => [day.datum, day]));
+    const synced = new Set(plan.syncedEntryIds || []);
+    const legacySynced = plan.syncedEntryIds === null && plan.approvedAt && plan.approvalMode === "with-daily";
+    el("weekMenuDays").querySelectorAll(".week-registration-status").forEach(badge => {
+        const { date, entryId } = badge.dataset;
+        const day = days.get(date);
+        const stateKey = weekMenuRegistrationStatus({
+            entry: day?.foodEntries?.[entryId], marker: day?.weekMenuImports?.[entryId],
+            planned: planned.get(date)?.[entryId], wasSynced: synced.has(entryId) || Boolean(legacySynced), loaded: state.dayDataLoaded
+        });
+        badge.textContent = registrationLabels[stateKey];
+        badge.dataset.status = stateKey;
+    });
+}
 let extraKey = "", extraResults = [], draggedProduct = null, draggedRecipe = "";
 const RECIPE_DRAG = "application/x-week-recipe";
 const isRecipeDrag = event => [...event.dataTransfer.types].includes(RECIPE_DRAG) || Boolean(draggedRecipe);
@@ -114,8 +144,8 @@ function saveExtra(event) {
 }
 function changed() {
     if (!plan) return;
-    plan.approvedAt = null; plan.shoppingChecked = []; dirty = true;
-    renderOutputs(); updateActions();
+    plan.approvedAt = null; plan.approvalMode = null; plan.shoppingChecked = []; dirty = true;
+    refreshRegistrationBadges(); renderOutputs(); updateActions();
 }
 function updateActions() {
     const ready = Boolean(plan && !busy);
@@ -127,13 +157,15 @@ function updateActions() {
     const totals = plan ? weekDayNutrition(plan) : [];
     const invalidNutrition = totals.some(t => t.incomplete);
     el("weekMenuApprove").disabled = !ready || !canApprove(plan, false) || invalidNutrition;
-    el("weekMenuApprove").textContent = plan?.approvedAt ? "Opnieuw synchroniseren met daginvoer" : "Hele week goedkeuren en dagen vullen";
+    el("weekMenuApproveOnly").disabled = el("weekMenuApprove").disabled;
+    el("weekMenuApprove").textContent = plan?.approvedAt ? "Goedkeuren en synchroniseren met dagregistratie" : "Goedkeuren en dagregistratie vullen";
     el("weekMenuApprove").title = invalidNutrition ? "Vul ontbrekende voedingswaarden aan." : "";
     el("weekApproveFilled").disabled = !ready || !Object.values(plan.slots).some(s => s.enabled && s.entry)
         && !plannedAdditions(plan).length;
     el("weekApprovalHint").textContent = !plan ? "" : !canApprove(plan, false)
         ? "Er zijn nog lege of onvolledige plekken. Je kunt ingevulde plekken alvast aanvinken."
-        : invalidNutrition ? "Er ontbreken voedingswaarden. Vul die aan voor de definitieve goedkeuring." : "";
+        : invalidNutrition ? "Er ontbreken voedingswaarden. Vul die aan voor de definitieve goedkeuring."
+        : plan.approvedAt ? (plan.approvalMode === "menu-only" ? "Weekmenu goedgekeurd zonder dagregistratie." : "Weekmenu goedgekeurd en gesynchroniseerd met dagregistratie.") : "";
     el("weekMenuWeek").disabled = busy;
     el("weekMenuFoodprep").disabled = !ready;
     el("weekMenuNotes").disabled = !ready;
@@ -188,6 +220,9 @@ async function loadWeek(week) {
         const [snapshot, profile, prefs] = await Promise.all([get(ref(db, path(uid, week))), get(ref(db, `instellingen/${uid}/foodProfile`)), get(ref(db, `instellingen/${uid}/weekMenuCategoryPreferences`))]);
         if (seq !== loadSequence || state.currentUser?.uid !== uid) return;
         plan = normalizeWeek(snapshot.val(), week); loadedUid = uid; dirty = false;
+        if (plan.syncedEntryIds === null && plan.approvedAt && plan.approvalMode === "with-daily") {
+            plan.syncedEntryIds = [...weekMenuDayEntries(plan, state.recipeData || []).values()].flatMap(entries => Object.keys(entries));
+        }
         if (categoryPrefsUid !== uid || !categoryDraft && !categorySaving) {
             categoryPreferences = readWeekCategoryPreferences(prefs.val()); categoryDraft = null; categoryPrefsUid = uid;
         }
@@ -253,9 +288,10 @@ function renderChoices() {
 function extraArea(key) {
     const area = node("div", "", "week-extra-area");
     const items = plan.additions?.[key] || [];
-    for (const item of items) {
+    for (const [index, item] of items.entries()) {
         const line = node("div", "", "week-extra-item");
         line.append(node("strong", item.entry.title));
+        line.append(registrationBadge(Number(key[0]), weekMenuExtraKey(key, item, index)));
         line.append(node("small", `Gepland: ${recipeNutritionLabel(item.entry.nutritionPerServing, item.portions)}`, "week-recipe-nutrition"));
         const base = item.entry.source === "product" ? item.entry.ingredients[0].amount : 1;
         const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.01"; amount.step = "any"; amount.value = item.portions * base;
@@ -326,6 +362,7 @@ function render() {
                 if (slot.entry) {
                     const title = node("strong", slot.entry.title);
                     row.append(title, node("small", meal === "fruit" && slot.entry.source === "product" ? "Fruit uit smaakprofiel / productlijst" : slot.entry.source === "library" ? "Uit je receptenboek" : slot.entry.source === "ai" ? "AI-voorstel" : "Eigen invoer"));
+                    row.append(registrationBadge(day, id));
                     if (meal === "fruit" && slot.entry.source === "product") row.append(node("small", "1 portie = 100 g"));
                     row.append(node("small", `Per portie: ${recipeNutritionLabel(slot.entry.nutritionPerServing)}`, "week-recipe-nutrition"),
                         node("small", `Gepland: ${recipeNutritionLabel(slot.entry.nutritionPerServing, slot.portions)}`, "week-recipe-nutrition"));
@@ -368,7 +405,7 @@ function render() {
         calendar.append(cell);
     });
     days.append(calendar);
-    updateActions(); renderOutputs();
+    refreshRegistrationBadges(); updateActions(); renderOutputs();
 }
 function renderCatalog(container, query, pick = null) {
     container.replaceChildren();
@@ -690,14 +727,16 @@ export function initializeWeekMenu() {
         if (count) { changed(); render(); }
         status(count ? `${count} bereidingen samengevoegd. Controleer en keur de gewijzigde plekken opnieuw goed.` : "Geen automatisch geplande bereidingen om samen te voegen.");
     });
-    el("weekMenuApprove").addEventListener("click", async () => {
+    const approveWeek = async includeDaily => {
         if (!plan || busy || !canApprove(plan, false)) return;
         const uid = state.currentUser?.uid, current = plan;
         if (!uid || uid !== loadedUid) return;
         if (!approveAllWeekItems(current)) return;
-        const previousApproval = current.approvedAt;
-        busy = true; updateActions(); status("Weekmenu toevoegen aan de dagelijkse invoer…");
+        const previousApproval = current.approvedAt, previousMode = current.approvalMode;
+        const previousSynced = current.syncedEntryIds;
+        busy = true; updateActions(); status(includeDaily ? "Weekmenu toevoegen aan de dagelijkse invoer…" : "Weekmenu goedkeuren…");
         try {
+            if (includeDaily) {
             const days = weekMenuDayEntries(current, state.recipeData || []);
             const results = await Promise.allSettled(Array.from({ length: 7 }, (_, day) => {
                 const date = addDays(current.week, day);
@@ -713,17 +752,21 @@ export function initializeWeekMenu() {
                 });
             }));
             if (results.some(result => result.status === "rejected")) throw new Error("Een of meer dagen konden niet worden opgeslagen.");
+            current.syncedEntryIds = [...new Set([...(current.syncedEntryIds || []), ...[...days.values()].flatMap(entries => Object.keys(entries))])];
+            }
             if (state.currentUser?.uid !== uid || plan !== current) return;
-            current.approvedAt = Date.now(); dirty = true;
+            current.approvedAt = Date.now(); current.approvalMode = includeDaily ? "with-daily" : "menu-only"; dirty = true;
             if (!await saveWeek()) throw new Error("Het weekmenu kon niet worden opgeslagen.");
-            status("Weekmenu goedgekeurd en toegevoegd aan de dagelijkse invoer. Je kunt de dagen daar blijven aanpassen.");
+            status(includeDaily ? "Weekmenu goedgekeurd en toegevoegd aan de dagelijkse invoer." : "Weekmenu goedgekeurd. De dagelijkse invoer is ongewijzigd.");
         } catch (error) {
             if (plan === current) {
-                current.approvedAt = previousApproval; dirty = true;
-                status(`${error.message} Probeer opnieuw; reeds toegevoegde invoer wordt niet verdubbeld.`);
+                current.approvedAt = previousApproval; current.approvalMode = previousMode; current.syncedEntryIds = previousSynced; dirty = true;
+                status(includeDaily ? `${error.message} Probeer opnieuw; reeds toegevoegde invoer wordt niet verdubbeld.` : "Goedkeuren is niet gelukt. Probeer opnieuw.");
             }
         } finally { if (plan === current) { busy = false; render(); } }
-    });
+    };
+    el("weekMenuApprove").addEventListener("click", () => approveWeek(true));
+    el("weekMenuApproveOnly").addEventListener("click", () => approveWeek(false));
     el("weekCatalogSearch").addEventListener("input", e => renderCatalog(el("weekCatalog"), e.target.value));
     el("weekPickerSearch").addEventListener("input", e => renderCatalog(el("weekPickerList"), e.target.value, true));
     el("weekAddIngredient").addEventListener("click", () => ingredientRow());
@@ -758,5 +801,6 @@ export function initializeWeekMenu() {
         if (el("weekPickerDialog").open && targetSlot.endsWith("-fruit")) renderCatalog(el("weekPickerList"), el("weekPickerSearch").value, true);
     });
     window.addEventListener("calorie-instellingen-gewijzigd", () => { if (plan) { updateActions(); render(); } });
+    window.addEventListener("dagregistraties-bijgewerkt", refreshRegistrationBadges);
     window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 }

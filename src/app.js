@@ -51,6 +51,8 @@ onAuthStateChanged(auth, (user) => {
     stopDatabaseListeners();
     stopRecipeData();
     state.currentUser = user;
+    state.dayDataLoaded = false;
+    state.dagDataFirebase = [];
     window.dispatchEvent(new Event("auth-state-updated"));
 
     if (user) {
@@ -121,6 +123,8 @@ onAuthStateChanged(auth, (user) => {
             if (state.currentUser?.uid !== user.uid) return;
             let data = snapshot.val();
             state.dagDataFirebase = data ? Object.values(data) : [];
+            state.dayDataLoaded = true;
+            window.dispatchEvent(new Event("dagregistraties-bijgewerkt"));
             window.dispatchEvent(new Event("productverwijzingen-bijgewerkt"));
             toonDagTabel();
             updateDoelUI();
@@ -143,6 +147,7 @@ onAuthStateChanged(auth, (user) => {
         state.doelData = {};
         state.instellingenData = null;
         state.dagDataFirebase = [];
+        state.dayDataLoaded = false;
         state.recipeData = [];
         state.nevoProducts = [];
         state.customFoods = [];

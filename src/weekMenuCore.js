@@ -24,7 +24,7 @@ export function newWeek(week) {
     for (let day = 0; day < 7; day++) for (const meal of Object.keys(MEALS)) {
         slots[`${day}-${meal}`] = { enabled: false, portions: 1, entry: null, approved: false };
     }
-    return { week, slots, additions: {}, foodprep: true, notes: "", approvedAt: null };
+    return { week, slots, additions: {}, foodprep: true, notes: "", approvedAt: null, approvalMode: null, syncedEntryIds: [] };
 }
 export function normalizeWeek(raw, week) {
     const plan = newWeek(week);
@@ -41,6 +41,8 @@ export function normalizeWeek(raw, week) {
             additions[key] = list.filter(x => x?.entry && Number(x.portions) > 0);
     }
     return { ...plan, additions, foodprep: raw.foodprep !== false, notes: String(raw.notes || "").slice(0, 1200), approvedAt: raw.approvedAt || null,
+        approvalMode: raw.approvedAt ? (raw.approvalMode === "menu-only" ? "menu-only" : "with-daily") : null,
+        syncedEntryIds: Array.isArray(raw.syncedEntryIds) ? raw.syncedEntryIds.filter(id => typeof id === "string") : null,
         shoppingChecked: Array.isArray(raw.shoppingChecked) ? raw.shoppingChecked.filter(Number.isInteger) : [] };
 }
 export function mealSelectionState(plan, meal) {
@@ -131,7 +133,7 @@ export function recipeEntry(recipe) {
 }
 export function plannedAdditions(plan) {
     return Object.entries(plan?.additions || {}).flatMap(([key, items]) =>
-        (key.endsWith("-los") || plan.slots[key]?.enabled) ? (items || []).map(item => ({ ...item, key, day: Number(key[0]), extra: true })) : []);
+        (key.endsWith("-los") || plan.slots[key]?.enabled) ? (items || []).map((item, index) => ({ ...item, key, index, day: Number(key[0]), extra: true })) : []);
 }
 export function weekDayNutrition(plan) {
     const days = Array.from({ length: 7 }, () => ({ ...sumNutritionValues([]), incomplete: false }));

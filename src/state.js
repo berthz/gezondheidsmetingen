@@ -11,6 +11,7 @@ export const state = {
     doelData: {},
     instellingenData: null,
     dagDataFirebase: [],
+    dayDataLoaded: false,
     recipeData: [],
     nevoProducts: [],
     nevoAliases: {},
