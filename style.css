@@ -100,6 +100,7 @@
 .week-registration-status[data-status="registered"] { background: #dcf4e8; color: #166344 !important; }
 .week-registration-status[data-status="changed"] { background: #fff1d2; color: #805000 !important; }
 .week-registration-status[data-status="removed"] { background: #fce4e4; color: #a42525 !important; }
+.recipe-preparation-intro { white-space: pre-wrap; }
 .week-slot-actions button { min-height: 30px; padding: 5px 8px; font-size: 11px; }
 .week-outputs { display: grid; gap: 14px; }
 .week-shopping-item { padding: 5px 0; }

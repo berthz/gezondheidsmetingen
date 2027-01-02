@@ -1389,6 +1389,7 @@ function renderRecipeDetail() {
         container.append(textElement("p", recipe.equipment.join(" · "), "recipe-equipment"));
     }
     container.append(textElement("h4", "Bereiding", "recipe-detail-subheading"));
+    if (recipe.preparationIntro) container.append(textElement("p", recipe.preparationIntro, "recipe-preparation-intro"));
     const steps = document.createElement("ol"); steps.className = "recipe-steps-list";
     (recipe.steps || []).forEach(step => steps.append(textElement("li", step)));
     container.append(steps);
@@ -2031,6 +2032,7 @@ function openRecipeEditor(recipe) {
     document.getElementById("recipeDescription").value = recipe.description || "";
     document.getElementById("recipeSourceUrl").value = recipe.sourceUrl || "";
     document.getElementById("recipeEquipment").value = (recipe.equipment || []).join(", ");
+    document.getElementById("recipePreparationIntro").value = recipe.preparationIntro || "";
     document.getElementById("recipeSteps").value = (recipe.steps || []).join("\n");
     editorExistingImages = [...(recipe.images || [])];
     editorRemovedImages = [];
@@ -2238,6 +2240,7 @@ async function saveRecipe(event) {
             prepMinutes: safeNumber(document.getElementById("recipePrepTime").value),
             cookMinutes: safeNumber(document.getElementById("recipeCookTime").value),
             equipment: document.getElementById("recipeEquipment").value.split(",").map(item => item.trim()).filter(Boolean),
+            preparationIntro: document.getElementById("recipePreparationIntro").value.trim(),
             steps: document.getElementById("recipeSteps").value.split(/\r?\n/).map(item => item.trim()).filter(Boolean),
             ingredients,
             nutritionTotal: macroValues.total,
