@@ -359,7 +359,31 @@ function renderDailyFoodEditor(date = dailyDate(), force = false, preserveEdits 
     }
     const groups = Object.entries(editingEntries);
     if (!groups.length) { container.append(node("p", "Nog geen losse producten, recepten of ingesproken eten aan deze dag toegevoegd.", "day-food-empty")); return; }
+    let productsRendered = false;
     groups.forEach(([entryId, entry]) => {
+        if (entry.source === "product") {
+            if (productsRendered) return;
+            productsRendered = true;
+            const products = groups.filter(([, item]) => item.source === "product");
+            const group = node("section", "", "day-food-entry day-food-products-group");
+            group._productEntries = products;
+            const heading = node("div", "", "day-food-entry-heading");
+            heading.append(node("strong", "Toegevoegde producten"));
+            const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary"; remove.textContent = "Verwijder alles";
+            remove.addEventListener("click", () => {
+                products.forEach(([id]) => { delete editingEntries[id]; });
+                setDirty(); renderDailyFoodEditor(editorDate, true, true);
+            });
+            heading.append(remove); group.append(heading);
+            products.forEach(([id, productEntry]) => {
+                (productEntry.items || []).forEach((item, index) => group.append(renderEntryItem(id, productEntry, item, index)));
+                if (!Array.isArray(productEntry.items)) group.append(node("p", productEntry.title || "Productgegevens ontbreken.", "day-food-item-nutrition"));
+            });
+            group.append(node("p", "", "day-food-entry-total"));
+            renderEntryTotal(group);
+            container.append(group);
+            return;
+        }
         const group = node("section", "", "day-food-entry");
         const heading = node("div", "", "day-food-entry-heading");
         const text = node("div");
@@ -379,10 +403,14 @@ function renderDailyFoodEditor(date = dailyDate(), force = false, preserveEdits 
 }
 
 function renderEntryTotal(group, entry) {
-    if (!group || !Array.isArray(entry.items)) return;
-    Object.assign(entry, entryTotals(entry.items));
+    if (!group) return;
+    if (entry && Array.isArray(entry.items)) Object.assign(entry, entryTotals(entry.items));
+    const values = group._productEntries
+        ? entryTotals(group._productEntries.flatMap(([, product]) => Array.isArray(product.items) ? product.items : [product]))
+        : entry;
+    if (!values) return;
     const total = group.querySelector(".day-food-entry-total");
-    if (total) total.textContent = `Totaal: ${fmt(entry.kcal)} kcal · ${fmt(entry.carbs)} g KH · ${fmt(entry.protein)} g eiwit · ${fmt(entry.fat)} g vet`;
+    if (total) total.textContent = `Totaal: ${fmt(values.kcal)} kcal · ${fmt(values.carbs)} g KH · ${fmt(values.protein)} g eiwit · ${fmt(values.fat)} g vet`;
 }
 
 export function initializeDayFoodManager() {
