@@ -1373,9 +1373,12 @@ function renderRecipeDetail() {
     (recipe.ingredients || []).forEach(item => {
         const line = document.createElement("li");
         const product = item.product || {};
-        line.append(textElement("span", product.name || "Onbekend product", "recipe-ingredient-name"));
+        const name = textElement("span", "", "recipe-ingredient-label");
+        const unit = item.unit || product.basisUnit || "g";
+        name.append(textElement("strong", `${formatNumber(item.amount, 1)} ${unit === "g" ? "gram" : unit}`, "recipe-ingredient-quantity"),
+            textElement("span", product.name || "Onbekend product", "recipe-ingredient-name"));
+        line.append(name);
         line.append(createIngredientNutritionChips(calculateFoodNutrition(item)));
-        line.append(textElement("strong", `${formatNumber(item.amount, 1)} ${item.unit || product.basisUnit || "g"}`));
         if (isRecipeComponent(item)) {
             line.append(createComponentDetails(item));
             if (componentIsStale(item, state.recipeData)) line.append(textElement("small", "Basisrecept gewijzigd of ontbreekt. Open Bewerken om de koppeling te controleren.", "recipe-component-status"));
