@@ -1401,13 +1401,17 @@ function renderRecipeDetail() {
         recipe.nutritionTotal?.[key] ?? perServing[key] * servingsForRecipe
     ]));
     container.append(textElement("h4", `Voedingswaarden volledig recept (${formatNumber(recipePortionCount(recipe))} porties)`, "recipe-detail-subheading"));
-    const macros = document.createElement("div"); macros.className = "recipe-macro-grid";
-    [["kcal", "kcal", 0], ["carbs", "koolhydraten", 1], ["protein", "eiwitten", 1], ["fat", "vetten", 1]].forEach(([key, label, digits]) => {
-        const tile = textElement("div", "", "recipe-macro-tile");
-        tile.append(textElement("strong", formatNumber(total[key], digits)), textElement("span", label === "kcal" ? label : `${label} (g)`));
-        macros.append(tile);
-    });
-    container.append(macros);
+    const macroGrid = values => {
+        const grid = document.createElement("div"); grid.className = "recipe-macro-grid";
+        [["kcal", "kcal", 0], ["carbs", "koolhydraten", 1], ["protein", "eiwitten", 1], ["fat", "vetten", 1]].forEach(([key, label, digits]) => {
+            const tile = textElement("div", "", "recipe-macro-tile");
+            tile.append(textElement("strong", formatNumber(values[key], digits)), textElement("span", label === "kcal" ? label : `${label} (g)`));
+            grid.append(tile);
+        });
+        return grid;
+    };
+    container.append(macroGrid(total));
+    container.append(textElement("h4", "Voedingswaarden per 1 portie", "recipe-detail-subheading"), macroGrid(perServing));
     container.append(textElement("p", "Dit zijn de voedingswaarden van alle porties samen. Bij toevoegen aan je dag wordt dit verdeeld op basis van het aantal porties dat je eet.", "recipe-total-note"));
     container.append(textElement("p", nutritionCitation(expandRecipeIngredients(recipe.ingredients || [])), "recipe-source-citation"));
 
